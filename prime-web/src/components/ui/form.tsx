@@ -88,9 +88,10 @@ const FormControl = React.forwardRef<
   React.HTMLAttributes<HTMLElement> & { children?: React.ReactElement }
 >((props, ref) => {
   const { error, formItemId, formDescriptionId, formMessageId } = useFormField()
-  if (!React.isValidElement(props.children)) return null
-  return React.cloneElement(props.children, {
-    ...props,
+  const { children, ...controlProps } = props
+  if (!React.isValidElement(children)) return null
+  return React.cloneElement(children, {
+    ...controlProps,
     ref,
     id: formItemId,
     "aria-describedby": error
