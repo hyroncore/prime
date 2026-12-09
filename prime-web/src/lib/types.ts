@@ -345,6 +345,10 @@ export interface TableCountsDto {
   attachments: number
   notifications: number
   permissions: number
+  requisitionSequences: number
+  rolePermissions: number
+  userPermissions: number
+  backupRecords: number
 }
 
 export interface SystemHealthDto {
@@ -363,9 +367,9 @@ export interface SystemHealthDto {
 export interface BackupHistoryDto {
   id: number
   createdAt: string
-  createdById: number
+  createdById: number | null
   notes: string
-  fileSize: number | null
+  fileSize: number
 }
 
 export interface BackupHistoryResponseDto {

@@ -20,6 +20,7 @@ public class PrimeDbContext : DbContext
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<UserPermission> UserPermissions => Set<UserPermission>();
+    public DbSet<DatabaseBackupRecord> DatabaseBackupRecords => Set<DatabaseBackupRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -193,6 +194,17 @@ public class PrimeDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(up => up.UserId)
                   .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<DatabaseBackupRecord>(entity =>
+        {
+            entity.Property(b => b.Notes).IsRequired();
+            entity.Property(b => b.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(b => b.CreatedAt);
+            entity.HasOne(b => b.CreatedBy)
+                  .WithMany()
+                  .HasForeignKey(b => b.CreatedById)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

@@ -23,7 +23,6 @@ public class DatabaseBackupService
     {
         var backupId = Guid.NewGuid().ToString("N")[..8];
         var timestamp = DateTime.UtcNow;
-        var fileName = $"prime-backup-{timestamp:yyyy-MM-dd-HHmmss}.json";
 
         _logger.LogInformation("Starting database backup {BackupId}", backupId);
 
@@ -45,17 +44,13 @@ public class DatabaseBackupService
             writer.WriteString("application", "Prime");
             writer.WriteString("environment", Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") ?? "Production");
             
-            // Table counts placeholder - will be filled after serialization
-            writer.WritePropertyName("tableCounts");
-            writer.WriteStartObject();
-            writer.WriteEndObject();
-            
             // Tables data
+            var tableCounts = new Dictionary<string, int>(StringComparer.Ordinal);
             writer.WritePropertyName("tables");
             writer.WriteStartObject();
 
             // Backup each table
-            await BackupTableAsync(writer, "Users", () => _db.Users
+            tableCounts["Users"] = await BackupTableAsync(writer, "Users", () => _db.Users
                 .Select(u => new 
                 {
                     u.Id,
@@ -72,7 +67,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "Clients", () => _db.Clients
+            tableCounts["Clients"] = await BackupTableAsync(writer, "Clients", () => _db.Clients
                 .Select(c => new 
                 {
                     c.Id,
@@ -83,7 +78,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "Plants", () => _db.Plants
+            tableCounts["Plants"] = await BackupTableAsync(writer, "Plants", () => _db.Plants
                 .Select(p => new 
                 {
                     p.Id,
@@ -93,7 +88,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "PurchaseRequisitions", () => _db.PurchaseRequisitions
+            tableCounts["PurchaseRequisitions"] = await BackupTableAsync(writer, "PurchaseRequisitions", () => _db.PurchaseRequisitions
                 .Select(r => new 
                 {
                     r.Id,
@@ -127,7 +122,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "RequisitionAuditLogs", () => _db.RequisitionAuditLogs
+            tableCounts["RequisitionAuditLogs"] = await BackupTableAsync(writer, "RequisitionAuditLogs", () => _db.RequisitionAuditLogs
                 .Select(a => new 
                 {
                     a.Id,
@@ -140,7 +135,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "RequisitionAttachments", () => _db.RequisitionAttachments
+            tableCounts["RequisitionAttachments"] = await BackupTableAsync(writer, "RequisitionAttachments", () => _db.RequisitionAttachments
                 .Select(a => new 
                 {
                     a.Id,
@@ -153,7 +148,22 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "RequisitionSequences", () => _db.RequisitionSequences
+            tableCounts["Notifications"] = await BackupTableAsync(writer, "Notifications", () => _db.Notifications
+                .Select(n => new
+                {
+                    n.Id,
+                    n.RequisitionId,
+                    n.Type,
+                    n.Title,
+                    n.Message,
+                    n.DedupKey,
+                    n.CreatedAt,
+                    n.ReadAt,
+                    n.DismissedAt
+                })
+                .ToListAsync(ct), ct);
+
+            tableCounts["RequisitionSequences"] = await BackupTableAsync(writer, "RequisitionSequences", () => _db.RequisitionSequences
                 .Select(s => new 
                 {
                     s.Id,
@@ -163,7 +173,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "Permissions", () => _db.Permissions
+            tableCounts["Permissions"] = await BackupTableAsync(writer, "Permissions", () => _db.Permissions
                 .Select(p => new 
                 {
                     p.Id,
@@ -173,7 +183,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "RolePermissions", () => _db.RolePermissions
+            tableCounts["RolePermissions"] = await BackupTableAsync(writer, "RolePermissions", () => _db.RolePermissions
                 .Select(rp => new 
                 {
                     rp.Id,
@@ -183,7 +193,7 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
-            await BackupTableAsync(writer, "UserPermissions", () => _db.UserPermissions
+            tableCounts["UserPermissions"] = await BackupTableAsync(writer, "UserPermissions", () => _db.UserPermissions
                 .Select(up => new 
                 {
                     up.Id,
@@ -193,7 +203,26 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
+            tableCounts["DatabaseBackupRecords"] = await BackupTableAsync(writer, "DatabaseBackupRecords", () => _db.DatabaseBackupRecords
+                .Select(b => new
+                {
+                    b.Id,
+                    b.CreatedAt,
+                    b.CreatedById,
+                    b.Notes,
+                    b.FileSize
+                })
+                .ToListAsync(ct), ct);
+
             writer.WriteEndObject(); // tables
+
+            writer.WritePropertyName("tableCounts");
+            writer.WriteStartObject();
+            foreach (var (tableName, count) in tableCounts)
+            {
+                writer.WriteNumber(tableName, count);
+            }
+            writer.WriteEndObject();
 
             writer.WriteEndObject(); // root
         }
@@ -212,7 +241,7 @@ public class DatabaseBackupService
         return memoryStream;
     }
 
-    private async Task BackupTableAsync<T>(Utf8JsonWriter writer, string tableName, Func<Task<List<T>>> dataLoader, CancellationToken ct)
+    private async Task<int> BackupTableAsync<T>(Utf8JsonWriter writer, string tableName, Func<Task<List<T>>> dataLoader, CancellationToken ct)
     {
         writer.WritePropertyName(tableName);
         writer.WriteStartArray();
@@ -234,6 +263,7 @@ public class DatabaseBackupService
         }
         
         writer.WriteEndArray();
+        return records.Count;
     }
 
     private void WriteJsonValue(Utf8JsonWriter writer, object? value)

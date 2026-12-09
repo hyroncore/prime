@@ -34,6 +34,7 @@ const HEALTH_STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'error'> = 
 function getTotalRecords(health: SystemHealthDto | null) {
   if (!health) return null
   const { tableCounts } = health
+  // Active users are already included in the total user count.
   return (
     tableCounts.users +
     tableCounts.clients +
@@ -42,7 +43,11 @@ function getTotalRecords(health: SystemHealthDto | null) {
     tableCounts.auditLogs +
     tableCounts.attachments +
     tableCounts.notifications +
-    tableCounts.permissions
+    tableCounts.permissions +
+    tableCounts.requisitionSequences +
+    tableCounts.rolePermissions +
+    tableCounts.userPermissions +
+    tableCounts.backupRecords
   )
 }
 
@@ -352,11 +357,129 @@ export function AdminDashboardPage() {
         ))}
       </section>
 
+      <section aria-labelledby="backups-heading">
+        <Card className="overflow-hidden shadow-none">
+          <CardHeader className="flex flex-col gap-4 border-b border-border/70 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="space-y-1">
+              <CardTitle render={<h2 />} id="backups-heading" className="text-base font-semibold">
+                النسخ الاحتياطية
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                أنشئ نسخة JSON من بيانات النظام ونزّلها للاحتفاظ بها.
+              </p>
+            </div>
+            <Button
+              type="button"
+              onClick={() => void handleExportBackup()}
+              disabled={exportingBackup}
+              aria-busy={exportingBackup}
+              className="min-h-11 w-full sm:w-auto sm:min-w-48"
+            >
+              {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'إنشاء وتنزيل نسخة'}
+            </Button>
+          </CardHeader>
+          <CardContent className="space-y-5 p-5 sm:p-6">
+            {exportError && (
+              <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                <ErrorMessage>{exportError}</ErrorMessage>
+              </div>
+            )}
+
+            <dl className="grid gap-4 sm:grid-cols-2">
+              <div className="border-s border-border/70 ps-4">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  آخر نسخة احتياطية
+                </dt>
+                <dd className="mt-1 text-sm font-semibold">
+                  {healthLoading ? (
+                    <Skeleton className="h-5 w-36 rounded" />
+                  ) : healthError ? (
+                    'غير متاح'
+                  ) : (
+                    lastBackup ?? 'لم يتم إنشاء نسخة بعد'
+                  )}
+                </dd>
+              </div>
+              <div className="border-s border-border/70 ps-4">
+                <dt className="text-xs font-medium text-muted-foreground">
+                  إجمالي النسخ
+                </dt>
+                <dd className="mt-1 text-sm font-semibold tabular-nums">
+                  {backupHistoryLoading ? (
+                    <Skeleton className="h-5 w-12 rounded" />
+                  ) : backupHistoryError ? (
+                    'غير متاح'
+                  ) : (
+                    numberFormatter.format(backupHistory.totalCount)
+                  )}
+                </dd>
+              </div>
+            </dl>
+
+            <div className="space-y-3">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold">سجل النسخ</h3>
+                <p className="text-xs text-muted-foreground">
+                  أحدث النسخ الاحتياطية التي تم إنشاؤها.
+                </p>
+              </div>
+              {backupHistoryError ? (
+                <ErrorMessage>{backupHistoryError}</ErrorMessage>
+              ) : backupHistoryLoading ? (
+                <div className="space-y-3" aria-label="جارٍ تحميل سجل النسخ الاحتياطية">
+                  <Skeleton className="h-10 w-full rounded-lg" />
+                  <Skeleton className="h-10 w-full rounded-lg" />
+                </div>
+              ) : backupHistory.items.length > 0 ? (
+                <div className="overflow-x-auto rounded-lg border border-border">
+                  <Table className="min-w-[600px]">
+                    <TableCaption className="sr-only">
+                      سجل النسخ الاحتياطية وتاريخ الإنشاء والوصف وحجم الملف
+                    </TableCaption>
+                    <TableHeader>
+                      <TableRow className="hover:bg-transparent">
+                        <TableHead scope="col">تاريخ الإنشاء</TableHead>
+                        <TableHead scope="col">التفاصيل</TableHead>
+                        <TableHead scope="col" className="text-end">حجم الملف</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {backupHistory.items.map((backup) => (
+                        <TableRow key={backup.id}>
+                          <TableCell className="whitespace-nowrap text-sm">
+                            {formatBackupDate(backup.createdAt)}
+                          </TableCell>
+                          <TableCell className="min-w-[18rem] break-words text-sm" dir="auto">
+                            {backup.notes}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-end text-sm tabular-nums" dir="ltr">
+                            {backup.fileSize
+                              ? `${(backup.fileSize / 1024).toFixed(1)} KB`
+                              : '—'}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="rounded-lg border border-dashed border-border px-4 py-6 text-center">
+                  <p className="text-sm font-medium">لا توجد نسخ احتياطية مسجلة بعد.</p>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    استخدم زر إنشاء نسخة لحفظ أول نسخة من بيانات النظام.
+                  </p>
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
       <section aria-labelledby="system-health-heading">
         <Card className="overflow-hidden shadow-none">
           <CardHeader className="flex flex-col gap-4 border-b border-border/70 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
             <div className="space-y-1">
-              <CardTitle id="system-health-heading" className="text-base font-semibold">
+              <CardTitle render={<h2 />} id="system-health-heading" className="text-base font-semibold">
                 حالة النظام
               </CardTitle>
               <p className="text-sm text-muted-foreground">
@@ -430,112 +553,12 @@ export function AdminDashboardPage() {
         </Card>
       </section>
 
-      <section aria-label="النسخ الاحتياطية">
-        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <Card className="overflow-hidden shadow-none">
-            <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
-              <div className="space-y-1">
-                <CardTitle id="backups-heading" className="text-base font-semibold">
-                  النسخ الاحتياطية
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  تصدير نسخة من بيانات النظام بصيغة JSON.
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent className="space-y-4 p-5 sm:p-6">
-              <Button
-                type="button"
-                onClick={() => void handleExportBackup()}
-                disabled={exportingBackup}
-                aria-busy={exportingBackup}
-                className="min-h-11 w-full"
-              >
-                {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'تصدير نسخة احتياطية'}
-              </Button>
-              {exportError && <ErrorMessage>{exportError}</ErrorMessage>}
-
-              <dl className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-xl border border-border/70 p-4">
-                  <dt className="text-xs font-medium text-muted-foreground">
-                    آخر نسخة احتياطية
-                  </dt>
-                  <dd className="mt-2 text-sm font-semibold">
-                    {lastBackup ?? (healthLoading ? 'جارٍ التحميل...' : 'لا توجد نسخة بعد')}
-                  </dd>
-                </div>
-                <div className="rounded-xl border border-border/70 p-4">
-                  <dt className="text-xs font-medium text-muted-foreground">عدد النسخ</dt>
-                  <dd className="mt-2 text-sm font-semibold tabular-nums">
-                    {backupHistoryLoading ? (
-                      <Skeleton className="h-5 w-12 rounded" />
-                    ) : backupHistoryError ? (
-                      '—'
-                    ) : (
-                      numberFormatter.format(backupHistory.totalCount)
-                    )}
-                  </dd>
-                </div>
-              </dl>
-            </CardContent>
-          </Card>
-
-          <Card className="overflow-hidden shadow-none">
-            <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
-              <div className="space-y-1">
-                <CardTitle className="text-base font-semibold">سجل النسخ</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  النسخ الاحتياطية التي تم إنشاؤها.
-                </p>
-              </div>
-            </CardHeader>
-            <CardContent className="p-5 sm:p-6">
-              {backupHistoryError ? (
-                <ErrorMessage>{backupHistoryError}</ErrorMessage>
-              ) : backupHistoryLoading ? (
-                <div className="space-y-3" aria-label="جارٍ تحميل سجل النسخ الاحتياطية">
-                  <Skeleton className="h-12 w-full rounded-lg" />
-                  <Skeleton className="h-12 w-full rounded-lg" />
-                </div>
-              ) : backupHistory.items.length > 0 ? (
-                <ul className="divide-y divide-border">
-                  {backupHistory.items.map((backup) => (
-                    <li
-                      key={backup.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">
-                          {formatBackupDate(backup.createdAt)}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">
-                          {backup.notes}
-                        </p>
-                      </div>
-                      <p className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">
-                        {backup.fileSize ? `${(backup.fileSize / 1024).toFixed(1)} KB` : '—'}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    لا توجد نسخ احتياطية مسجلة بعد.
-                  </p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      </section>
-
       <div className="grid gap-5 xl:grid-cols-2">
         <section aria-labelledby="users-heading" className="min-w-0">
           <Card className="h-full overflow-hidden shadow-none">
             <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
               <div className="space-y-1">
-                <CardTitle id="users-heading" className="text-base font-semibold">
+                <CardTitle render={<h2 />} id="users-heading" className="text-base font-semibold">
                   أحدث المستخدمين
                 </CardTitle>
                 <p className="text-sm text-muted-foreground">
@@ -607,7 +630,7 @@ export function AdminDashboardPage() {
           <Card className="h-full overflow-hidden shadow-none">
             <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
               <div className="space-y-1">
-                <CardTitle id="clients-heading" className="text-base font-semibold">
+                <CardTitle render={<h2 />} id="clients-heading" className="text-base font-semibold">
                   أكثر الشركات طلباً
                 </CardTitle>
                 <p className="text-sm text-muted-foreground">

@@ -74,7 +74,11 @@ public class AdminController : ControllerBase
                 CAST((SELECT COUNT(*) FROM "RequisitionAuditLogs") AS INTEGER) AS "AuditLogs",
                 CAST((SELECT COUNT(*) FROM "RequisitionAttachments") AS INTEGER) AS "Attachments",
                 CAST((SELECT COUNT(*) FROM "Notifications") AS INTEGER) AS "Notifications",
-                CAST((SELECT COUNT(*) FROM "Permissions") AS INTEGER) AS "Permissions"
+                CAST((SELECT COUNT(*) FROM "Permissions") AS INTEGER) AS "Permissions",
+                CAST((SELECT COUNT(*) FROM "RequisitionSequences") AS INTEGER) AS "RequisitionSequences",
+                CAST((SELECT COUNT(*) FROM "RolePermissions") AS INTEGER) AS "RolePermissions",
+                CAST((SELECT COUNT(*) FROM "UserPermissions") AS INTEGER) AS "UserPermissions",
+                CAST((SELECT COUNT(*) FROM "DatabaseBackupRecords") AS INTEGER) AS "BackupRecords"
             """)
             .SingleAsync();
 
@@ -83,11 +87,10 @@ public class AdminController : ControllerBase
             ? (latencyMs > 200 ? "متدهور" : "سليم")
             : "غير متاح";
 
-        // Get last backup info from audit logs or backup history
-        var lastBackupLog = await _db.RequisitionAuditLogs
-            .Where(a => a.Action == "BackupCreated")
-            .OrderByDescending(a => a.CreatedAt)
-            .Select(a => new { a.CreatedAt, a.Notes })
+        // Get the most recent backup metadata.
+        var lastBackup = await _db.DatabaseBackupRecords
+            .OrderByDescending(b => b.CreatedAt)
+            .Select(b => new { b.CreatedAt, b.Notes })
             .FirstOrDefaultAsync();
 
         var systemHealth = new SystemHealthDto(
@@ -97,8 +100,8 @@ public class AdminController : ControllerBase
             GetUptimeArabic(),
             Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT") == "Development" ? "تطوير" : "إنتاج",
             tableCounts,
-            lastBackupLog?.CreatedAt,
-            lastBackupLog?.Notes,
+            lastBackup?.CreatedAt,
+            lastBackup?.Notes,
             DateTime.UtcNow,
             _serverStartedAt
         );
@@ -107,31 +110,31 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Export full database backup as JSON stream
+    /// Export database data as a JSON file and record its metadata
     /// </summary>
     [HttpPost("backup/export")]
     public async Task<IActionResult> ExportBackup()
     {
-        var userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
+        int? userId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
         _logger.LogInformation("Admin {UserId} requested database backup export", userId);
 
         try
         {
             var stream = await _backupService.CreateBackupAsync(HttpContext.RequestAborted);
-            
-            var fileName = $"prime-backup-{DateTime.UtcNow:yyyy-MM-dd-HHmmss}.json";
-            
-            // Log the backup creation
-            var auditLog = new RequisitionAuditLog
+
+            var createdAt = DateTime.UtcNow;
+            var fileName = $"prime-backup-{createdAt:yyyy-MM-dd-HHmmss}.json";
+            var backupRecord = new DatabaseBackupRecord
             {
-                Action = "BackupCreated",
-                Notes = $"Database backup exported by admin. File size: {stream.Length} bytes",
-                CreatedAt = DateTime.UtcNow
+                CreatedById = userId,
+                CreatedAt = createdAt,
+                Notes = "نسخة احتياطية لبيانات النظام بصيغة JSON",
+                FileSize = stream.Length,
             };
-            _db.RequisitionAuditLogs.Add(auditLog);
+            _db.DatabaseBackupRecords.Add(backupRecord);
             await _db.SaveChangesAsync();
 
-            return File(stream, "application/json", $"prime-backup-{DateTime.UtcNow:yyyy-MM-dd-HHmmss}.json");
+            return File(stream, "application/json", fileName);
         }
         catch (Exception ex)
         {
@@ -141,34 +144,26 @@ public class AdminController : ControllerBase
     }
 
     /// <summary>
-    /// Get backup history from audit logs
+    /// Get recorded database backups
     /// </summary>
     [HttpGet("backup/history")]
     public async Task<ActionResult<BackupHistoryResponseDto>> GetBackupHistory()
     {
-        var backupLogs = _db.RequisitionAuditLogs
-            .Where(a => a.Action == "BackupCreated");
-        var totalCount = await backupLogs.CountAsync();
-        var history = await backupLogs
-            .OrderByDescending(a => a.CreatedAt)
+        var backupRecords = _db.DatabaseBackupRecords;
+        var totalCount = await backupRecords.CountAsync();
+        var history = await backupRecords
+            .OrderByDescending(b => b.CreatedAt)
             .Take(20)
-            .Select(a => new BackupHistoryDto(
-                a.Id,
-                a.CreatedAt,
-                0, // Not tracked in audit log
-                a.Notes ?? "",
-                ExtractFileSize(a.Notes)
+            .Select(b => new BackupHistoryDto(
+                b.Id,
+                b.CreatedAt,
+                b.CreatedById,
+                b.Notes,
+                b.FileSize
             ))
             .ToListAsync();
 
         return Ok(new BackupHistoryResponseDto(totalCount, history));
-    }
-
-    private static long? ExtractFileSize(string? notes)
-    {
-        if (string.IsNullOrEmpty(notes)) return null;
-        var match = System.Text.RegularExpressions.Regex.Match(notes, @"File size: (\d+) bytes");
-        return match.Success && long.TryParse(match.Groups[1].Value, out var size) ? size : null;
     }
 
     private string GetUptimeArabic()

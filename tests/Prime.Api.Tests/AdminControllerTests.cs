@@ -1,3 +1,5 @@
+using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -7,8 +9,8 @@ using Microsoft.Extensions.Logging;
 using Prime.Api.Controllers;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
+using Prime.Api.Models;
 using Prime.Api.Services;
-using System.Security.Claims;
 
 namespace Prime.Api.Tests;
 
@@ -59,6 +61,93 @@ public sealed class AdminControllerTests : IDisposable
         Assert.Equal(0, health.TableCounts.ActiveUsers);
         Assert.Equal(0, health.TableCounts.Clients);
         Assert.Equal(0, health.TableCounts.Requisitions);
+        Assert.Equal(0, health.TableCounts.RequisitionSequences);
+        Assert.Equal(0, health.TableCounts.RolePermissions);
+        Assert.Equal(0, health.TableCounts.UserPermissions);
+        Assert.Equal(0, health.TableCounts.BackupRecords);
+    }
+
+    [Fact]
+    public async Task GetSystemHealth_CountsPermissionAndBackupRecords()
+    {
+        var user = new AppUser
+        {
+            Username = "admin",
+            DisplayName = "Admin",
+            PasswordHash = "hash",
+            Role = "Admin",
+            IsActive = true
+        };
+        var permission = new Permission
+        {
+            Key = "admin:test",
+            Description = "Test permission",
+            Category = "Admin"
+        };
+        _db.Users.Add(user);
+        _db.Permissions.Add(permission);
+        _db.RequisitionSequences.Add(new RequisitionSequence
+        {
+            PlantShortCode = "PLT",
+            SectorCode = "GEN",
+            CurrentValue = 1
+        });
+        _db.RolePermissions.Add(new RolePermission { Role = "Admin", Permission = permission });
+        _db.UserPermissions.Add(new UserPermission { User = user, Permission = permission });
+        _db.DatabaseBackupRecords.Add(new DatabaseBackupRecord
+        {
+            CreatedBy = user,
+            Notes = "Manual backup",
+            FileSize = 128
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.GetSystemHealth();
+
+        var health = Assert.IsType<SystemHealthDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(1, health.TableCounts.Users);
+        Assert.Equal(1, health.TableCounts.ActiveUsers);
+        Assert.Equal(1, health.TableCounts.RequisitionSequences);
+        Assert.Equal(1, health.TableCounts.RolePermissions);
+        Assert.Equal(1, health.TableCounts.UserPermissions);
+        Assert.Equal(1, health.TableCounts.BackupRecords);
+    }
+
+    [Fact]
+    public async Task ExportBackup_ReturnsJsonAndAddsHistoryRecord()
+    {
+        _db.Notifications.Add(new Notification
+        {
+            Type = "Test",
+            Title = "Backup test",
+            Message = "Backup contents must include notifications.",
+            DedupKey = "backup-test"
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.ExportBackup();
+
+        var file = Assert.IsType<FileStreamResult>(result);
+        Assert.Equal("application/json", file.ContentType);
+        Assert.EndsWith(".json", file.FileDownloadName);
+
+        using var document = await JsonDocument.ParseAsync(file.FileStream);
+        var counts = document.RootElement.GetProperty("tableCounts");
+        Assert.Equal(1, counts.GetProperty("Notifications").GetInt32());
+        Assert.Equal(0, counts.GetProperty("DatabaseBackupRecords").GetInt32());
+        Assert.Equal(
+            1,
+            document.RootElement.GetProperty("tables")
+                .GetProperty("Notifications")
+                .GetArrayLength());
+
+        var historyResult = await _controller.GetBackupHistory();
+        var history = Assert.IsType<BackupHistoryResponseDto>(
+            Assert.IsType<OkObjectResult>(historyResult.Result).Value);
+        var record = Assert.Single(history.Items);
+        Assert.Equal(file.FileStream.Length, record.FileSize);
+        Assert.Equal("نسخة احتياطية لبيانات النظام بصيغة JSON", record.Notes);
     }
 
     public void Dispose()

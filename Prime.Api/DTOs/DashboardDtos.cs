@@ -170,7 +170,11 @@ public record TableCountsDto(
     int AuditLogs,
     int Attachments,
     int Notifications,
-    int Permissions);
+    int Permissions,
+    int RequisitionSequences,
+    int RolePermissions,
+    int UserPermissions,
+    int BackupRecords);
 
 public record SystemHealthDto(
     string Status,
@@ -187,9 +191,9 @@ public record SystemHealthDto(
 public record BackupHistoryDto(
     int Id,
     DateTime CreatedAt,
-    int CreatedById,
+    int? CreatedById,
     string Notes,
-    long? FileSize);
+    long FileSize);
 
 public record BackupHistoryResponseDto(
     int TotalCount,
