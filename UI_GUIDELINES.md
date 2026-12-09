@@ -10,6 +10,7 @@ This document defines general visual and interaction standards for user interfac
 4. **Show system state.** Make loading, empty, success, and error states explicit; do not make incomplete work look finished.
 5. **Use consistent patterns.** Reuse established components and interaction patterns instead of creating one-off controls.
 6. **Design for varied use.** Support keyboard operation, readable contrast, zoom, and narrow screens. Never rely on color alone to communicate meaning.
+7. **Use no images or icons by default.** Do not add images, illustrations, or icons unless the user explicitly requests them.
 
 ## 2. Visual foundations
 
@@ -72,7 +73,7 @@ Use the established component library and shared controls. Keep component behavi
 - Use clear, action-led labels. Avoid vague labels when a more specific one fits.
 - Give destructive actions clear wording and confirmation when the outcome is consequential.
 - Show a visible pending state and prevent duplicate submissions while an operation is in progress.
-- Give icon-only controls an accessible name and use them only when their meaning is clear.
+- If an icon-only control is explicitly requested, give it a clear accessible name.
 
 ### Forms and fields
 

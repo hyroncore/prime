@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
-import { Card } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import {
   Table,
   TableBody,
@@ -191,97 +191,140 @@ export function UsersPage() {
 
   if (loading) {
     return (
-      <div dir="rtl" className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
+      <main dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-6">
           <div>
             <Skeleton className="mb-2 h-8 w-48 rounded-lg" />
             <Skeleton className="h-4 w-64 rounded-lg" />
           </div>
           <Skeleton className="h-11 w-32 rounded-lg" />
-        </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        </header>
+        <section
+          aria-label="ملخص المستخدمين"
+          className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+        >
           {Array.from({ length: 3 }).map((_, i) => (
-            <Card key={i} className="space-y-3 p-5">
+            <Card key={i} className="space-y-3 p-5 shadow-none">
               <Skeleton className="h-3 w-24 rounded" />
               <Skeleton className="h-8 w-16 rounded" />
             </Card>
           ))}
-        </div>
-        <Skeleton className="h-11 w-full max-w-md rounded-lg" />
-        <Card className="space-y-4 p-5">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <Skeleton key={i} className="h-8 w-full rounded" />
-          ))}
-        </Card>
-      </div>
+        </section>
+        <section aria-label="قائمة المستخدمين">
+          <Card className="overflow-hidden shadow-none">
+            <CardContent className="space-y-3 p-5">
+              <Skeleton className="h-4 w-36 rounded" />
+              <Skeleton className="h-11 w-full rounded-lg" />
+            </CardContent>
+            <div className="space-y-3 border-t border-border/70 p-5">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <Skeleton key={i} className="h-11 w-full rounded-lg" />
+              ))}
+            </div>
+          </Card>
+        </section>
+      </main>
     )
   }
 
   return (
-    <main dir="rtl" className="space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <main dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">المستخدمون</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-muted-foreground">
             إدارة حسابات الدخول والأدوار وصلاحيات النظام
           </p>
         </div>
         <Button
+          type="button"
           onClick={() => navigate('/users/new')}
-          className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
+          className="min-h-11 w-full sm:w-auto"
         >
           إضافة مستخدم
         </Button>
       </header>
 
       {loadError && (
-        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
-          {loadError}
-        </p>
+        <Card className="border-destructive/30 bg-destructive/5 shadow-none">
+          <CardContent className="p-4">
+            <p role="alert" className="text-sm text-destructive">{loadError}</p>
+          </CardContent>
+        </Card>
       )}
 
-      <section aria-label="ملخص المستخدمين" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <section
+        aria-label="ملخص المستخدمين"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-3"
+      >
         {[
           { title: 'إجمالي المستخدمين', value: users.length },
           { title: 'الحسابات النشطة', value: users.filter((user) => user.isActive).length },
           { title: 'الحسابات المعطلة', value: users.filter((user) => !user.isActive).length },
         ].map((stat) => (
-          <Card key={stat.title} className="p-5">
-            <p className="mb-2 text-xs font-bold tracking-wide text-muted-foreground">{stat.title}</p>
-            <p className="text-2xl font-black tabular-nums">{stat.value}</p>
+          <Card key={stat.title} className="p-5 shadow-none">
+            <p className="text-sm font-medium text-muted-foreground">{stat.title}</p>
+            <p className="mt-3 text-3xl font-semibold tracking-tight tabular-nums">
+              {stat.value}
+            </p>
           </Card>
         ))}
       </section>
 
-      <section className="space-y-2">
-        <label htmlFor="users-search" className="text-sm font-bold">البحث في المستخدمين</label>
-        <Input
-          id="users-search"
-          value={searchTerm}
-          onChange={(event) => {
-            setSearchTerm(event.target.value)
-            setPage(1)
-          }}
-          placeholder="ابحث بالاسم أو اسم المستخدم أو الدور..."
-          className="h-11 w-full max-w-md text-sm"
-        />
-      </section>
-
-      {users.length === 0 ? (
-        <div className="flex flex-col items-center justify-center gap-4 py-16 text-center">
-          <h2 className="text-base font-black text-foreground">لا يوجد مستخدمون بعد</h2>
-          <p className="max-w-sm text-sm text-muted-foreground">
-            أضف أول مستخدم للسماح بالدخول إلى النظام
+      <section aria-labelledby="users-list-heading" className="space-y-3">
+        <header className="flex flex-wrap items-end justify-between gap-2">
+          <div className="space-y-1">
+            <h2 id="users-list-heading" className="text-base font-semibold">
+              قائمة المستخدمين
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              ابحث عن حساب أو رتّب القائمة حسب العمود.
+            </p>
+          </div>
+          <p className="text-sm text-muted-foreground" aria-live="polite">
+            {searchTerm.trim() ? 'نتائج البحث' : 'إجمالي المستخدمين'}: {sorted.length}
           </p>
-          <Button
-            onClick={() => navigate('/users/new')}
-            className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
-          >
-            إضافة مستخدم
-          </Button>
-        </div>
-      ) : (
-          <Card className="overflow-hidden">
+        </header>
+
+        <Card className="overflow-hidden shadow-none">
+          <CardContent className="grid gap-3 border-b border-border/70 p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end sm:px-5">
+            <div className="space-y-2">
+              <Label htmlFor="users-search" className="text-sm font-medium">
+                البحث في المستخدمين
+              </Label>
+              <Input
+                id="users-search"
+                value={searchTerm}
+                onChange={(event) => {
+                  setSearchTerm(event.target.value)
+                  setPage(1)
+                }}
+                placeholder="ابحث بالاسم أو اسم المستخدم أو الدور..."
+                className="min-h-11 w-full text-sm"
+              />
+            </div>
+            <p className="text-xs text-muted-foreground sm:pb-3">
+              تعرض الصفحة حتى {PAGE_SIZE} مستخدمين
+            </p>
+          </CardContent>
+
+          {users.length === 0 ? (
+            <CardContent className="flex min-h-56 flex-col items-center justify-center gap-2 p-6 text-center">
+              <h3 className="text-base font-semibold text-foreground">
+                لا يوجد مستخدمون بعد
+              </h3>
+              <p className="max-w-sm text-sm text-muted-foreground">
+                أضف أول مستخدم للسماح بالدخول إلى النظام
+              </p>
+            </CardContent>
+          ) : (
+            <>
+              <div
+                role="region"
+                aria-label="جدول المستخدمين"
+                tabIndex={0}
+                className="overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
             <Table className="min-w-[760px]">
               <caption className="sr-only">
                 قائمة المستخدمين — {sorted.length} مستخدم، صفحة {page} من {totalPages}
@@ -300,13 +343,14 @@ export function UsersPage() {
                       className="px-5"
                     >
                       <button
+                        type="button"
                         onClick={() => handleSort(col.key)}
-                        className="inline-flex min-h-10 items-center text-start text-[11px] font-bold tracking-wide text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className="inline-flex min-h-11 items-center gap-2 text-start text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {col.label}
                         {sortKey === col.key && sortDir && (
-                          <span aria-hidden="true" className="ms-1 text-[10px] font-bold">
-                            {sortDir === 'asc' ? '↑' : '↓'}
+                          <span className="text-[10px] font-medium">
+                            {sortDir === 'asc' ? 'تصاعدي' : 'تنازلي'}
                           </span>
                         )}
                       </button>
@@ -326,27 +370,19 @@ export function UsersPage() {
                   </TableRow>
                 ) : (
                   pageRows.map((user) => (
-                    <TableRow key={user.id} className="motion-reduce:transition-none">
+                    <TableRow key={user.id}>
                       <TableCell className="px-5 py-3.5">
-                        <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden="true"
-                            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-bold"
-                          >
-                            {(user.displayName || user.username).trim().charAt(0).toLocaleUpperCase()}
-                          </span>
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-semibold">
-                              {user.displayName || user.username}
-                              {user.id === currentUser?.id && (
-                                <span className="ms-2 text-[10px] font-bold text-muted-foreground">
-                                  (أنت)
-                                </span>
-                              )}
-                            </span>
-                            <span dir="ltr" className="mt-0.5 block truncate text-start font-mono text-[11px] text-muted-foreground">
-                              @{user.username}
-                            </span>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">
+                            {user.displayName || user.username}
+                            {user.id === currentUser?.id && (
+                              <span className="ms-2 text-xs font-medium text-muted-foreground">
+                                (أنت)
+                              </span>
+                            )}
+                          </p>
+                          <span dir="ltr" className="mt-1 block truncate text-start font-mono text-xs text-muted-foreground">
+                            @{user.username}
                           </span>
                         </div>
                       </TableCell>
@@ -355,12 +391,8 @@ export function UsersPage() {
                       </TableCell>
                       <TableCell className="px-5 py-3.5">
                         <Badge
-                          variant="outline"
-                          className={`rounded-full py-0 ${
-                            user.isActive
-                              ? 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/60 dark:text-green-300'
-                              : 'border-border bg-muted/40 text-muted-foreground'
-                          }`}
+                          variant={user.isActive ? 'success' : 'secondary'}
+                          className="rounded-full"
                         >
                           {user.isActive ? 'نشط' : 'معطل'}
                         </Badge>
@@ -411,44 +443,53 @@ export function UsersPage() {
                 )}
               </TableBody>
             </Table>
+              </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/70 px-4 py-3 sm:px-5">
               <span className="text-xs text-muted-foreground">
                 عرض {sorted.length === 0 ? 0 : (page - 1) * PAGE_SIZE + 1}–{Math.min(page * PAGE_SIZE, sorted.length)} من إجمالي {sorted.length}
               </span>
-              <div className="flex items-center gap-2">
-                <button
+              <nav aria-label="التنقل بين صفحات المستخدمين" className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="min-h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default disabled:opacity-30"
+                  className="min-h-11 px-3 text-sm"
                 >
                   السابق
-                </button>
+                </Button>
                 <span className="text-xs text-muted-foreground" aria-live="polite">
                   صفحة {page} من {totalPages}
                 </span>
-                <button
+                <Button
+                  type="button"
+                  variant="outline"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="min-h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-default disabled:opacity-30"
+                  className="min-h-11 px-3 text-sm"
                 >
                   التالي
-                </button>
-              </div>
+                </Button>
+              </nav>
             </div>
-          </Card>
-      )}
+            </>
+          )}
+        </Card>
+      </section>
 
       <Dialog
         open={resetTarget != null}
         onOpenChange={(open) => !open && !resetBusy && setResetTarget(null)}
       >
-        <DialogContent className="max-w-sm" dir="rtl">
+        <DialogContent className="max-w-md" dir="rtl">
           <DialogHeader>
-            <DialogTitle className="text-sm font-black">إعادة تعيين كلمة المرور</DialogTitle>
-            <DialogDescription className="text-xs">
+            <DialogTitle className="text-base font-semibold">
+              إعادة تعيين كلمة المرور
+            </DialogTitle>
+            <DialogDescription className="text-sm">
               تعيين كلمة مرور جديدة للمستخدم{' '}
-              <span dir="ltr" className="font-bold text-foreground">
+              <span dir="ltr" className="font-semibold text-foreground">
                 {resetTarget?.username}
               </span>
             </DialogDescription>
@@ -459,7 +500,7 @@ export function UsersPage() {
               event.preventDefault()
               void handleResetPassword()
             }}
-            className="space-y-4"
+            className="space-y-5"
           >
             <div className="space-y-1.5">
               <Label htmlFor="reset-user-password">كلمة المرور الجديدة</Label>
@@ -472,12 +513,16 @@ export function UsersPage() {
                 placeholder="8 أحرف على الأقل"
                 aria-invalid={Boolean(resetError)}
                 aria-describedby={resetError ? 'reset-user-password-error' : undefined}
-                className="h-11 text-sm"
+                className="min-h-11 text-sm"
               />
             </div>
 
             {resetError && (
-              <p id="reset-user-password-error" role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-semibold text-destructive">
+              <p
+                id="reset-user-password-error"
+                role="alert"
+                className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+              >
                 {resetError}
               </p>
             )}
@@ -487,16 +532,16 @@ export function UsersPage() {
                 type="submit"
                 disabled={resetBusy}
                 aria-busy={resetBusy}
-                className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold min-[480px]:w-auto"
+                className="min-h-11 w-full min-[480px]:w-auto"
               >
-                {resetBusy ? 'جارٍ الحفظ…' : 'إعادة التعيين'}
+                {resetBusy ? 'جارٍ الحفظ...' : 'إعادة التعيين'}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 onClick={() => setResetTarget(null)}
                 disabled={resetBusy}
-                className="h-11 w-full text-xs font-semibold min-[480px]:w-auto"
+                className="min-h-11 w-full min-[480px]:w-auto"
               >
                 إلغاء
               </Button>
@@ -505,38 +550,46 @@ export function UsersPage() {
         </DialogContent>
       </Dialog>
 
-      <AlertDialog open={deleteTarget != null} onOpenChange={(o) => !o && setDeleteTarget(null)}>
-        <AlertDialogContent className="max-w-sm">
+      <AlertDialog
+        open={deleteTarget != null}
+        onOpenChange={(o) => !o && setDeleteTarget(null)}
+      >
+        <AlertDialogContent className="max-w-md" dir="rtl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm font-black">تأكيد الحذف</AlertDialogTitle>
-            <AlertDialogDescription className="text-xs">
+            <AlertDialogTitle className="text-base font-semibold">
+              تأكيد الحذف
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm">
               هل أنت متأكد من حذف المستخدم{' '}
-              <span dir="ltr" className="font-bold text-foreground">
+              <span dir="ltr" className="font-semibold text-foreground">
                 {deleteTarget?.username}
               </span>
               ؟ لا يمكن التراجع عن هذا الإجراء.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {deleteError && (
-            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-xs font-semibold text-destructive">
+            <p
+              role="alert"
+              className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+            >
               {deleteError}
             </p>
           )}
-          <AlertDialogFooter className="flex-col gap-2 sm:flex-col">
+          <AlertDialogFooter className="flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               variant="destructive"
               onClick={() => void handleDelete()}
               disabled={deleteBusy}
               aria-busy={deleteBusy}
-              className="h-11 w-full text-xs font-bold"
+              className="min-h-11 w-full sm:w-auto"
             >
-              {deleteBusy ? 'جارٍ الحذف...' : 'حذف'}
+              {deleteBusy ? 'جارٍ الحذف...' : 'حذف المستخدم'}
             </Button>
             <Button
               variant="outline"
               onClick={() => setDeleteTarget(null)}
               disabled={deleteBusy}
-              className="h-11 w-full text-xs font-semibold"
+              className="min-h-11 w-full sm:w-auto"
             >
               إلغاء
             </Button>
