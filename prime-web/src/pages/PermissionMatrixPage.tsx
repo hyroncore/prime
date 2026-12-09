@@ -127,7 +127,7 @@ export function PermissionMatrixPage() {
     <div dir="rtl" className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">مصفوفة الصلاحيات</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">مصفوفة الصلاحيات</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             إدارة صلاحيات الأدوار والمستخدمين — تغييرات فورية عند الحفظ
           </p>

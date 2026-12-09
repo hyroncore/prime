@@ -92,7 +92,7 @@ export function ClientForm() {
           {CLIENT_FORM_TEXT.back}
         </Link>
         <div>
-          <h1 className="text-2xl font-black tracking-tight">{CLIENT_FORM_TEXT.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{CLIENT_FORM_TEXT.title}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{CLIENT_FORM_TEXT.subtitle}</p>
         </div>
       </header>

@@ -166,7 +166,7 @@ export function NewRequisitionPage() {
           العودة إلى الطلبات
         </Button>
         <div>
-          <h1 className="text-2xl font-black tracking-tight">طلب شراء جديد</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">طلب شراء جديد</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             سيُولّد المعرف تلقائياً بصيغة [المصنع]-[القسم]-[تسلسل] مثل: LB-03-01C8
           </p>
@@ -369,7 +369,6 @@ export function NewRequisitionPage() {
                               selected={field.value}
                               onSelect={field.onChange}
                               locale={ar}
-                              initialFocus
                             />
                           </PopoverContent>
                         </Popover>
@@ -426,7 +425,6 @@ export function NewRequisitionPage() {
                               selected={field.value}
                               onSelect={field.onChange}
                               locale={ar}
-                              initialFocus
                             />
                           </PopoverContent>
                         </Popover>

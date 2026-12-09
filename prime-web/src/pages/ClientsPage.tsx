@@ -187,7 +187,7 @@ export function ClientsPage() {
     <div dir="rtl" className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">الشركات والمصانع</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">الشركات والمصانع</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             إدارة الشركات والمصانع التابعة لها وبيانات الطلبات
           </p>

@@ -69,7 +69,7 @@ export function ManagerAssignmentSelect({
       <Select
         value={value || 'unassigned'}
         onValueChange={(nextValue) =>
-          onChange(nextValue === 'unassigned' ? '' : nextValue)
+          onChange(nextValue === 'unassigned' || nextValue == null ? '' : nextValue)
         }
         disabled={loading || Boolean(error)}
       >

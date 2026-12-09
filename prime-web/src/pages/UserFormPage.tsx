@@ -128,7 +128,7 @@ export function UserFormPage() {
           {USER_EDIT_FORM_TEXT.back}
         </Link>
         <div>
-          <h1 className="text-2xl font-black tracking-tight">{USER_EDIT_FORM_TEXT.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{USER_EDIT_FORM_TEXT.title}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{USER_EDIT_FORM_TEXT.subtitle}</p>
         </div>
       </header>

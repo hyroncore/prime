@@ -30,8 +30,8 @@ export function DashboardPage() {
 
   if (loading && !stats) {
     return (
-      <div className="space-y-10">
-        <div className="flex items-center justify-between">
+      <div className="mx-auto w-full max-w-screen-2xl space-y-8">
+        <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <Skeleton className="h-8 w-48 rounded-lg mb-2" />
             <Skeleton className="h-4 w-64 rounded-lg" />
@@ -109,10 +109,10 @@ export function DashboardPage() {
   const funnelTotal = FUNNEL_ORDER.reduce((sum, s) => sum + funnelCounts[s], 0)
 
   return (
-    <div dir="rtl" className="space-y-10">
-      <div className="flex items-center justify-between">
+    <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">لوحة التحكم</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة التحكم</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             نظرة عامة على طلبات الشراء والمواعيد العاجلة
           </p>
@@ -123,7 +123,7 @@ export function DashboardPage() {
         >
           + طلب شراء جديد
         </Button>
-      </div>
+      </header>
 
       {total === 0 ? (
         <Card className="flex flex-col items-center justify-center gap-4 p-16 text-center">

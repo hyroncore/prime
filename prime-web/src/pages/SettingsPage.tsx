@@ -26,7 +26,7 @@ export function SettingsPage() {
   return (
     <div dir="rtl" className="mx-auto max-w-3xl space-y-6">
       <header>
-        <h1 className="text-2xl font-black tracking-tight">الإعدادات</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">الإعدادات</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           تخصيص مظهر التطبيق ومراجعة معلومات النظام
         </p>

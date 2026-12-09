@@ -103,7 +103,7 @@ function DashboardError({
   return (
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header>
-        <h1 className="text-2xl font-black tracking-tight">{PAGE_TEXT.title}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">{PAGE_TEXT.title}</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">{PAGE_TEXT.description}</p>
       </header>
       <Card>
@@ -236,7 +236,7 @@ export function UserDashboardPage() {
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">{PAGE_TEXT.title}</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">{PAGE_TEXT.title}</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">{PAGE_TEXT.description}</p>
         </div>
         <Button

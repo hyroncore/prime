@@ -1,81 +1,30 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { cn } from "@/lib/utils"
+import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
+import type React from "react";
+import { cn } from "@/lib/utils";
 
-interface SwitchProps {
-  checked?: boolean
-  defaultChecked?: boolean
-  onCheckedChange?: (checked: boolean) => void
-  onBlur?: React.FocusEventHandler<HTMLInputElement>
-  disabled?: boolean
-  size?: "sm" | "default" | "lg"
-  id?: string
-  name?: string
-  children?: React.ReactNode
-  className?: string
-  "aria-label"?: string
-  "aria-labelledby"?: string
-  "aria-describedby"?: string
-  "aria-invalid"?: boolean
+export function Switch({
+  className,
+  ...props
+}: SwitchPrimitive.Root.Props): React.ReactElement {
+  return (
+    <SwitchPrimitive.Root
+      className={cn(
+        "inline-flex h-[calc(var(--thumb-size)+2px)] w-[calc(var(--thumb-size)*2-2px)] shrink-0 items-center rounded-full p-px outline-none transition-[background-color,box-shadow] duration-200 [--thumb-size:--spacing(5)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background data-disabled:cursor-not-allowed data-checked:bg-primary data-unchecked:bg-input data-disabled:opacity-64 sm:[--thumb-size:--spacing(4)]",
+        className,
+      )}
+      data-slot="switch"
+      {...props}
+    >
+      <SwitchPrimitive.Thumb
+        className={cn(
+          "pointer-events-none block aspect-square h-full origin-start in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:not-data-disabled:scale-x-110 in-[[role=switch]:active,[data-slot=label]:active,[data-slot=field-label]:active]:rounded-[var(--thumb-size)/calc(var(--thumb-size)*1.1)] rounded-(--thumb-size) bg-background shadow-sm/5 will-change-transform [transition:translate_.15s,border-radius_.15s,scale_.1s_.1s,transform-origin_.15s] data-checked:origin-[var(--thumb-size)_50%] data-checked:translate-x-[calc(var(--thumb-size)-4px)] rtl:data-checked:-translate-x-[calc(var(--thumb-size)-4px)] rtl:origin-right rtl:data-checked:origin-left rtl:data-checked:-translate-x-[calc(var(--thumb-size)-4px)]",
+        )}
+        data-slot="switch-thumb"
+      />
+    </SwitchPrimitive.Root>
+  );
 }
 
-const Switch = React.forwardRef<HTMLInputElement, SwitchProps>(
-  ({ className, size = "default", disabled, checked, defaultChecked, onCheckedChange, children, id, name, ...props }, ref) => {
-    const sizeClasses = {
-      sm: "h-4 w-7",
-      default: "h-6 w-11",
-      lg: "h-8 w-14",
-    }
-
-    const thumbClasses = {
-      sm: "h-3 w-3",
-      default: "h-5 w-5",
-      lg: "h-6 w-6",
-    }
-
-    return (
-      <label
-        className={cn(
-          "inline-flex items-center cursor-pointer",
-          disabled && "opacity-50 cursor-not-allowed"
-        )}
-      >
-        <input
-          type="checkbox"
-          className="sr-only peer"
-          disabled={disabled}
-          ref={ref}
-          checked={checked}
-          defaultChecked={defaultChecked}
-          onChange={(e) => onCheckedChange?.(e.target.checked)}
-          {...props}
-        />
-        <div
-          className={cn(
-            "relative inline-flex shrink-0 items-center rounded-full border-2 border-border bg-muted transition-colors duration-200",
-            "peer-focus-visible:outline-none peer-focus-visible:ring-2 peer-focus-visible:ring-primary peer-focus-visible:ring-offset-2",
-            "peer-checked:bg-primary peer-checked:border-primary peer-checked:-translate-x-0",
-            "peer-disabled:opacity-50",
-            sizeClasses[size],
-            "after:content-[''] after:absolute after:top-1/2 after:-translate-y-1/2 after:left-[2px] after:rounded-full after:bg-white after:shadow-sm after:transition-transform",
-            "peer-checked:after:translate-x-full after:translate-x-[calc(100%-2px)]",
-            "after:transition-transform duration-200",
-            "peer-disabled:after:opacity-50"
-          )}
-        >
-          <span className={cn("block bg-white", thumbClasses[size])} />
-        </div>
-        {children && (
-          <span className="ms-2 text-sm font-medium text-foreground peer-disabled:opacity-50">
-            {children}
-          </span>
-        )}
-      </label>
-    )
-  }
-)
-
-Switch.displayName = "Switch"
-
-export { Switch }
+export { SwitchPrimitive };

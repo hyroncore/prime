@@ -127,7 +127,7 @@ export default function App() {
           <Sidebar />
           <div className="min-w-0 flex-1">
             <Header />
-            <main className="px-10 py-10 print:px-0 print:py-0">
+            <main className="px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 print:px-0 print:py-0">
               <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Suspense fallback={<PageSkeleton />}> <DashboardRedirect /> </Suspense>} />

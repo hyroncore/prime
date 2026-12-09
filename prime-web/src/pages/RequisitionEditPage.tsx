@@ -189,18 +189,20 @@ export function RequisitionEditPage() {
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-3xl space-y-8">
-      <div className="flex items-center justify-between">
+      <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">تعديل الطلب</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">تعديل الطلب</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">عدّل بيانات الطلب — المعرف يبقى كما هو</p>
         </div>
-        <button
+        <Button
+          type="button"
+          variant="ghost"
           onClick={() => navigate(`/requisitions/${requisitionId}`)}
-          className="text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
+          className="min-h-11 px-2 text-xs font-bold text-muted-foreground"
         >
-          رجوع ←
-        </button>
-      </div>
+          رجوع
+        </Button>
+      </header>
 
       {optionsError && (
         <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
@@ -221,7 +223,13 @@ export function RequisitionEditPage() {
       )}
 
       <Form {...form}>
-        <form ref={formRef} onSubmit={form.handleSubmit(onSubmit)} noValidate className="space-y-8">
+        <form
+          ref={formRef}
+          onSubmit={form.handleSubmit(onSubmit)}
+          noValidate
+          aria-busy={submitting}
+          className="space-y-8"
+        >
           <section className="space-y-4">
             <p className="text-[11px] font-bold text-muted-foreground tracking-wide">
               العميل والقسم
@@ -238,7 +246,7 @@ export function RequisitionEditPage() {
                     </FormLabel>
                     <FormControl>
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-full text-sm">
+                        <SelectTrigger className="h-11 w-full text-sm">
                           <SelectValue placeholder="اختر المصنع" />
                         </SelectTrigger>
                         <SelectContent>
@@ -267,7 +275,7 @@ export function RequisitionEditPage() {
                     </FormLabel>
                     <FormControl>
                       <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger className="w-full text-sm">
+                        <SelectTrigger className="h-11 w-full text-sm">
                           <SelectValue placeholder="اختر القسم" />
                         </SelectTrigger>
                         <SelectContent>
@@ -307,7 +315,7 @@ export function RequisitionEditPage() {
                         {...field}
                         placeholder="مثال: SL75-2026"
                         dir="ltr"
-                        className="h-9 text-sm text-left"
+                        className="h-11 text-sm text-left"
                       />
                     </FormControl>
                     <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
@@ -328,7 +336,7 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >
@@ -345,7 +353,6 @@ export function RequisitionEditPage() {
                           selected={field.value}
                           onSelect={field.onChange}
                           locale={ar}
-                          initialFocus
                         />
                       </PopoverContent>
                     </Popover>
@@ -372,7 +379,7 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >
@@ -393,7 +400,6 @@ export function RequisitionEditPage() {
                           selected={field.value}
                           onSelect={field.onChange}
                           locale={ar}
-                          initialFocus
                         />
                       </PopoverContent>
                     </Popover>
@@ -416,7 +422,7 @@ export function RequisitionEditPage() {
                       <Input
                         {...field}
                         placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
-                        className="h-9 text-sm"
+                        className="h-11 text-sm"
                       />
                     </FormControl>
                     <FormMessage />
@@ -435,7 +441,7 @@ export function RequisitionEditPage() {
                     <Textarea
                       {...field}
                       placeholder="أي تفاصيل إضافية وردت من العميل (اختياري)"
-                      className="text-sm"
+                      className="min-h-24 text-sm"
                       rows={3}
                     />
                   </FormControl>
@@ -446,7 +452,7 @@ export function RequisitionEditPage() {
           </section>
 
           {serverError && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+            <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm font-semibold text-destructive">
               {serverError}
             </p>
           )}
@@ -455,18 +461,20 @@ export function RequisitionEditPage() {
             <Button
               type="submit"
               disabled={submitting}
-              className="flex-1 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold active:scale-[0.98] sm:flex-none sm:px-10"
+              aria-busy={submitting}
+              className="min-h-11 w-full text-xs font-bold sm:w-auto sm:px-10"
             >
               {submitting ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}
             </Button>
-            <button
+            <Button
               type="button"
+              variant="ghost"
               onClick={() => navigate(`/requisitions/${requisitionId}`)}
               disabled={submitting}
-              className="self-center text-xs font-bold text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
+              className="min-h-11 w-full text-xs font-bold sm:w-auto"
             >
               إلغاء
-            </button>
+            </Button>
           </div>
         </form>
       </Form>

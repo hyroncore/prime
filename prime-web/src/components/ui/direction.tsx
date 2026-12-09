@@ -1,5 +1,5 @@
 import * as React from "react"
-import { DirectionProvider as RadixDirectionProvider } from "@radix-ui/react-direction"
+import { DirectionProvider as BaseUIDirectionProvider } from "@base-ui/react/direction-provider"
 
 interface DirectionProps {
   direction?: "ltr" | "rtl"
@@ -8,7 +8,7 @@ interface DirectionProps {
 
 function DirectionProvider({ direction = "rtl", children }: DirectionProps) {
   return (
-    <RadixDirectionProvider dir={direction}>{children}</RadixDirectionProvider>
+    <BaseUIDirectionProvider direction={direction}>{children}</BaseUIDirectionProvider>
   )
 }
 

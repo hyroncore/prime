@@ -20,10 +20,10 @@ export function ThemeToggle() {
     <div className="space-y-2 px-2 py-2">
       <p className="text-xs font-medium text-muted-foreground">{HEADER_TEXT.theme}</p>
       <ToggleGroup
-        type="single"
-        value={theme}
-        onValueChange={(value) => {
-          if (isThemePreference(value)) setTheme(value)
+        value={[theme]}
+        onValueChange={(values) => {
+          const value = values[0]
+          if (value && isThemePreference(value)) setTheme(value)
         }}
         aria-label={HEADER_TEXT.theme}
         className="flex w-full rounded-lg bg-muted p-1"

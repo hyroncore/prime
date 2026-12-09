@@ -178,7 +178,7 @@ export function PlantFormDialog() {
                           setShowClientDialog(true)
                           return
                         }
-                        setClientId(value)
+                        setClientId(value ?? '')
                       }}
                     >
                       <SelectTrigger className="w-full text-sm flex-1">

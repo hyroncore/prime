@@ -211,7 +211,7 @@ export function RequisitionsPage() {
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">طلبات الشراء</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">طلبات الشراء</h1>
           <p className="text-sm text-muted-foreground">متابعة طلبات الشراء وتحديث حالاتها</p>
         </div>
         <Button

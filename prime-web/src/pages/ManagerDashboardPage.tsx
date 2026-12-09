@@ -162,7 +162,7 @@ export function ManagerDashboardPage() {
     return (
       <main dir="rtl" className="space-y-6">
         <header>
-          <h1 className="text-2xl font-black tracking-tight">لوحة تحكم المدير</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم المدير</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             متابعة أداء الفريق وطلبات المراجعة المعلقة
           </p>
@@ -212,7 +212,7 @@ export function ManagerDashboardPage() {
     <main dir="rtl" className="space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-black tracking-tight">لوحة تحكم المدير</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم المدير</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
             متابعة أداء الفريق وطلبات المراجعة المعلقة
           </p>
@@ -295,8 +295,12 @@ export function ManagerDashboardPage() {
               </ul>
               {reviewRequests.length > MAX_VISIBLE_REQUESTS && (
                 <div className="border-t border-border p-3">
-                  <Button asChild variant="ghost" className="h-11 w-full">
-                    <Link to="/requisitions">عرض جميع الطلبات</Link>
+                  <Button
+                    variant="ghost"
+                    className="h-11 w-full"
+                    render={<Link to="/requisitions" />}
+                  >
+                    عرض جميع الطلبات
                   </Button>
                 </div>
               )}
@@ -340,8 +344,12 @@ export function ManagerDashboardPage() {
               </ul>
               {signOffRequests.length > MAX_VISIBLE_REQUESTS && (
                 <div className="border-t border-border p-3">
-                  <Button asChild variant="ghost" className="h-11 w-full">
-                    <Link to="/requisitions">عرض جميع الطلبات</Link>
+                  <Button
+                    variant="ghost"
+                    className="h-11 w-full"
+                    render={<Link to="/requisitions" />}
+                  >
+                    عرض جميع الطلبات
                   </Button>
                 </div>
               )}

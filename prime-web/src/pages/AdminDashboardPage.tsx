@@ -297,7 +297,7 @@ export function AdminDashboardPage() {
   return (
     <main dir="rtl" className="space-y-6">
       <header>
-        <h1 className="text-2xl font-black tracking-tight">لوحة تحكم مدير النظام</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم مدير النظام</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           نظرة عامة على النظام والمستخدمين والنسخ الاحتياطية
         </p>
