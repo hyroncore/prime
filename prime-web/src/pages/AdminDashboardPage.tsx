@@ -17,6 +17,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Activity,
+  Building2,
+  CircleAlert,
+  Clock3,
+  Database,
+  Gauge,
+  HardDriveDownload,
+  Server,
+  Users,
+  type LucideIcon,
+} from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/format'
 import type { BackupHistoryResponseDto, SystemHealthDto } from '@/lib/types'
@@ -25,12 +37,10 @@ import { useAppStore } from '@/store/useAppStore'
 
 const numberFormatter = new Intl.NumberFormat('ar')
 
-const HEALTH_STATUS_CLASSES: Record<string, string> = {
-  سليم: 'border-green-200 bg-green-100 text-green-700 dark:border-green-800 dark:bg-green-950/40 dark:text-green-400',
-  متدهور:
-    'border-amber-200 bg-amber-100 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-400',
-  'غير متاح':
-    'border-red-200 bg-red-100 text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-400',
+const HEALTH_STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'error'> = {
+  سليم: 'success',
+  متدهور: 'warning',
+  'غير متاح': 'error',
 }
 
 function getTotalRecords(health: SystemHealthDto | null) {
@@ -78,22 +88,63 @@ function DashboardMetric({
   label,
   value,
   loading,
+  description,
+  icon: Icon,
 }: {
   label: string
   value: number | null
   loading: boolean
+  description: string
+  icon: LucideIcon
 }) {
   return (
-    <Card className="p-5">
-      <p className="text-xs font-bold text-muted-foreground">{label}</p>
-      {loading && value === null ? (
-        <Skeleton className="mt-2 h-8 w-20 rounded" />
-      ) : (
-        <p className="mt-2 text-2xl font-black tabular-nums">
-          {value === null ? '—' : numberFormatter.format(value)}
-        </p>
-      )}
+    <Card className="p-5 shadow-none transition-colors hover:border-foreground/20">
+      <div className="flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          <p className="text-sm font-medium text-muted-foreground">{label}</p>
+          {loading && value === null ? (
+            <Skeleton className="mt-3 h-9 w-24 rounded-md" />
+          ) : (
+            <p className="mt-2 text-3xl font-semibold tracking-tight tabular-nums">
+              {value === null ? '—' : numberFormatter.format(value)}
+            </p>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">{description}</p>
+        </div>
+        <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+          <Icon aria-hidden="true" className="size-5" />
+        </span>
+      </div>
     </Card>
+  )
+}
+
+function HealthFact({
+  icon: Icon,
+  label,
+  value,
+  description,
+}: {
+  icon: LucideIcon
+  label: string
+  value: string
+  description?: string
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-3 border-s border-border/70 ps-4">
+      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+        <Icon aria-hidden="true" className="size-4" />
+      </span>
+      <div className="min-w-0">
+        <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
+        <dd className="mt-1 break-words text-sm font-semibold" dir="auto">
+          {value}
+        </dd>
+        {description && (
+          <p className="mt-1 text-xs text-muted-foreground">{description}</p>
+        )}
+      </div>
+    </div>
   )
 }
 
@@ -275,208 +326,292 @@ export function AdminDashboardPage() {
       label: 'المستخدمون',
       value: adminStats?.totalUsers ?? null,
       loading: statsLoading,
+      description: 'حسابات مسجلة في النظام',
+      icon: Users,
     },
     {
       label: 'الشركات',
       value: adminStats?.totalClients ?? null,
       loading: statsLoading,
+      description: 'الجهات المسجلة',
+      icon: Building2,
     },
     {
       label: 'إجمالي السجلات',
       value: totalRecords,
       loading: healthLoading,
+      description: 'السجلات المحفوظة في النظام',
+      icon: Database,
     },
   ]
   const lastBackup = systemHealth?.lastBackupAt
     ? formatBackupDate(systemHealth.lastBackupAt)
     : null
-  const healthBadgeClass =
-    HEALTH_STATUS_CLASSES[systemHealth?.status ?? ''] ??
-    'border-border bg-muted text-muted-foreground'
+  const healthBadgeVariant = systemHealth
+    ? HEALTH_STATUS_VARIANTS[systemHealth.status] ?? 'secondary'
+    : 'secondary'
 
   return (
-    <main dir="rtl" className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم مدير النظام</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+    <main dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
+      <header className="space-y-2 border-b border-border/70 pb-6">
+        <p className="flex items-center gap-2 text-xs font-semibold text-muted-foreground">
+          <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+          الإدارة
+        </p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
+          لوحة تحكم مدير النظام
+        </h1>
+        <p className="text-sm text-muted-foreground">
           نظرة عامة على النظام والمستخدمين والنسخ الاحتياطية
         </p>
       </header>
 
-      <section aria-label="ملخص النظام" className="grid gap-4 sm:grid-cols-3">
+      {statsError && (
+        <Card className="border-destructive/30 bg-destructive/5 shadow-none">
+          <CardContent className="flex items-start gap-3 p-4">
+            <CircleAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-destructive" />
+            <ErrorMessage>{statsError}</ErrorMessage>
+          </CardContent>
+        </Card>
+      )}
+
+      <section aria-label="ملخص النظام" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         {metrics.map((metric) => (
           <DashboardMetric key={metric.label} {...metric} />
         ))}
       </section>
 
-      {statsError && (
-        <Card className="border-destructive/30 p-4">
-          <ErrorMessage>{statsError}</ErrorMessage>
-        </Card>
-      )}
-
       <section aria-labelledby="system-health-heading">
-        <Card>
-          <CardHeader className="pb-4">
-            <CardTitle id="system-health-heading" className="text-sm font-black">
-              حالة النظام
-            </CardTitle>
+        <Card className="overflow-hidden shadow-none">
+          <CardHeader className="flex flex-col gap-4 border-b border-border/70 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <div className="flex items-center gap-3">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+                <Activity aria-hidden="true" className="size-5" />
+              </span>
+              <div className="space-y-1">
+                <CardTitle id="system-health-heading" className="text-base font-semibold">
+                  حالة النظام
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  حالة الاتصال وأداء الخدمات الأساسية
+                </p>
+              </div>
+            </div>
+            {systemHealth ? (
+              <Badge
+                variant={healthBadgeVariant}
+                className="w-fit rounded-full px-3"
+              >
+                {systemHealth.status}
+              </Badge>
+            ) : healthLoading ? (
+              <Skeleton className="h-6 w-20 rounded-full" />
+            ) : null}
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5 p-5 sm:p-6">
             {healthError && <ErrorMessage>{healthError}</ErrorMessage>}
             {healthLoading && !systemHealth ? (
-              <div className="space-y-4" aria-label="جارٍ تحميل حالة النظام">
-                <Skeleton className="h-10 w-full rounded-lg" />
-                <Skeleton className="h-24 w-full rounded-lg" />
+              <div
+                className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4"
+                aria-label="جارٍ تحميل حالة النظام"
+              >
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="flex items-start gap-3">
+                    <Skeleton className="size-9 shrink-0 rounded-lg" />
+                    <div className="space-y-2">
+                      <Skeleton className="h-3 w-24 rounded" />
+                      <Skeleton className="h-4 w-32 rounded" />
+                    </div>
+                  </div>
+                ))}
               </div>
             ) : systemHealth ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                  <div>
-                    <p className="text-sm font-semibold">قاعدة البيانات</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">Neon PostgreSQL</p>
-                  </div>
-                  <Badge
-                    variant="outline"
-                    className={`rounded-full py-0 ${healthBadgeClass}`}
-                  >
-                    {systemHealth.status}
-                  </Badge>
-                </div>
-
-                <dl className="divide-y divide-border">
-                  <div className="flex flex-wrap items-start justify-between gap-2 py-3">
-                    <dt className="text-xs font-bold text-muted-foreground">زمن استجابة قاعدة البيانات</dt>
-                    <dd className="text-end">
-                      <p className="text-sm font-semibold tabular-nums">
-                        {numberFormatter.format(systemHealth.databaseLatencyMs)} مللي ثانية
-                      </p>
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        {getLatencyLabel(systemHealth.databaseLatencyMs)}
-                      </p>
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-3">
-                    <dt className="text-xs font-bold text-muted-foreground">مدة تشغيل الخادم</dt>
-                    <dd className="text-sm font-semibold">
-                      {liveUptime || systemHealth.serverUptime}
-                    </dd>
-                  </div>
-                  <div className="flex flex-wrap items-center justify-between gap-2 py-3 last:pb-0">
-                    <dt className="text-xs font-bold text-muted-foreground">بيئة التشغيل</dt>
-                    <dd className="text-sm font-semibold">{systemHealth.environment}</dd>
-                  </div>
+                <dl className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
+                  <HealthFact
+                    icon={Database}
+                    label="قاعدة البيانات"
+                    value="Neon PostgreSQL"
+                  />
+                  <HealthFact
+                    icon={Gauge}
+                    label="زمن استجابة قاعدة البيانات"
+                    value={`${numberFormatter.format(systemHealth.databaseLatencyMs)} مللي ثانية`}
+                    description={getLatencyLabel(systemHealth.databaseLatencyMs)}
+                  />
+                  <HealthFact
+                    icon={Clock3}
+                    label="مدة تشغيل الخادم"
+                    value={liveUptime || systemHealth.serverUptime}
+                  />
+                  <HealthFact
+                    icon={Server}
+                    label="بيئة التشغيل"
+                    value={systemHealth.environment}
+                  />
                 </dl>
                 {systemHealth.databaseError && (
-                  <p role="alert" className="border-t border-border pt-3 text-sm text-destructive">
+                  <p
+                    role="alert"
+                    className="border-t border-border pt-4 text-sm text-destructive"
+                  >
                     {systemHealth.databaseError}
                   </p>
                 )}
               </>
             ) : (
-              !healthError && (
-                <p className="border-t border-border pt-4 text-sm text-muted-foreground">
+              !healthError &&
+              !healthLoading && (
+                <div className="flex items-center gap-3 rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">
+                  <Database aria-hidden="true" className="size-4 shrink-0" />
                   لا تتوفر بيانات حالة النظام.
-                </p>
+                </div>
               )
             )}
           </CardContent>
         </Card>
       </section>
 
-      <section aria-labelledby="backups-heading">
-        <Card>
-          <CardHeader className="flex flex-col gap-3 pb-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <CardTitle id="backups-heading" className="text-sm font-black">
-                النسخ الاحتياطية
-              </CardTitle>
-              <p className="text-xs text-muted-foreground">
-                تصدير نسخة من بيانات النظام بصيغة JSON.
-              </p>
-            </div>
-            <Button
-              type="button"
-              onClick={() => void handleExportBackup()}
-              disabled={exportingBackup}
-              aria-busy={exportingBackup}
-              className="min-h-11 w-full text-xs font-bold sm:w-auto"
-            >
-              {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'تصدير نسخة احتياطية'}
-            </Button>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            {exportError && <ErrorMessage>{exportError}</ErrorMessage>}
-
-            <dl className="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
+      <section aria-label="النسخ الاحتياطية">
+        <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+          <Card className="overflow-hidden shadow-none">
+            <CardHeader className="flex flex-row items-start gap-3 border-b border-border/70 px-5 py-5 sm:px-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+                <HardDriveDownload aria-hidden="true" className="size-5" />
+              </span>
               <div className="space-y-1">
-                <dt className="text-xs font-bold text-muted-foreground">آخر نسخة احتياطية</dt>
-                <dd className="text-sm font-semibold">
-                  {lastBackup ?? (healthLoading ? 'جارٍ التحميل...' : 'لا توجد نسخة بعد')}
-                </dd>
+                <CardTitle id="backups-heading" className="text-base font-semibold">
+                  النسخ الاحتياطية
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  تصدير نسخة من بيانات النظام بصيغة JSON.
+                </p>
               </div>
-              <div className="space-y-1">
-                <dt className="text-xs font-bold text-muted-foreground">عدد النسخ</dt>
-                <dd className="text-sm font-semibold tabular-nums">
-                  {backupHistoryLoading ? (
-                    <Skeleton className="h-5 w-12 rounded" />
-                  ) : backupHistoryError ? (
-                    '—'
-                  ) : (
-                    numberFormatter.format(backupHistory.totalCount)
-                  )}
-                </dd>
-              </div>
-            </dl>
+            </CardHeader>
+            <CardContent className="space-y-4 p-5 sm:p-6">
+              <Button
+                type="button"
+                onClick={() => void handleExportBackup()}
+                disabled={exportingBackup}
+                aria-busy={exportingBackup}
+                className="min-h-11 w-full"
+              >
+                <HardDriveDownload aria-hidden="true" />
+                {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'تصدير نسخة احتياطية'}
+              </Button>
+              {exportError && <ErrorMessage>{exportError}</ErrorMessage>}
 
-            <div className="space-y-3 border-t border-border pt-4">
-              <h2 className="text-sm font-bold">سجل النسخ</h2>
+              <dl className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/70 p-4">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    آخر نسخة احتياطية
+                  </dt>
+                  <dd className="mt-2 text-sm font-semibold">
+                    {lastBackup ?? (healthLoading ? 'جارٍ التحميل...' : 'لا توجد نسخة بعد')}
+                  </dd>
+                </div>
+                <div className="rounded-xl border border-border/70 p-4">
+                  <dt className="text-xs font-medium text-muted-foreground">عدد النسخ</dt>
+                  <dd className="mt-2 text-sm font-semibold tabular-nums">
+                    {backupHistoryLoading ? (
+                      <Skeleton className="h-5 w-12 rounded" />
+                    ) : backupHistoryError ? (
+                      '—'
+                    ) : (
+                      numberFormatter.format(backupHistory.totalCount)
+                    )}
+                  </dd>
+                </div>
+              </dl>
+            </CardContent>
+          </Card>
+
+          <Card className="overflow-hidden shadow-none">
+            <CardHeader className="flex flex-row items-start gap-3 border-b border-border/70 px-5 py-5 sm:px-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+                <Database aria-hidden="true" className="size-5" />
+              </span>
+              <div className="space-y-1">
+                <CardTitle className="text-base font-semibold">سجل النسخ</CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  النسخ الاحتياطية التي تم إنشاؤها.
+                </p>
+              </div>
+            </CardHeader>
+            <CardContent className="p-5 sm:p-6">
               {backupHistoryError ? (
                 <ErrorMessage>{backupHistoryError}</ErrorMessage>
               ) : backupHistoryLoading ? (
                 <div className="space-y-3" aria-label="جارٍ تحميل سجل النسخ الاحتياطية">
-                  <Skeleton className="h-10 w-full rounded" />
-                  <Skeleton className="h-10 w-full rounded" />
+                  <Skeleton className="h-12 w-full rounded-lg" />
+                  <Skeleton className="h-12 w-full rounded-lg" />
                 </div>
               ) : backupHistory.items.length > 0 ? (
                 <ul className="divide-y divide-border">
                   {backupHistory.items.map((backup) => (
                     <li
                       key={backup.id}
-                      className="flex flex-wrap items-center justify-between gap-2 py-3"
+                      className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                     >
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">
-                          {formatBackupDate(backup.createdAt)}
-                        </p>
-                        <p className="truncate text-xs text-muted-foreground">{backup.notes}</p>
+                      <div className="flex min-w-0 items-center gap-3">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
+                          <HardDriveDownload aria-hidden="true" className="size-4" />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold">
+                            {formatBackupDate(backup.createdAt)}
+                          </p>
+                          <p className="truncate text-xs text-muted-foreground">
+                            {backup.notes}
+                          </p>
+                        </div>
                       </div>
-                      <p className="text-xs tabular-nums text-muted-foreground" dir="ltr">
+                      <p className="shrink-0 text-xs tabular-nums text-muted-foreground" dir="ltr">
                         {backup.fileSize ? `${(backup.fileSize / 1024).toFixed(1)} KB` : '—'}
                       </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  لا توجد نسخ احتياطية مسجلة بعد.
-                </p>
+                <div className="flex min-h-32 flex-col items-center justify-center gap-2 text-center">
+                  <Database
+                    aria-hidden="true"
+                    className="size-5 text-muted-foreground"
+                  />
+                  <p className="text-sm text-muted-foreground">
+                    لا توجد نسخ احتياطية مسجلة بعد.
+                  </p>
+                </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-2">
+      <div className="grid gap-5 xl:grid-cols-2">
         <section aria-labelledby="users-heading" className="min-w-0">
-          <Card className="h-full overflow-hidden">
-            <CardHeader className="pb-4">
-              <CardTitle id="users-heading" className="text-sm font-black">
-                أحدث المستخدمين
-              </CardTitle>
+          <Card className="h-full overflow-hidden shadow-none">
+            <CardHeader className="flex flex-row items-start gap-3 border-b border-border/70 px-5 py-5 sm:px-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+                <Users aria-hidden="true" className="size-5" />
+              </span>
+              <div className="space-y-1">
+                <CardTitle id="users-heading" className="text-base font-semibold">
+                  أحدث المستخدمين
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  حالة الحساب ووقت آخر تسجيل دخول
+                </p>
+              </div>
             </CardHeader>
-            {adminStats?.recentUsers.length ? (
-              <div className="overflow-x-auto">
+            {statsLoading && !adminStats ? (
+              <CardContent className="space-y-3 p-5 sm:p-6">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="h-12 w-full rounded-lg" />
+                ))}
+              </CardContent>
+            ) : adminStats?.recentUsers.length ? (
+              <div className="overflow-x-auto" aria-label="جدول أحدث المستخدمين">
                 <Table className="min-w-[480px]">
                   <TableCaption className="sr-only">
                     المستخدمون وحالة الحساب ووقت آخر تسجيل دخول
@@ -503,12 +638,8 @@ export function AdminDashboardPage() {
                         </TableCell>
                         <TableCell className="text-center">
                           <Badge
-                            variant="outline"
-                            className={
-                              user.isActive
-                                ? 'rounded-full border-green-200 bg-green-100 py-0 text-green-700 dark:border-green-800 dark:bg-green-950/40 dark:text-green-400'
-                                : 'rounded-full border-border bg-muted py-0 text-muted-foreground'
-                            }
+                            variant={user.isActive ? 'success' : 'secondary'}
+                            className="rounded-full"
                           >
                             {user.isActive ? 'نشط' : 'معطل'}
                           </Badge>
@@ -524,13 +655,9 @@ export function AdminDashboardPage() {
                 </Table>
               </div>
             ) : (
-              <CardContent className="border-t border-border pt-4">
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  {statsLoading
-                    ? 'جارٍ تحميل المستخدمين...'
-                    : statsError
-                      ? 'تعذر تحميل بيانات المستخدمين.'
-                      : 'لا يوجد مستخدمون لعرضهم.'}
+              <CardContent className="flex min-h-32 items-center justify-center p-5 text-center sm:p-6">
+                <p className="text-sm text-muted-foreground">
+                  {statsError ? 'تعذر تحميل بيانات المستخدمين.' : 'لا يوجد مستخدمون لعرضهم.'}
                 </p>
               </CardContent>
             )}
@@ -538,14 +665,28 @@ export function AdminDashboardPage() {
         </section>
 
         <section aria-labelledby="clients-heading" className="min-w-0">
-          <Card className="h-full overflow-hidden">
-            <CardHeader className="pb-4">
-              <CardTitle id="clients-heading" className="text-sm font-black">
-                أكثر الشركات طلباً
-              </CardTitle>
+          <Card className="h-full overflow-hidden shadow-none">
+            <CardHeader className="flex flex-row items-start gap-3 border-b border-border/70 px-5 py-5 sm:px-6">
+              <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
+                <Building2 aria-hidden="true" className="size-5" />
+              </span>
+              <div className="space-y-1">
+                <CardTitle id="clients-heading" className="text-base font-semibold">
+                  أكثر الشركات طلباً
+                </CardTitle>
+                <p className="text-sm text-muted-foreground">
+                  الشركات مرتبة حسب عدد الطلبات
+                </p>
+              </div>
             </CardHeader>
-            {adminStats?.topClients.length ? (
-              <div className="overflow-x-auto">
+            {statsLoading && !adminStats ? (
+              <CardContent className="space-y-3 p-5 sm:p-6">
+                {Array.from({ length: 3 }).map((_, index) => (
+                  <Skeleton key={index} className="h-12 w-full rounded-lg" />
+                ))}
+              </CardContent>
+            ) : adminStats?.topClients.length ? (
+              <div className="overflow-x-auto" aria-label="جدول الشركات الأكثر طلباً">
                 <Table className="min-w-[320px]">
                   <TableCaption className="sr-only">
                     الشركات وعدد الطلبات المسجلة
@@ -569,13 +710,9 @@ export function AdminDashboardPage() {
                 </Table>
               </div>
             ) : (
-              <CardContent className="border-t border-border pt-4">
-                <p className="py-6 text-center text-sm text-muted-foreground">
-                  {statsLoading
-                    ? 'جارٍ تحميل بيانات الشركات...'
-                    : statsError
-                      ? 'تعذر تحميل بيانات الشركات.'
-                      : 'لا توجد بيانات شركات لعرضها.'}
+              <CardContent className="flex min-h-32 items-center justify-center p-5 text-center sm:p-6">
+                <p className="text-sm text-muted-foreground">
+                  {statsError ? 'تعذر تحميل بيانات الشركات.' : 'لا توجد بيانات شركات لعرضها.'}
                 </p>
               </CardContent>
             )}
