@@ -3,44 +3,12 @@
 
 @custom-variant dark (&:is(.dark *));
 
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Light.woff2') format('woff2');
-  font-weight: 300;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Bold.woff2') format('woff2');
-  font-weight: 600 900;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Cascadia Code';
-  src: url('/fonts/CascadiaCode.ttf') format('truetype');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer base {
   :root {
+    --font-heading: 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+    --font-mono: 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+    --font-sans: 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+
     --background: var(--color-white);
     --foreground: var(--color-neutral-800);
 
@@ -176,9 +144,6 @@
     --animate-toast-success-even: toast-success-even 0.32s cubic-bezier(0.5, 1, 0.89, 1);
     --animate-toast-error-odd: toast-error-odd 0.28s cubic-bezier(0.5, 1, 0.89, 1);
     --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
-    --font-heading: 'Inter', sans-serif;
-    --font-mono: 'Geist Mono', monospace;
-    --font-sans: 'Inter', sans-serif;
   }
   * {
     @apply border-border outline-ring/50;
@@ -191,7 +156,7 @@
     font-family: var(--font-mono);
   }
   html {
-    font-family: 'Dubai', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+    font-family: var(--font-sans);
   }
   input:dir(rtl)::placeholder,
   textarea:dir(rtl)::placeholder {

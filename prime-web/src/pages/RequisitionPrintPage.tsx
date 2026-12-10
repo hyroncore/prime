@@ -6,8 +6,6 @@ import { api } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
 import type { RequisitionDto } from '@/lib/types'
 
-const DOC_FONT = '"Cascadia Code"'
-
 export function RequisitionPrintPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -69,7 +67,6 @@ export function RequisitionPrintPage() {
     <div
       dir="rtl"
       className="mx-auto w-full max-w-2xl print:px-10 print:pt-10 print:pb-16"
-      style={{ fontFamily: DOC_FONT }}
     >
       <div className="mb-8 flex items-center justify-between print:hidden">
         <p className="text-xs text-muted-foreground">
