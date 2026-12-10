@@ -106,7 +106,7 @@ public class RequisitionsController : ControllerBase
             .ToListAsync();
 
         return Ok(new PagedResultDto<RequisitionDto>(
-            requisitions.Select(ToDto).ToList(),
+            requisitions.Select(requisition => ToDto(requisition)).ToList(),
             totalCount,
             page,
             pageSize));

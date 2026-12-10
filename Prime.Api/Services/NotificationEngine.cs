@@ -28,7 +28,9 @@ public class NotificationEngine
             .ToListAsync(ct);
 
         var submittedLogs = await db.RequisitionAuditLogs
-            .Where(a => a.Action is "SubmittedToClient" or "DocumentResubmittedToClient")
+            .Where(a =>
+                a.Action == "SubmittedToClient" ||
+                a.Action == "DocumentResubmittedToClient")
             .GroupBy(a => a.RequisitionId)
             .Select(g => new { RequisitionId = g.Key, At = g.Max(x => x.CreatedAt) })
             .ToDictionaryAsync(x => x.RequisitionId, x => x.At, ct);
