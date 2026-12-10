@@ -10,18 +10,6 @@ public sealed record NotificationCandidate(
 
 public static class NotificationRules
 {
-    private static readonly string[] OpenStatuses =
-    {
-        nameof(RequisitionStatus.NEW),
-        nameof(RequisitionStatus.REVIEW),
-        nameof(RequisitionStatus.PROCESSING),
-        nameof(RequisitionStatus.MANAGER_REVIEW),
-        nameof(RequisitionStatus.READY_FOR_APPROVAL),
-        nameof(RequisitionStatus.INTERNAL_APPROVAL),
-        nameof(RequisitionStatus.APPROVED),
-        nameof(RequisitionStatus.REVISE),
-    };
-
     public static List<NotificationCandidate> Evaluate(
         PurchaseRequisition requisition,
         DateTime? submittedAtUtc,
@@ -32,7 +20,8 @@ public static class NotificationRules
     {
         var results = new List<NotificationCandidate>();
 
-        if (OpenStatuses.Contains(requisition.Status))
+        if (requisition.RequestStatus == nameof(RequestStatus.Active) &&
+            requisition.Status != nameof(WorkflowStatus.SentToClient))
         {
             var due = requisition.DueDate; // UTC midnight of the due day
             var today = nowUtc.Date;
@@ -59,7 +48,9 @@ public static class NotificationRules
                 }
             }
         }
-        else if (requisition.Status == nameof(RequisitionStatus.SUBMITTED) && submittedAtUtc.HasValue)
+        else if (requisition.RequestStatus == nameof(RequestStatus.Active) &&
+                 requisition.Status == nameof(WorkflowStatus.SentToClient) &&
+                 submittedAtUtc.HasValue)
         {
             var daysSince = (nowUtc.Date - submittedAtUtc.Value.Date).Days;
             if (daysSince >= followUpAfterDays)

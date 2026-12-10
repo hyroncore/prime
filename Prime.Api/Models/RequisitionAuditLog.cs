@@ -16,5 +16,11 @@ public class RequisitionAuditLog
 
     public string? Notes { get; set; }
 
+    public string? ReviewType { get; set; }
+
+    public int? ActorUserId { get; set; }
+
+    public AppUser? ActorUser { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

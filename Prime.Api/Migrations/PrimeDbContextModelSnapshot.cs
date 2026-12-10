@@ -186,6 +186,9 @@ namespace Prime.Api.Migrations
                     b.Property<DateTime?>("ReadAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int?>("RecipientUserId")
+                        .HasColumnType("integer");
+
                     b.Property<int?>("RequisitionId")
                         .HasColumnType("integer");
 
@@ -203,6 +206,8 @@ namespace Prime.Api.Migrations
                         .IsUnique();
 
                     b.HasIndex("ReadAt");
+
+                    b.HasIndex("RecipientUserId");
 
                     b.HasIndex("RequisitionId");
 
@@ -347,6 +352,22 @@ namespace Prime.Api.Migrations
                     b.Property<string>("RevisionNotes")
                         .HasColumnType("text");
 
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("RequestStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Active");
+
+                    b.Property<string>("ReviewType")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<string>("SectorCode")
                         .IsRequired()
                         .HasColumnType("text");
@@ -355,7 +376,7 @@ namespace Prime.Api.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasColumnType("text")
-                        .HasDefaultValue("NEW");
+                        .HasDefaultValue("Draft");
 
                     b.Property<DateTime?>("SubmittedAt")
                         .HasColumnType("timestamp with time zone");
@@ -389,6 +410,8 @@ namespace Prime.Api.Migrations
 
                     b.HasIndex("ProcessedById");
 
+                    b.HasIndex("RequestStatus", "Status");
+
                     b.HasIndex("RevisedById");
 
                     b.HasIndex("SubmittedById");
@@ -407,6 +430,9 @@ namespace Prime.Api.Migrations
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int?>("ClientResponseRoundId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -429,9 +455,54 @@ namespace Prime.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClientResponseRoundId");
+
                     b.HasIndex("RequisitionId", "FileName");
 
                     b.ToTable("RequisitionAttachments");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comments")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequisitionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResponseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int?>("SubmittedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("RequisitionId", "SubmittedAt");
+
+                    b.HasIndex("SubmittedById");
+
+                    b.ToTable("ClientResponseRounds");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.RequisitionAuditLog", b =>
@@ -454,8 +525,14 @@ namespace Prime.Api.Migrations
                     b.Property<string>("Notes")
                         .HasColumnType("text");
 
+                    b.Property<int?>("ActorUserId")
+                        .HasColumnType("integer");
+
                     b.Property<int>("RequisitionId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("ReviewType")
+                        .HasColumnType("text");
 
                     b.Property<string>("StatusFrom")
                         .HasColumnType("text");
@@ -464,6 +541,8 @@ namespace Prime.Api.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
 
                     b.HasIndex("RequisitionId");
 
@@ -590,7 +669,14 @@ namespace Prime.Api.Migrations
                         .HasForeignKey("RequisitionId")
                         .OnDelete(DeleteBehavior.Cascade);
 
+                    b.HasOne("Prime.Api.Models.AppUser", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.Navigation("Requisition");
+
+                    b.Navigation("RecipientUser");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.Plant", b =>
@@ -669,26 +755,68 @@ namespace Prime.Api.Migrations
                     b.Navigation("RevisedBy");
 
                     b.Navigation("SubmittedBy");
+
                 });
 
             modelBuilder.Entity("Prime.Api.Models.RequisitionAttachment", b =>
                 {
+                    b.HasOne("Prime.Api.Models.ClientResponseRound", "ClientResponseRound")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ClientResponseRoundId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
                         .WithMany("Attachments")
                         .HasForeignKey("RequisitionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("ClientResponseRound");
+
                     b.Navigation("Requisition");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
+                {
+                    b.HasOne("Prime.Api.Models.AppUser", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
+                        .WithMany("ClientResponses")
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Prime.Api.Models.AppUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("Requisition");
+
+                    b.Navigation("SubmittedBy");
+
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.RequisitionAuditLog", b =>
                 {
+                    b.HasOne("Prime.Api.Models.AppUser", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
                         .WithMany("AuditLogs")
                         .HasForeignKey("RequisitionId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+
+                    b.Navigation("ActorUser");
 
                     b.Navigation("Requisition");
                 });
@@ -743,6 +871,8 @@ namespace Prime.Api.Migrations
                     b.Navigation("Attachments");
 
                     b.Navigation("AuditLogs");
+
+                    b.Navigation("ClientResponses");
                 });
 #pragma warning restore 612, 618
         }

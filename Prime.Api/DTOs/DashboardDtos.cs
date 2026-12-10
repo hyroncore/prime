@@ -68,16 +68,12 @@ public record DashboardStatsDto(
     int NewCount,
     int ReviewCount,
     int ProcessingCount,
-    int ManagerReviewCount,
-    int ReadyForApprovalCount,
-    int InternalApprovalCount,
-    int ApprovedCount,
-    int ReviseCount,
     int OverdueCount,
     int SubmittedCount,
+    int ArchivedCount,
     int WonCount,
     int LostCount,
-    int DeclinedCount,
+    int CancelledCount,
     int TotalCount,
     double WinRate,
     List<UrgentRequisitionDto> OverdueRequisitions,
@@ -107,21 +103,13 @@ public record UserDashboardStatsDto(
     int MyActiveRequisitions,
     int MyDrafts,
     int AwaitingReview,
-    int AwaitingSignOff,
+    int AwaitingClientResponse,
     int ReviseCount,
     int OverdueCount,
     int WonCount,
     int LostCount,
     double WinRate,
     List<UrgentRequisitionDto> ActionRequired);
-
-public record PendingSignOffDto(
-    int Id,
-    string Identifier,
-    string Title,
-    string PlantName,
-    string ClientName,
-    DateTime RequestedAt);
 
 public record TeamMemberStatsDto(
     int UserId,
@@ -135,13 +123,11 @@ public record TeamMemberStatsDto(
 public record ManagerDashboardStatsDto(
     int TeamVolume,
     int PendingReview,
-    int PendingSignOff,
     double TeamWinRate,
     int WonCount,
     int LostCount,
     List<TeamMemberStatsDto> TeamPerformance,
-    List<UrgentRequisitionDto> PendingReviews,
-    List<PendingSignOffDto> PendingSignOffs);
+    List<UrgentRequisitionDto> PendingReviews);
 
 public record AdminDashboardStatsDto(
     int TotalUsers,
@@ -158,7 +144,6 @@ public record AdminDashboardStatsDto(
 
 public record WorkflowCountsDto(
     int Review,
-    int Internal,
     int Archive);
 
 public record TableCountsDto(
@@ -169,6 +154,7 @@ public record TableCountsDto(
     int Requisitions,
     int AuditLogs,
     int Attachments,
+    int ClientResponseRounds,
     int Notifications,
     int Permissions,
     int RequisitionSequences,

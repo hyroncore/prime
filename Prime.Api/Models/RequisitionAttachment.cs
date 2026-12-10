@@ -8,6 +8,10 @@ public class RequisitionAttachment
 
     public PurchaseRequisition? Requisition { get; set; }
 
+    public int? ClientResponseRoundId { get; set; }
+
+    public ClientResponseRound? ClientResponseRound { get; set; }
+
     public string FileName { get; set; } = string.Empty;
 
     public string StoredFileName { get; set; } = string.Empty;

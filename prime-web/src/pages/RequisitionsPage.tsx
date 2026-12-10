@@ -38,35 +38,22 @@ import {
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { StatusBadge } from '@/components/StatusBadge'
-import { getUrgencyMeta, STATUS_OPTIONS } from '@/lib/format'
+import { STATUS_OPTIONS, WORKFLOW_STATUS_META } from '@/lib/format'
 import { useAppStore } from '@/store/useAppStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import type { RequisitionDto } from '@/lib/types'
 
-type SortKey = 'identifier' | 'externalRef' | 'plantName' | 'sectorName' | 'title' | 'dueDate' | 'status'
+type SortKey = 'identifier' | 'clientName' | 'requestStatus' | 'workflowStatus' | 'assignedEmployee'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'identifier', label: 'المعرف' },
-  { key: 'externalRef', label: 'المرجع الخارجي' },
-  { key: 'plantName', label: 'المصنع' },
-  { key: 'sectorName', label: 'القسم' },
-  { key: 'title', label: 'عنوان الطلب' },
-  { key: 'dueDate', label: 'تاريخ الاستحقاق' },
-  { key: 'status', label: 'الحالة' },
+  { key: 'clientName', label: 'العميل' },
+  { key: 'requestStatus', label: 'حالة الطلب' },
+  { key: 'workflowStatus', label: 'مرحلة سير العمل' },
+  { key: 'assignedEmployee', label: 'الموظف المسؤول' },
 ]
 
 const PAGE_SIZE = 10
-const OPEN_STATUSES = new Set([
-  'NEW',
-  'REVIEW',
-  'PROCESSING',
-  'MANAGER_REVIEW',
-  'READY_FOR_APPROVAL',
-  'INTERNAL_APPROVAL',
-  'APPROVED',
-  'SUBMITTED',
-  'REVISE',
-])
 const numberFormatter = new Intl.NumberFormat('ar')
 
 export function RequisitionsPage() {
@@ -90,8 +77,9 @@ export function RequisitionsPage() {
   const deleteRequisition = useAppStore((s) => s.deleteRequisition)
   const kpiStats = useAppStore((s) => s.kpiStats)
   const role = useAuthStore((s) => s.user?.role)
+  const currentUserId = useAuthStore((s) => s.user?.id)
   const isAdmin = role === 'Admin'
-  const canEdit = isAdmin || role === 'Manager'
+  const canDelete = role === 'Manager'
 
   const [page, setPage] = useState(1)
   const [optionsError, setOptionsError] = useState<string | null>(null)
@@ -148,6 +136,10 @@ export function RequisitionsPage() {
     () => (filters.status ? filters.status.split(',').filter(Boolean) : []),
     [filters.status]
   )
+  const workflowStatusList = useMemo(
+    () => (filters.workflowStatus ? filters.workflowStatus.split(',').filter(Boolean) : []),
+    [filters.workflowStatus],
+  )
   const statusLabel =
     statusList.length === 0
       ? 'الكل'
@@ -158,7 +150,8 @@ export function RequisitionsPage() {
     filters.search !== '' ||
     filters.plantId !== null ||
     filters.sectorCode !== null ||
-    filters.status !== null
+    filters.status !== null ||
+    filters.workflowStatus !== null
 
   useEffect(() => {
     setPage(1)
@@ -177,6 +170,13 @@ export function RequisitionsPage() {
       ? statusList.filter((status) => status !== value)
       : [...statusList, value]
     setFilter({ status: next.length ? next.join(',') : null })
+  }
+
+  const toggleWorkflowStatus = (value: string) => {
+    const next = workflowStatusList.includes(value)
+      ? workflowStatusList.filter((status) => status !== value)
+      : [...workflowStatusList, value]
+    setFilter({ workflowStatus: next.length ? next.join(',') : null })
   }
 
   const handleSort = (key: SortKey) => {
@@ -298,7 +298,7 @@ export function RequisitionsPage() {
           </div>
 
           <div className="space-y-2">
-            <Label id="requisition-status-label">الحالة</Label>
+            <Label id="requisition-status-label">حالة الطلب</Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
@@ -324,6 +324,38 @@ export function RequisitionsPage() {
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onSelect={() => setFilter({ status: null })}>
                   إظهار كل الحالات
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+
+          <div className="space-y-2">
+            <Label id="requisition-workflow-status-label">مرحلة سير العمل</Label>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-labelledby="requisition-workflow-status-label"
+                  className="min-h-11 w-full justify-between font-normal"
+                >
+                  <span>{workflowStatusList.length ? 'مخصص' : 'كل المراحل'}</span>
+                  <span aria-hidden="true" className="text-muted-foreground">▾</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-56">
+                {Object.entries(WORKFLOW_STATUS_META).map(([value, meta]) => (
+                  <DropdownMenuCheckboxItem
+                    key={value}
+                    checked={workflowStatusList.includes(value)}
+                    onCheckedChange={() => toggleWorkflowStatus(value)}
+                  >
+                    {meta.label}
+                  </DropdownMenuCheckboxItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => setFilter({ workflowStatus: null })}>
+                  إظهار كل المراحل
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -401,7 +433,7 @@ export function RequisitionsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table className="min-w-[1050px]">
+              <Table className="min-w-[780px]">
                 <caption className="sr-only">
                   قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
                 </caption>
@@ -439,11 +471,6 @@ export function RequisitionsPage() {
                 </TableHeader>
                 <TableBody>
                   {pageRows.map((row) => {
-                    const isOpen = OPEN_STATUSES.has(row.status)
-                    const daysLeft = Math.ceil((new Date(row.dueDate).getTime() - Date.now()) / 86_400_000)
-                    const overdue = isOpen && daysLeft < 0
-                    const showUrgency = isOpen && daysLeft <= 7
-
                     return (
                       <TableRow key={row.id}>
                         <TableCell>
@@ -456,38 +483,12 @@ export function RequisitionsPage() {
                           </button>
                         </TableCell>
                         <TableCell>
-                          <span dir="ltr" className="font-mono text-sm">{row.externalRef}</span>
+                          <span className="font-medium">{row.clientName}</span>
+                          <p className="mt-0.5 text-xs text-muted-foreground">{row.title}</p>
                         </TableCell>
-                        <TableCell>
-                          <span>{row.plantName}</span>{' '}
-                          <span dir="ltr" className="font-mono text-xs text-muted-foreground">
-                            {row.plantShortCode}
-                          </span>
-                        </TableCell>
-                        <TableCell>{row.sectorName}</TableCell>
-                        <TableCell className="max-w-[260px] truncate font-medium">{row.title}</TableCell>
-                        <TableCell>
-                          <span
-                            dir="ltr"
-                            className={`tabular-nums ${overdue ? 'font-semibold text-destructive' : ''}`}
-                          >
-                            {row.dueDate.slice(0, 10)}
-                          </span>
-                          {showUrgency && (
-                            <p
-                              className={`text-xs ${
-                                overdue || daysLeft <= 1
-                                  ? 'text-destructive'
-                                  : daysLeft <= 3
-                                    ? 'text-amber-700 dark:text-amber-400'
-                                    : 'text-muted-foreground'
-                              }`}
-                            >
-                              {getUrgencyMeta(daysLeft).label}
-                            </p>
-                          )}
-                        </TableCell>
-                        <TableCell><StatusBadge status={row.status} /></TableCell>
+                        <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
+                        <TableCell>{WORKFLOW_STATUS_META[row.workflowStatus].label}</TableCell>
+                        <TableCell>{row.assignedEmployeeName ?? '—'}</TableCell>
                         <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
@@ -499,12 +500,12 @@ export function RequisitionsPage() {
                               <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}`)}>
                                 عرض التفاصيل
                               </DropdownMenuItem>
-                              {canEdit && (
+                              {(isAdmin || role === 'Manager' || row.createdById === currentUserId) && (
                                 <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
                                   تعديل
                                 </DropdownMenuItem>
                               )}
-                              {isAdmin && (
+                              {canDelete && row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
                                 <>
                                   <DropdownMenuSeparator />
                                   <DropdownMenuItem

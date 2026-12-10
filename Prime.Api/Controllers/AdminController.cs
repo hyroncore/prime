@@ -73,6 +73,7 @@ public class AdminController : ControllerBase
                 CAST((SELECT COUNT(*) FROM "PurchaseRequisitions") AS INTEGER) AS "Requisitions",
                 CAST((SELECT COUNT(*) FROM "RequisitionAuditLogs") AS INTEGER) AS "AuditLogs",
                 CAST((SELECT COUNT(*) FROM "RequisitionAttachments") AS INTEGER) AS "Attachments",
+                CAST((SELECT COUNT(*) FROM "ClientResponseRounds") AS INTEGER) AS "ClientResponseRounds",
                 CAST((SELECT COUNT(*) FROM "Notifications") AS INTEGER) AS "Notifications",
                 CAST((SELECT COUNT(*) FROM "Permissions") AS INTEGER) AS "Permissions",
                 CAST((SELECT COUNT(*) FROM "RequisitionSequences") AS INTEGER) AS "RequisitionSequences",

@@ -10,7 +10,10 @@ public record AuditLogDto(
     string? StatusFrom,
     string? StatusTo,
     string? Notes,
-    DateTime CreatedAt);
+    DateTime CreatedAt,
+    string? ReviewType = null,
+    int? ActorUserId = null,
+    string? ActorDisplayName = null);
 
 public record AttachmentDto(
     int Id,
@@ -18,7 +21,20 @@ public record AttachmentDto(
     string FileName,
     string ContentType,
     long SizeBytes,
-    DateTime UploadedAt);
+    DateTime UploadedAt,
+    int? ClientResponseRoundId = null);
+
+public record ClientResponseRoundDto(
+    int Id,
+    string Status,
+    DateTime SubmittedAt,
+    int? SubmittedById,
+    string? SubmittedByName,
+    DateTime? ResponseDate,
+    string? Comments,
+    int? RecordedById,
+    string? RecordedByName,
+    List<AttachmentDto> Attachments);
 
 public record RequisitionDto(
     int Id,
@@ -33,13 +49,20 @@ public record RequisitionDto(
     string SectorName,
     string Title,
     DateTime DueDate,
-    string Status,
+    string RequestStatus,
+    string WorkflowStatus,
+    string? ReviewType,
     string? ClientNotes,
     DateTime CreatedAt,
     DateTime ReceivedAt,
     List<AuditLogDto>? AuditLogs = null,
     List<AttachmentDto>? Attachments = null,
-    int? CreatedById = null);
+    int? CreatedById = null,
+    string? AssignedEmployeeName = null,
+    int? ResponsibleManagerId = null,
+    List<ClientResponseRoundDto>? ClientResponses = null,
+    DateTime? CompletedAt = null,
+    DateTime? CancelledAt = null);
 
 public record RequisitionStatsDto(
     int TotalCount,

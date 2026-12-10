@@ -1,16 +1,7 @@
-export type RequisitionStatus =
-  | 'NEW'
-  | 'REVIEW'
-  | 'DECLINED'
-  | 'PROCESSING'
-  | 'MANAGER_REVIEW'
-  | 'READY_FOR_APPROVAL'
-  | 'INTERNAL_APPROVAL'
-  | 'SUBMITTED'
-  | 'APPROVED'
-  | 'REVISE'
-  | 'WON'
-  | 'LOST'
+export type RequestStatus = 'Active' | 'Completed' | 'Cancelled'
+export type WorkflowStatus = 'Draft' | 'InReview' | 'InProgress' | 'SentToClient' | 'Archived'
+export type RequisitionReviewType = 'InitialReview' | 'ClientChangesReview' | 'RevisedWorkReview'
+export type ClientResponseStatus = 'Pending' | 'Approved' | 'Rejected' | 'ChangesRequested'
 
 export interface AuditLogDto {
   id: number
@@ -19,6 +10,9 @@ export interface AuditLogDto {
   statusTo: string | null
   notes: string | null
   createdAt: string
+  reviewType?: RequisitionReviewType | null
+  actorUserId?: number | null
+  actorDisplayName?: string | null
 }
 
 export interface AttachmentDto {
@@ -28,6 +22,20 @@ export interface AttachmentDto {
   contentType: string
   sizeBytes: number
   uploadedAt: string
+  clientResponseRoundId?: number | null
+}
+
+export interface ClientResponseRoundDto {
+  id: number
+  status: ClientResponseStatus
+  submittedAt: string
+  submittedById: number | null
+  submittedByName: string | null
+  responseDate: string | null
+  comments: string | null
+  recordedById: number | null
+  recordedByName: string | null
+  attachments: AttachmentDto[]
 }
 
 export interface RequisitionDto {
@@ -43,13 +51,20 @@ export interface RequisitionDto {
   sectorName: string
   title: string
   dueDate: string
-  status: RequisitionStatus
+  requestStatus: RequestStatus
+  workflowStatus: WorkflowStatus
+  reviewType: RequisitionReviewType | null
   clientNotes: string | null
   createdAt: string
   receivedAt: string
   auditLogs?: AuditLogDto[]
   attachments?: AttachmentDto[]
   createdById?: number | null
+  assignedEmployeeName?: string | null
+  responsibleManagerId?: number | null
+  clientResponses?: ClientResponseRoundDto[]
+  completedAt?: string | null
+  cancelledAt?: string | null
 }
 
 export interface PagedResultDto<T> {
@@ -107,7 +122,7 @@ export interface UrgentRequisitionDto {
   clientName: string
   plantName: string
   dueDate: string
-  status: RequisitionStatus
+  status: WorkflowStatus
   daysLeft: number
 }
 
@@ -170,16 +185,12 @@ export interface DashboardStatsDto {
   newCount: number
   reviewCount: number
   processingCount: number
-  managerReviewCount: number
-  readyForApprovalCount: number
-  internalApprovalCount: number
-  approvedCount: number
-  reviseCount: number
   overdueCount: number
   submittedCount: number
+  archivedCount: number
   wonCount: number
   lostCount: number
-  declinedCount: number
+  cancelledCount: number
   totalCount: number
   winRate: number
   overdueRequisitions: UrgentRequisitionDto[]
@@ -283,22 +294,13 @@ export interface UserDashboardStatsDto {
   myActiveRequisitions: number
   myDrafts: number
   awaitingReview: number
-  awaitingSignOff: number
+  awaitingClientResponse: number
   reviseCount: number
   overdueCount: number
   wonCount: number
   lostCount: number
   winRate: number
   actionRequired: UrgentRequisitionDto[]
-}
-
-export interface PendingSignOffDto {
-  id: number
-  identifier: string
-  title: string
-  plantName: string
-  clientName: string
-  requestedAt: string
 }
 
 export interface TeamMemberStatsDto {
@@ -314,25 +316,11 @@ export interface TeamMemberStatsDto {
 export interface ManagerDashboardStatsDto {
   teamVolume: number
   pendingReview: number
-  pendingSignOff: number
   teamWinRate: number
   wonCount: number
   lostCount: number
   teamPerformance: TeamMemberStatsDto[]
   pendingReviews: UrgentRequisitionDto[]
-  pendingSignOffs: PendingSignOffDto[]
-}
-
-export interface ManagerDashboardStatsDto {
-  teamVolume: number
-  pendingReview: number
-  pendingSignOff: number
-  teamWinRate: number
-  wonCount: number
-  lostCount: number
-  teamPerformance: TeamMemberStatsDto[]
-  pendingReviews: UrgentRequisitionDto[]
-  pendingSignOffs: PendingSignOffDto[]
 }
 
 export interface TableCountsDto {
@@ -343,6 +331,7 @@ export interface TableCountsDto {
   requisitions: number
   auditLogs: number
   attachments: number
+  clientResponseRounds: number
   notifications: number
   permissions: number
   requisitionSequences: number

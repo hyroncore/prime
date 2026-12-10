@@ -16,8 +16,7 @@ public static class DbSeeder
         // For test databases (in-memory SQLite), use EnsureCreated
         // For production databases with migrations, use Migrate
         var isSqlite = db.Database.ProviderName?.Contains("Sqlite", StringComparison.OrdinalIgnoreCase) == true;
-        var pendingMigrations = db.Database.GetPendingMigrations().Any();
-        
+
         if (isSqlite && !db.Database.CanConnect())
         {
             db.Database.EnsureCreated();
@@ -91,17 +90,25 @@ public static class DbSeeder
             // Requisition permissions
             new() { Key = "req:create", Description = "Create new requisition draft", Category = "requisition" },
             new() { Key = "req:edit", Description = "Edit requisition details", Category = "requisition" },
-            new() { Key = "req:delete", Description = "Hard delete requisition (NEW state only)", Category = "requisition" },
-            new() { Key = "req:submit_review", Description = "Submit for review (NEW → REVIEW)", Category = "requisition" },
-            new() { Key = "req:review_action", Description = "Review action (REVIEW → PROCESSING/DECLINED)", Category = "requisition" },
-            new() { Key = "req:request_submit", Description = "Submit completed work for manager review and request approvals", Category = "requisition" },
-            new() { Key = "req:approve_internal", Description = "Grant internal approval (INTERNAL_APPROVAL → APPROVED)", Category = "requisition" },
-            new() { Key = "req:request_revision", Description = "Return a manager-reviewed requisition for revision", Category = "requisition" },
-            new() { Key = "req:mark_outcome", Description = "Record client outcome (WON/LOST)", Category = "requisition" },
+            new() { Key = "req:delete", Description = "Delete an active draft requisition", Category = "requisition" },
+            new() { Key = "req:submit_review", Description = "Submit an active draft for initial manager review", Category = "requisition" },
+            new() { Key = "req:review_action", Description = "Approve, request changes, or reject a manager review", Category = "requisition" },
+            new() { Key = "req:request_submit", Description = "Submit work, client responses, and completion actions", Category = "requisition" },
             
             // Admin
             new() { Key = "admin:manage_system", Description = "Manage users and permission matrix", Category = "admin" },
         };
+
+        var obsoleteKeys = new[] { "req:approve_internal", "req:request_revision", "req:mark_outcome" };
+        var obsoletePermissions = db.Permissions.Where(permission => obsoleteKeys.Contains(permission.Key)).ToList();
+        if (obsoletePermissions.Count > 0)
+        {
+            var obsoleteIds = obsoletePermissions.Select(permission => permission.Id).ToArray();
+            db.UserPermissions.RemoveRange(db.UserPermissions.Where(permission => obsoleteIds.Contains(permission.PermissionId)));
+            db.RolePermissions.RemoveRange(db.RolePermissions.Where(permission => obsoleteIds.Contains(permission.PermissionId)));
+            db.Permissions.RemoveRange(obsoletePermissions);
+            db.SaveChanges();
+        }
 
         foreach (var perm in permissions)
         {
@@ -120,9 +127,9 @@ public static class DbSeeder
         // Seed default role permissions
         var defaults = new Dictionary<string, string[]>
         {
-            ["Admin"] = new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit", "req:approve_internal", "req:request_revision", "req:mark_outcome" },
-            ["Manager"] = new[] { "req:review_action", "req:approve_internal", "req:request_revision" },
-            ["User"] = new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit", "req:mark_outcome" }
+            ["Admin"] = new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit" },
+            ["Manager"] = new[] { "req:review_action" },
+            ["User"] = new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit" }
         };
 
         foreach (var (role, perms) in defaults)

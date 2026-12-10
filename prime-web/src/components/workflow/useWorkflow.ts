@@ -21,11 +21,7 @@ interface UseWorkflowReturn {
   clearFilters: () => void
   setPage: (page: number) => void
   setPageSize: (size: number) => void
-  approveReview: (id: number, notes: string) => Promise<void>
-  declineReview: (id: number, notes: string) => Promise<void>
-  approveManagerReview: (id: number, notes: string) => Promise<void>
-  approveInternal: (id: number, notes: string) => Promise<void>
-  requestRevision: (id: number, notes: string) => Promise<void>
+  review: (id: number, action: 'approve' | 'changes-required' | 'reject', notes: string) => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -40,7 +36,7 @@ const DEFAULT_FILTERS: WorkflowFilters = {
 const PAGE_SIZES = [25, 50, 100]
 
 function readTab(value: string | null): TabKey {
-  return value === 'internal' || value === 'archive' ? value : 'review'
+  return value === 'archive' ? 'archive' : 'review'
 }
 
 function readPositiveInteger(value: string | null, fallback: number) {
@@ -117,12 +113,8 @@ export function useWorkflow(): UseWorkflowReturn {
         sectorCode: filters.sectorCode ?? undefined,
         from: filters.from ?? undefined,
         to: filters.to ?? undefined,
-        status:
-          activeTab === 'review'
-            ? 'REVIEW,MANAGER_REVIEW'
-            : activeTab === 'internal'
-              ? 'INTERNAL_APPROVAL'
-              : 'DECLINED,SUBMITTED,WON,LOST',
+        status: activeTab === 'review' ? 'Active' : 'Completed,Cancelled',
+        workflowStatus: activeTab === 'review' ? 'InReview' : 'Archived',
         page,
         pageSize,
       })
@@ -149,7 +141,7 @@ export function useWorkflow(): UseWorkflowReturn {
     try {
       const data = await api.dashboard.workflowCounts()
       if (sequence !== countSequence.current) return
-      setCounts(data)
+      setCounts({ review: data.review, archive: data.archive })
       setCountsError(null)
     } catch (fetchError) {
       if (sequence !== countSequence.current) return
@@ -230,33 +222,13 @@ export function useWorkflow(): UseWorkflowReturn {
         'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/60 dark:text-green-300',
     })
 
-  const handleApproveReview = async (id: number, notes: string) => {
-    await api.requisitions.workflow.approveReview(id, notes)
-    actionToast('تمت الموافقة على المراجعة')
-    await refresh()
-  }
-
-  const handleDeclineReview = async (id: number, notes: string) => {
-    await api.requisitions.workflow.declineReview(id, notes)
-    actionToast('تم رفض المراجعة')
-    await refresh()
-  }
-
-  const handleApproveManagerReview = async (id: number, notes: string) => {
-    await api.requisitions.workflow.managerReview(id, 'approve', notes)
-    actionToast('تم قبول مراجعة إنجاز العمل')
-    await refresh()
-  }
-
-  const handleApproveInternal = async (id: number, notes: string) => {
-    await api.requisitions.workflow.approveInternal(id, notes)
-    actionToast('تم الاعتماد الداخلي')
-    await refresh()
-  }
-
-  const handleRequestRevision = async (id: number, notes: string) => {
-    await api.requisitions.workflow.requestRevision(id, notes)
-    actionToast('تم طلب التعديل')
+  const handleReview = async (
+    id: number,
+    action: 'approve' | 'changes-required' | 'reject',
+    notes: string,
+  ) => {
+    await api.requisitions.workflow.review(id, action, notes)
+    actionToast(action === 'approve' ? 'تم اعتماد المراجعة' : action === 'reject' ? 'تم رفض الطلب' : 'تم طلب التعديلات')
     await refresh()
   }
 
@@ -276,11 +248,7 @@ export function useWorkflow(): UseWorkflowReturn {
     clearFilters: handleClearFilters,
     setPage: handleSetPage,
     setPageSize: handleSetPageSize,
-    approveReview: handleApproveReview,
-    declineReview: handleDeclineReview,
-    approveManagerReview: handleApproveManagerReview,
-    approveInternal: handleApproveInternal,
-    requestRevision: handleRequestRevision,
+    review: handleReview,
     refresh,
   }
 }

@@ -17,6 +17,7 @@ import type {
   PlantDetailDto,
   RequisitionDto,
   RequisitionStatsDto,
+  ClientResponseStatus,
   ResetPasswordRequest,
   SectorDto,
   SystemHealthDto,
@@ -145,6 +146,7 @@ export const api = {
       plantId?: number
       sectorCode?: string
       status?: string
+      workflowStatus?: string
       from?: string
       to?: string
       page?: number
@@ -157,6 +159,7 @@ export const api = {
       if (params?.plantId) qs.set('plantId', String(params.plantId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
+      if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
       if (params?.from) qs.set('from', params.from)
       if (params?.to) qs.set('to', params.to)
       if (params?.page) qs.set('page', String(params.page))
@@ -171,12 +174,14 @@ export const api = {
       plantId?: number
       sectorCode?: string
       status?: string
+      workflowStatus?: string
     }) => {
       const qs = new URLSearchParams()
       if (params?.search) qs.set('search', params.search)
       if (params?.plantId) qs.set('plantId', String(params.plantId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
+      if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
       const query = qs.toString()
       return request<RequisitionStatsDto>(`/requisitions/stats${query ? `?${query}` : ''}`)
     },
@@ -186,18 +191,13 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    updateStatus: (id: number, status: string, notes: string) =>
-      request<RequisitionDto>(`/requisitions/${id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status, notes }),
-      }),
-    requestManagerReview: (id: number, notes: string) =>
-      request<RequisitionDto>(`/requisitions/${id}/request-manager-review`, {
+    submitForReview: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/submit-review`, {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
-    requestInternalApproval: (id: number, notes: string) =>
-      request<RequisitionDto>(`/requisitions/${id}/request-internal-approval`, {
+    submitRevisedWork: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/submit-revised-work`, {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
@@ -206,10 +206,20 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
-    markOutcome: (id: number, outcome: 'WON' | 'LOST', notes: string) =>
-      request<RequisitionDto>(`/requisitions/${id}/mark-outcome`, {
+    recordClientResponse: (id: number, responseType: Exclude<ClientResponseStatus, 'Pending'>, responseDate: string, comments: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/record-client-response`, {
         method: 'POST',
-        body: JSON.stringify({ outcome, notes }),
+        body: JSON.stringify({ responseType, responseDate, comments }),
+      }),
+    complete: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/complete`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
+    cancel: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
       }),
     update: (id: number, body: UpdateRequisitionRequest) =>
       request<RequisitionDto>(`/requisitions/${id}`, {
@@ -222,9 +232,10 @@ export const api = {
       }),
     attachments: {
       list: (id: number) => request<AttachmentDto[]>(`/requisitions/${id}/attachments`),
-      upload: (id: number, file: File) => {
+      upload: (id: number, file: File, clientResponseRoundId?: number) => {
         const form = new FormData()
         form.append('file', file)
+        if (clientResponseRoundId != null) form.append('clientResponseRoundId', String(clientResponseRoundId))
         return request<AttachmentDto>(`/requisitions/${id}/attachments`, {
           method: 'POST',
           body: form,
@@ -236,30 +247,10 @@ export const api = {
         }),
     },
     workflow: {
-      approveReview: (id: number, notes: string) =>
+      review: (id: number, action: 'approve' | 'changes-required' | 'reject', notes: string) =>
         request<RequisitionDto>(`/requisitions/${id}/review`, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'approve', notes }),
-        }),
-      declineReview: (id: number, notes: string) =>
-        request<RequisitionDto>(`/requisitions/${id}/review`, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'decline', notes }),
-        }),
-      managerReview: (id: number, action: 'approve' | 'revise', notes: string) =>
-        request<RequisitionDto>(`/requisitions/${id}/manager-review`, {
           method: 'POST',
           body: JSON.stringify({ action, notes }),
-        }),
-      approveInternal: (id: number, notes: string) =>
-        request<RequisitionDto>(`/requisitions/${id}/approve-internal`, {
-          method: 'POST',
-          body: JSON.stringify({ action: 'approve', notes }),
-        }),
-      requestRevision: (id: number, notes: string) =>
-        request<RequisitionDto>(`/requisitions/${id}/request-revision`, {
-          method: 'POST',
-          body: JSON.stringify({ notes }),
         }),
     },
   },

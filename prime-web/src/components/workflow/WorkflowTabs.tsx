@@ -17,7 +17,7 @@ export function WorkflowTabs({ activeTab, onChange, counts }: WorkflowTabsProps)
     >
       <TabsList
         aria-label="تصفية الطلبات حسب مرحلة سير العمل"
-        className="grid h-auto w-full grid-cols-3 gap-1 rounded-lg bg-muted/60 p-1"
+        className="grid h-auto w-full grid-cols-2 gap-1 rounded-lg bg-muted/60 p-1"
       >
         {TABS.map((tab) => (
           <TabsTrigger

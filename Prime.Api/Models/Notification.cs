@@ -8,6 +8,10 @@ public class Notification
 
     public PurchaseRequisition? Requisition { get; set; }
 
+    public int? RecipientUserId { get; set; }
+
+    public AppUser? RecipientUser { get; set; }
+
     public string Type { get; set; } = string.Empty;
 
     public string Title { get; set; } = string.Empty;
@@ -34,4 +38,15 @@ public static class NotificationTypes
     public const string InternalApprovalRequested = "InternalApprovalRequested";
     public const string InternalApprovalGranted = "InternalApprovalGranted";
     public const string RequisitionRevisionRequested = "RequisitionRevisionRequested";
+    public const string InitialReviewRequested = "InitialReviewRequested";
+    public const string ReviewApproved = "ReviewApproved";
+    public const string RevisedWorkReviewRequested = "RevisedWorkReviewRequested";
+    public const string DocumentSubmittedToClient = "DocumentSubmittedToClient";
+    public const string DocumentResubmittedToClient = "DocumentResubmittedToClient";
+    public const string ClientApprovalRecorded = "ClientApprovalRecorded";
+    public const string ClientRejectionRecorded = "ClientRejectionRecorded";
+    public const string ClientChangesRequested = "ClientChangesRequested";
+    public const string RequestCompleted = "RequestCompleted";
+    public const string RequestCancelled = "RequestCancelled";
+    public const string RequestArchived = "RequestArchived";
 }

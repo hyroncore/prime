@@ -11,19 +11,6 @@ namespace Prime.Api.Controllers;
 [Route("api/plants")]
 public class PlantsController : ControllerBase
 {
-    private static readonly List<string> OpenStatuses = new()
-    {
-        nameof(RequisitionStatus.NEW),
-        nameof(RequisitionStatus.REVIEW),
-        nameof(RequisitionStatus.PROCESSING),
-        nameof(RequisitionStatus.MANAGER_REVIEW),
-        nameof(RequisitionStatus.READY_FOR_APPROVAL),
-        nameof(RequisitionStatus.INTERNAL_APPROVAL),
-        nameof(RequisitionStatus.APPROVED),
-        nameof(RequisitionStatus.SUBMITTED),
-        nameof(RequisitionStatus.REVISE)
-    };
-
     private readonly PrimeDbContext _db;
 
     public PlantsController(PrimeDbContext db)
@@ -50,9 +37,19 @@ public class PlantsController : ControllerBase
             {
                 PlantId = group.Key,
                 Total = group.Count(),
-                Open = group.Count(r => OpenStatuses.Contains(r.Status)),
-                Won = group.Count(r => r.Status == nameof(RequisitionStatus.WON)),
-                Lost = group.Count(r => r.Status == nameof(RequisitionStatus.LOST))
+                Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active)),
+                Won = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved)),
+                Lost = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Rejected))
             })
             .ToDictionaryAsync(count => count.PlantId);
 
@@ -98,9 +95,19 @@ public class PlantsController : ControllerBase
             .Select(group => new
             {
                 Total = group.Count(),
-                Open = group.Count(r => OpenStatuses.Contains(r.Status)),
-                Won = group.Count(r => r.Status == nameof(RequisitionStatus.WON)),
-                Lost = group.Count(r => r.Status == nameof(RequisitionStatus.LOST))
+                Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active)),
+                Won = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved)),
+                Lost = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Rejected))
             })
             .FirstOrDefaultAsync();
 

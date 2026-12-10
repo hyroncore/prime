@@ -15,6 +15,7 @@ public class PrimeDbContext : DbContext
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
     public DbSet<RequisitionAttachment> RequisitionAttachments => Set<RequisitionAttachment>();
+    public DbSet<ClientResponseRound> ClientResponseRounds => Set<ClientResponseRound>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Permission> Permissions => Set<Permission>();
@@ -64,8 +65,11 @@ public class PrimeDbContext : DbContext
             entity.Property(r => r.ExternalRef).IsRequired();
             entity.Property(r => r.SectorCode).IsRequired();
             entity.Property(r => r.Title).IsRequired();
-            entity.Property(r => r.Status).IsRequired().HasDefaultValue(nameof(RequisitionStatus.NEW));
+            entity.Property(r => r.RequestStatus).IsRequired().HasDefaultValue(nameof(RequestStatus.Active));
+            entity.Property(r => r.Status).IsRequired().HasDefaultValue(nameof(WorkflowStatus.Draft));
+            entity.Property(r => r.ReviewType).HasMaxLength(40);
             entity.Property(r => r.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(r => new { r.RequestStatus, r.Status });
 
             entity.HasOne(r => r.Plant)
                   .WithMany(p => p.Requisitions)
@@ -75,6 +79,11 @@ public class PrimeDbContext : DbContext
             entity.HasMany(r => r.AuditLogs)
                   .WithOne(a => a.Requisition)
                   .HasForeignKey(a => a.RequisitionId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(r => r.ClientResponses)
+                  .WithOne(response => response.Requisition)
+                  .HasForeignKey(response => response.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(r => r.CreatedBy)
@@ -122,6 +131,25 @@ public class PrimeDbContext : DbContext
         {
             entity.Property(a => a.Action).IsRequired();
             entity.Property(a => a.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasOne(a => a.ActorUser)
+                  .WithMany()
+                  .HasForeignKey(a => a.ActorUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<ClientResponseRound>(entity =>
+        {
+            entity.Property(response => response.Status).IsRequired();
+            entity.Property(response => response.SubmittedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(response => new { response.RequisitionId, response.SubmittedAt });
+            entity.HasOne(response => response.SubmittedBy)
+                  .WithMany()
+                  .HasForeignKey(response => response.SubmittedById)
+                  .OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(response => response.RecordedBy)
+                  .WithMany()
+                  .HasForeignKey(response => response.RecordedById)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<RequisitionAttachment>(entity =>
@@ -134,6 +162,11 @@ public class PrimeDbContext : DbContext
                   .WithMany(r => r.Attachments)
                   .HasForeignKey(a => a.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(a => a.ClientResponseRound)
+                  .WithMany(response => response.Attachments)
+                  .HasForeignKey(a => a.ClientResponseRoundId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Notification>(entity =>
@@ -149,6 +182,10 @@ public class PrimeDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(n => n.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne(n => n.RecipientUser)
+                  .WithMany()
+                  .HasForeignKey(n => n.RecipientUserId)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<AppUser>(entity =>

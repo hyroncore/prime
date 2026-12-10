@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
@@ -9,6 +10,7 @@ using System.Security.Claims;
 namespace Prime.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api/notifications")]
 public class NotificationsController : ControllerBase
 {
@@ -98,10 +100,16 @@ public class NotificationsController : ControllerBase
             return query;
         }
 
-        if (user?.IsInRole(UserRoles.Manager) == true &&
-            int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId))
+        if (!int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
         {
-            return query.Where(n =>
+            return query.Where(n => false);
+        }
+
+        var legacyQuery = query.Where(n => n.RecipientUserId == null);
+        if (user?.IsInRole(UserRoles.Manager) == true &&
+            userId > 0)
+        {
+            legacyQuery = legacyQuery.Where(n =>
                 (
                     (n.Type != NotificationTypes.ManagerInputRequested &&
                      n.Type != NotificationTypes.ManagerReviewRequested &&
@@ -115,15 +123,13 @@ public class NotificationsController : ControllerBase
                          n.Type == NotificationTypes.InternalApprovalRequested) &&
                         n.Requisition != null &&
                         n.Requisition.CreatedBy != null &&
-                        n.Requisition.CreatedBy.ManagerId == managerId
+                        n.Requisition.CreatedBy.ManagerId == userId
                     )
                 ));
         }
-
-        if (user is not null &&
-            int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        else
         {
-            return query.Where(n =>
+            legacyQuery = legacyQuery.Where(n =>
                 n.Type != NotificationTypes.ManagerInputRequested &&
                 n.Type != NotificationTypes.ManagerReviewRequested &&
                 n.Type != NotificationTypes.InternalApprovalRequested &&
@@ -133,13 +139,7 @@ public class NotificationsController : ControllerBase
                  (n.Requisition != null && n.Requisition.CreatedById == userId)));
         }
 
-        return query.Where(n =>
-            n.Type != NotificationTypes.ManagerInputRequested &&
-            n.Type != NotificationTypes.ManagerReviewRequested &&
-            n.Type != NotificationTypes.InternalApprovalRequested &&
-            n.Type != NotificationTypes.ManagerReviewAccepted &&
-            n.Type != NotificationTypes.InternalApprovalGranted &&
-            n.Type != NotificationTypes.RequisitionRevisionRequested);
+        return query.Where(n => n.RecipientUserId == userId).Union(legacyQuery);
     }
 
     private static bool IsManagerNotification(string type) =>
@@ -158,6 +158,12 @@ public class NotificationsController : ControllerBase
         if (user?.IsInRole(UserRoles.Admin) == true)
         {
             return true;
+        }
+
+        if (notification.RecipientUserId.HasValue)
+        {
+            return int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var recipientId) &&
+                notification.RecipientUserId.Value == recipientId;
         }
 
         if (IsManagerNotification(notification.Type))

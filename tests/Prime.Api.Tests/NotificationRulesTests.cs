@@ -5,7 +5,7 @@ namespace Prime.Api.Tests;
 
 public class NotificationRulesTests
 {
-    private static PurchaseRequisition Req(RequisitionStatus status, DateTime dueDate, int id = 1) => new()
+    private static PurchaseRequisition Req(WorkflowStatus status, DateTime dueDate, int id = 1) => new()
     {
         Id = id,
         Identifier = $"LB-03-{id:D4}",
@@ -13,6 +13,7 @@ public class NotificationRulesTests
         PlantId = 1,
         SectorCode = "03",
         Title = "توريد قطع غيار",
+        RequestStatus = nameof(RequestStatus.Active),
         Status = status.ToString(),
         DueDate = DateTime.SpecifyKind(dueDate.Date, DateTimeKind.Utc),
     };
@@ -22,7 +23,7 @@ public class NotificationRulesTests
     [Fact]
     public void Overdue_WhenDueDayPassed()
     {
-        var req = Req(RequisitionStatus.NEW, new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc));
+        var req = Req(WorkflowStatus.Draft, new DateTime(2026, 8, 14, 0, 0, 0, DateTimeKind.Utc));
 
         var result = NotificationRules.Evaluate(req, null, Now, 7, 30, 7);
 
@@ -35,7 +36,7 @@ public class NotificationRulesTests
     [Fact]
     public void DueToday_IsNotOverdue_AndIsDueSoon()
     {
-        var req = Req(RequisitionStatus.NEW, Now.Date);
+        var req = Req(WorkflowStatus.Draft, Now.Date);
 
         var result = NotificationRules.Evaluate(req, null, Now, 7, 30, 7);
 
@@ -47,7 +48,7 @@ public class NotificationRulesTests
     [Fact]
     public void DueSoon_WithinWindow()
     {
-        var req = Req(RequisitionStatus.REVIEW, Now.Date.AddDays(7));
+        var req = Req(WorkflowStatus.InReview, Now.Date.AddDays(7));
 
         var result = NotificationRules.Evaluate(req, null, Now, 7, 30, 7);
 
@@ -59,7 +60,7 @@ public class NotificationRulesTests
     [Fact]
     public void NoNotification_OutsideWindow()
     {
-        var req = Req(RequisitionStatus.PROCESSING, Now.Date.AddDays(10));
+        var req = Req(WorkflowStatus.InProgress, Now.Date.AddDays(10));
 
         var result = NotificationRules.Evaluate(req, null, Now, 7, 30, 7);
 
@@ -69,7 +70,8 @@ public class NotificationRulesTests
     [Fact]
     public void ClosedStatus_ProducesNothing()
     {
-        var req = Req(RequisitionStatus.WON, Now.Date.AddDays(-30));
+        var req = Req(WorkflowStatus.SentToClient, Now.Date.AddDays(-30));
+        req.RequestStatus = nameof(RequestStatus.Completed);
 
         var result = NotificationRules.Evaluate(req, null, Now, 7, 30, 7);
 
@@ -79,7 +81,7 @@ public class NotificationRulesTests
     [Fact]
     public void SubmittedFollowUp_At30Days()
     {
-        var req = Req(RequisitionStatus.SUBMITTED, Now.Date.AddDays(10));
+        var req = Req(WorkflowStatus.SentToClient, Now.Date.AddDays(10));
         var submittedAt = Now.Date.AddDays(-30);
 
         var result = NotificationRules.Evaluate(req, submittedAt, Now, 7, 30, 7);
@@ -92,7 +94,7 @@ public class NotificationRulesTests
     [Fact]
     public void SubmittedFollowUp_RepeatsWeekly()
     {
-        var req = Req(RequisitionStatus.SUBMITTED, Now.Date.AddDays(10));
+        var req = Req(WorkflowStatus.SentToClient, Now.Date.AddDays(10));
         var submittedAt = Now.Date.AddDays(-37);
 
         var result = NotificationRules.Evaluate(req, submittedAt, Now, 7, 30, 7);
@@ -104,7 +106,7 @@ public class NotificationRulesTests
     [Fact]
     public void SubmittedFollowUp_NotYetDue()
     {
-        var req = Req(RequisitionStatus.SUBMITTED, Now.Date.AddDays(10));
+        var req = Req(WorkflowStatus.SentToClient, Now.Date.AddDays(10));
         var submittedAt = Now.Date.AddDays(-20);
 
         var result = NotificationRules.Evaluate(req, submittedAt, Now, 7, 30, 7);

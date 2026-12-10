@@ -1,4 +1,4 @@
-import type { RequisitionStatus } from './types'
+import type { RequestStatus, WorkflowStatus } from './types'
 
 export const SECTORS: { code: string; nameArabic: string }[] = [
   { code: '01', nameArabic: 'الكهرباء والتحكم الآلي' },
@@ -13,104 +13,62 @@ export const SECTORS: { code: string; nameArabic: string }[] = [
   { code: '10', nameArabic: 'الآليات والمعدات الثقيلة' },
 ]
 
-export const STATUS_META: Record<
-  RequisitionStatus,
+export const REQUEST_STATUS_META: Record<
+  RequestStatus,
   { label: string; badgeClass: string }
 > = {
-  NEW: {
-    label: 'جديد',
-    badgeClass:
-      'bg-gray-100 dark:bg-gray-900/40 text-gray-700 dark:text-gray-400 border-gray-200 dark:border-gray-700',
+  Active: {
+    label: 'نشط',
+    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300',
   },
-  REVIEW: {
-    label: 'قيد المراجعة',
-    badgeClass:
-      'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800',
+  Completed: {
+    label: 'مكتمل',
+    badgeClass: 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
   },
-  DECLINED: {
-    label: 'تم الرفض',
-    badgeClass:
-      'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
-  },
-  PROCESSING: {
-    label: 'تحت المعالجة',
-    badgeClass:
-      'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800',
-  },
-  MANAGER_REVIEW: {
-    label: 'مراجعة إنجاز العمل',
-    badgeClass:
-      'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800',
-  },
-  READY_FOR_APPROVAL: {
-    label: 'جاهز لطلب الاعتماد الداخلي',
-    badgeClass:
-      'bg-indigo-100 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-400 border-indigo-200 dark:border-indigo-800',
-  },
-  INTERNAL_APPROVAL: {
-    label: 'بانتظار الاعتماد الداخلي',
-    badgeClass:
-      'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800',
-  },
-  SUBMITTED: {
-    label: 'تم الإرسال للعميل',
-    badgeClass:
-      'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800',
-  },
-  APPROVED: {
-    label: 'معتمد',
-    badgeClass:
-      'bg-teal-100 dark:bg-teal-950/40 text-teal-700 dark:text-teal-400 border-teal-200 dark:border-teal-800',
-  },
-  REVISE: {
-    label: 'تعديل مطلوب',
-    badgeClass:
-      'bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800',
-  },
-  WON: {
-    label: 'فائزة',
-    badgeClass:
-      'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800',
-  },
-  LOST: {
-    label: 'خاسرة',
-    badgeClass:
-      'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800',
+  Cancelled: {
+    label: 'ملغي',
+    badgeClass: 'border-muted bg-muted text-muted-foreground',
   },
 }
 
-export const STATUS_OPTIONS = Object.entries(STATUS_META).map(([value, meta]) => ({
-  value: value as RequisitionStatus,
+export const WORKFLOW_STATUS_META: Record<WorkflowStatus, { label: string }> = {
+  Draft: { label: 'مسودة' },
+  InReview: { label: 'قيد المراجعة' },
+  InProgress: { label: 'قيد المعالجة' },
+  SentToClient: { label: 'مرسل إلى العميل' },
+  Archived: { label: 'مؤرشف' },
+}
+
+export const STATUS_META = WORKFLOW_STATUS_META
+
+export function getWorkflowStatusLabel(status: string) {
+  return status in WORKFLOW_STATUS_META
+    ? WORKFLOW_STATUS_META[status as WorkflowStatus].label
+    : status
+}
+
+export const STATUS_OPTIONS = Object.entries(REQUEST_STATUS_META).map(([value, meta]) => ({
+  value: value as RequestStatus,
   label: meta.label,
 }))
 
-export const ALLOWED_TRANSITIONS: Record<RequisitionStatus, RequisitionStatus[]> = {
-  NEW: ['REVIEW'],
-  REVIEW: ['PROCESSING', 'DECLINED'],
-  PROCESSING: [],
-  MANAGER_REVIEW: [],
-  READY_FOR_APPROVAL: [],
-  INTERNAL_APPROVAL: [],
-  SUBMITTED: ['WON', 'LOST'],
-  APPROVED: [],
-  REVISE: [],
-  DECLINED: [],
-  WON: [],
-  LOST: [],
-}
-
 export const AUDIT_ACTION_META: Record<string, { label: string; tone: string }> = {
   Created: { label: 'إنشاء الطلب', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
-  StatusChanged: { label: 'تغيير الحالة', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
   Updated: { label: 'تعديل البيانات', tone: 'bg-sky-100 dark:bg-sky-950/40 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800' },
-  SubmittedForSignOff: { label: 'إرسال الطلب لاعتماد المدير', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
-  ManagerInputRequested: { label: 'طلب مراجعة من المدير', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
-  SubmittedForManagerReview: { label: 'إرسال الطلب لمراجعة إنجاز العمل', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
-  ManagerReviewAccepted: { label: 'قبول مراجعة إنجاز العمل', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
-  InternalApprovalRequested: { label: 'طلب اعتماد داخلي', tone: 'bg-purple-100 dark:bg-purple-950/40 text-purple-700 dark:text-purple-400 border-purple-200 dark:border-purple-800' },
-  InternallyApproved: { label: 'اعتماد داخلي', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
-  SubmittedToClient: { label: 'إرسال الطلب إلى العميل', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
-  RevisionRequested: { label: 'طلب تعديل', tone: 'bg-orange-100 dark:bg-orange-950/40 text-orange-700 dark:text-orange-400 border-orange-200 dark:border-orange-800' },
+  ReviewSubmitted: { label: 'إرسال للمراجعة', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
+  ReviewApproved: { label: 'موافقة المدير', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
+  ReviewChangesRequired: { label: 'تعديلات مطلوبة من المدير', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
+  ReviewRejected: { label: 'رفض المدير الطلب', tone: 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800' },
+  RevisedWorkSubmittedForReview: { label: 'إرسال العمل المعدل للمراجعة', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
+  SubmittedToClient: { label: 'إرسال إلى العميل', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
+  ClientResponseApproved: { label: 'تسجيل موافقة العميل', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
+  ClientResponseRejected: { label: 'تسجيل رفض العميل', tone: 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800' },
+  ClientResponseChangesRequested: { label: 'تسجيل طلب تغييرات من العميل', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
+  RequestCompleted: { label: 'إكمال الطلب', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
+  RequestCancelled: { label: 'إلغاء الطلب', tone: 'bg-muted text-muted-foreground border-border' },
+  Archived: { label: 'أرشفة الطلب', tone: 'bg-muted text-muted-foreground border-border' },
+  AttachmentAdded: { label: 'إضافة مرفق', tone: 'bg-muted text-muted-foreground border-border' },
+  ClientResponseAttachmentAdded: { label: 'إرفاق مستند لرد العميل', tone: 'bg-muted text-muted-foreground border-border' },
 }
 
 export function formatDate(iso: string): string {

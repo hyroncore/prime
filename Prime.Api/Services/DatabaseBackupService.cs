@@ -38,7 +38,7 @@ public class DatabaseBackupService
             writer.WriteStartObject();
             
             // Metadata
-            writer.WriteString("schemaVersion", "1.0");
+            writer.WriteString("schemaVersion", "1.1");
             writer.WriteString("backupId", backupId);
             writer.WriteString("timestamp", timestamp.ToString("o"));
             writer.WriteString("application", "Prime");
@@ -98,7 +98,9 @@ public class DatabaseBackupService
                     r.SectorCode,
                     r.Title,
                     r.DueDate,
+                    r.RequestStatus,
                     r.Status,
+                    r.ReviewType,
                     r.ClientNotes,
                     r.CreatedAt,
                     r.ReceivedAt,
@@ -117,6 +119,8 @@ public class DatabaseBackupService
                     r.OutcomeRecordedAt,
                     r.DeclinedAt,
                     r.ArchivedAt,
+                    r.CompletedAt,
+                    r.CancelledAt,
                     r.RevisionNotes,
                     r.UpdatedAt
                 })
@@ -131,6 +135,8 @@ public class DatabaseBackupService
                     a.StatusFrom,
                     a.StatusTo,
                     a.Notes,
+                    a.ReviewType,
+                    a.ActorUserId,
                     a.CreatedAt
                 })
                 .ToListAsync(ct), ct);
@@ -144,7 +150,22 @@ public class DatabaseBackupService
                     a.StoredFileName,
                     a.ContentType,
                     a.SizeBytes,
+                    a.ClientResponseRoundId,
                     a.UploadedAt
+                })
+                .ToListAsync(ct), ct);
+
+            tableCounts["ClientResponseRounds"] = await BackupTableAsync(writer, "ClientResponseRounds", () => _db.ClientResponseRounds
+                .Select(response => new
+                {
+                    response.Id,
+                    response.RequisitionId,
+                    response.Status,
+                    response.SubmittedAt,
+                    response.SubmittedById,
+                    response.ResponseDate,
+                    response.Comments,
+                    response.RecordedById
                 })
                 .ToListAsync(ct), ct);
 
@@ -153,6 +174,7 @@ public class DatabaseBackupService
                 {
                     n.Id,
                     n.RequisitionId,
+                    n.RecipientUserId,
                     n.Type,
                     n.Title,
                     n.Message,

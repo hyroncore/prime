@@ -10,33 +10,40 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDateShort, getUrgencyMeta } from '@/lib/format'
+import { WORKFLOW_STATUS_META } from '@/lib/format'
 import { useAppStore } from '@/store/useAppStore'
-import type { RequisitionDto, RequisitionStatus } from '@/lib/types'
-import type { WorkflowActionType } from './workflowTypes'
+import type { RequisitionDto } from '@/lib/types'
+import type { TabKey, WorkflowActionType } from './workflowTypes'
 
 interface WorkflowTableProps {
   items: RequisitionDto[]
+  activeTab: TabKey
   onAction: (id: number, action: WorkflowActionType) => void
   loading: boolean
 }
 
-const headers = ['المعرف', 'الطلب', 'تاريخ الاستحقاق', 'الحالة', 'الإجراءات'] as const
+const headers = ['المعرف', 'الطلب', 'الموظف المسؤول', 'حالة الطلب', 'سير العمل', 'الإجراءات'] as const
 
-export function WorkflowTable({ items, onAction, loading }: WorkflowTableProps) {
+const REVIEW_TYPE_LABELS: Record<string, string> = {
+  InitialReview: 'مراجعة أولية',
+  ClientChangesReview: 'مراجعة تغييرات العميل',
+  RevisedWorkReview: 'مراجعة العمل المعدل',
+}
+
+export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowTableProps) {
   const openDrawer = useAppStore((state) => state.openDrawer)
 
-  if (loading) {
-    return (
-      <Table className="min-w-[700px]" aria-busy="true">
-        <TableCaption className="sr-only">جارٍ تحميل طلبات سير العمل</TableCaption>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            {headers.map((header) => (
-              <TableHead key={header} scope="col">{header}</TableHead>
-            ))}
-          </TableRow>
-        </TableHeader>
+  return (
+    <Table className="min-w-[900px]" aria-busy={loading}>
+      <TableCaption className="sr-only">طلبات سير العمل وإجراءاتها</TableCaption>
+      <TableHeader>
+        <TableRow className="hover:bg-transparent">
+          {headers.map((header) => (
+            <TableHead key={header} scope="col">{header}</TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      {loading ? (
         <TableBody>
           {Array.from({ length: 5 }).map((_, index) => (
             <TableRow key={index}>
@@ -48,33 +55,9 @@ export function WorkflowTable({ items, onAction, loading }: WorkflowTableProps) 
             </TableRow>
           ))}
         </TableBody>
-      </Table>
-    )
-  }
-
-  return (
-    <Table className="min-w-[700px]">
-      <TableCaption className="sr-only">طلبات سير العمل وإجراءاتها</TableCaption>
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          {headers.map((header) => (
-            <TableHead key={header} scope="col">{header}</TableHead>
-          ))}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((request) => {
-          const needsDecision =
-            request.status === 'REVIEW' ||
-            request.status === 'MANAGER_REVIEW' ||
-            request.status === 'INTERNAL_APPROVAL'
-          const daysLeft = Math.ceil(
-            (new Date(request.dueDate).getTime() - Date.now()) / 86_400_000,
-          )
-          const isOverdue = needsDecision && daysLeft < 0
-          const urgency = getUrgencyMeta(daysLeft)
-
-          return (
+      ) : (
+        <TableBody>
+          {items.map((request) => (
             <TableRow key={request.id}>
               <TableCell>
                 <Button
@@ -91,78 +74,28 @@ export function WorkflowTable({ items, onAction, loading }: WorkflowTableProps) 
               <TableCell className="max-w-[360px]">
                 <p className="truncate text-sm font-semibold">{request.title}</p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {request.clientName} · {request.plantName} [{request.plantShortCode}]
+                  {request.clientName} · {request.plantName}
                 </p>
-              </TableCell>
-              <TableCell>
-                <p className={`text-sm font-semibold tabular-nums ${isOverdue ? 'text-destructive' : ''}`}>
-                  {formatDateShort(request.dueDate)}
-                </p>
-                {needsDecision && (
-                  <p className={`mt-0.5 text-xs ${isOverdue ? 'font-semibold text-destructive' : 'text-muted-foreground'}`}>
-                    {urgency.label}
+                {request.reviewType && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {REVIEW_TYPE_LABELS[request.reviewType] ?? request.reviewType}
                   </p>
                 )}
               </TableCell>
+              <TableCell>{request.assignedEmployeeName ?? '—'}</TableCell>
+              <TableCell><StatusBadge status={request.requestStatus} /></TableCell>
+              <TableCell>{WORKFLOW_STATUS_META[request.workflowStatus].label}</TableCell>
               <TableCell>
-                <StatusBadge status={request.status as RequisitionStatus} />
-              </TableCell>
-              <TableCell>
-                {request.status === 'REVIEW' ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => onAction(request.id, 'approve-review')}
-                      className="h-10 text-xs font-semibold"
-                    >
+                {activeTab === 'review' && request.requestStatus === 'Active' ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" className="h-10 text-xs" onClick={() => onAction(request.id, 'approve')}>
                       موافقة
                     </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      onClick={() => onAction(request.id, 'decline-review')}
-                      className="h-10 text-xs font-semibold"
-                    >
+                    <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => onAction(request.id, 'changes-required')}>
+                      طلب تعديلات
+                    </Button>
+                    <Button type="button" variant="destructive" className="h-10 text-xs" onClick={() => onAction(request.id, 'reject')}>
                       رفض
-                    </Button>
-                  </div>
-                ) : request.status === 'MANAGER_REVIEW' ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => onAction(request.id, 'approve-manager-review')}
-                      className="h-10 text-xs font-semibold"
-                    >
-                      قبول المراجعة
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      onClick={() => onAction(request.id, 'request-revision')}
-                      className="h-10 text-xs font-semibold"
-                    >
-                      طلب تعديل
-                    </Button>
-                  </div>
-                ) : request.status === 'INTERNAL_APPROVAL' ? (
-                  <div className="flex items-center gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => onAction(request.id, 'approve-internal')}
-                      className="h-10 text-xs font-semibold"
-                    >
-                      اعتماد
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="destructive"
-                      onClick={() => onAction(request.id, 'request-revision')}
-                      className="h-10 text-xs font-semibold"
-                    >
-                      طلب تعديل
                     </Button>
                   </div>
                 ) : (
@@ -170,9 +103,9 @@ export function WorkflowTable({ items, onAction, loading }: WorkflowTableProps) 
                 )}
               </TableCell>
             </TableRow>
-          )
-        })}
-      </TableBody>
+          ))}
+        </TableBody>
+      )}
     </Table>
   )
 }

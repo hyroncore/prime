@@ -21,9 +21,9 @@ public class TokenService(IConfiguration config, TimeProvider time)
         
         string[] rolePermissions = user.Role switch
         {
-            "Admin" => new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit", "req:approve_internal", "req:request_revision", "req:mark_outcome" },
-            "Manager" => new[] { "req:review_action", "req:approve_internal", "req:request_revision" },
-            "User" => new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit", "req:mark_outcome" },
+            "Admin" => new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit" },
+            "Manager" => new[] { "req:review_action" },
+            "User" => new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit" },
             _ => Array.Empty<string>()
         };
 
@@ -36,6 +36,7 @@ public class TokenService(IConfiguration config, TimeProvider time)
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.Username),
+            new Claim("display_name", user.DisplayName),
             new Claim(ClaimTypes.Role, user.Role),
         };
 

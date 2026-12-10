@@ -3,24 +3,11 @@ import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
-import { formatDateShort, getUrgencyMeta, STATUS_META } from '@/lib/format'
-import type { RequisitionStatus } from '@/lib/types'
+import { formatDateShort, getUrgencyMeta, WORKFLOW_STATUS_META } from '@/lib/format'
+import type { WorkflowStatus } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 
-const FUNNEL_ORDER: RequisitionStatus[] = [
-  'NEW',
-  'REVIEW',
-  'PROCESSING',
-  'MANAGER_REVIEW',
-  'READY_FOR_APPROVAL',
-  'INTERNAL_APPROVAL',
-  'APPROVED',
-  'REVISE',
-  'SUBMITTED',
-  'WON',
-  'LOST',
-  'DECLINED',
-]
+const FUNNEL_ORDER: WorkflowStatus[] = ['Draft', 'InReview', 'InProgress', 'SentToClient', 'Archived']
 
 export function DashboardPage() {
   const navigate = useNavigate()
@@ -76,7 +63,7 @@ export function DashboardPage() {
     {
       title: 'الطلبات المفتوحة',
       value: String(stats?.openCount ?? 0),
-      subtitle: 'في مختلف مراحل المعالجة والاعتماد والإرسال',
+      subtitle: 'في مختلف مراحل المراجعة والمعالجة والإرسال',
     },
     {
       title: 'الطلبات المتأخرة',
@@ -91,19 +78,12 @@ export function DashboardPage() {
     },
   ]
 
-  const funnelCounts: Record<RequisitionStatus, number> = {
-    NEW: stats?.newCount ?? 0,
-    REVIEW: stats?.reviewCount ?? 0,
-    PROCESSING: stats?.processingCount ?? 0,
-    MANAGER_REVIEW: stats?.managerReviewCount ?? 0,
-    READY_FOR_APPROVAL: stats?.readyForApprovalCount ?? 0,
-    INTERNAL_APPROVAL: stats?.internalApprovalCount ?? 0,
-    APPROVED: stats?.approvedCount ?? 0,
-    REVISE: stats?.reviseCount ?? 0,
-    SUBMITTED: stats?.submittedCount ?? 0,
-    WON: stats?.wonCount ?? 0,
-    LOST: stats?.lostCount ?? 0,
-    DECLINED: stats?.declinedCount ?? 0,
+  const funnelCounts: Record<WorkflowStatus, number> = {
+    Draft: stats?.newCount ?? 0,
+    InReview: stats?.reviewCount ?? 0,
+    InProgress: stats?.processingCount ?? 0,
+    SentToClient: stats?.submittedCount ?? 0,
+    Archived: stats?.archivedCount ?? 0,
   }
 
   const funnelTotal = FUNNEL_ORDER.reduce((sum, s) => sum + funnelCounts[s], 0)
@@ -177,8 +157,8 @@ export function DashboardPage() {
                   return (
                     <div
                       key={status}
-                      title={`${STATUS_META[status].label}: ${count}`}
-                      className={`${STATUS_META[status].badgeClass} h-full`}
+                      title={`${WORKFLOW_STATUS_META[status].label}: ${count}`}
+                      className="h-full bg-primary/70"
                       style={{ width: `${(count / funnelTotal) * 100}%` }}
                     />
                   )
@@ -190,10 +170,10 @@ export function DashboardPage() {
                 return (
                   <div key={status} className="flex items-center gap-1.5">
                     <span
-                      className={`inline-block h-2 w-2 rounded-full ${STATUS_META[status].badgeClass}`}
+                      className="inline-block h-2 w-2 rounded-full bg-primary"
                     />
                     <span className="text-[11px] text-muted-foreground font-medium">
-                      {STATUS_META[status].label}
+                      {WORKFLOW_STATUS_META[status].label}
                     </span>
                     <span className="text-[11px] font-black tabular-nums">{count}</span>
                   </div>

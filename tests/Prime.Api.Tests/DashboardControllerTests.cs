@@ -1,144 +1,74 @@
-using Microsoft.AspNetCore.Hosting;
+using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using Prime.Api.Controllers;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
-using System.Security.Claims;
 
 namespace Prime.Api.Tests;
 
-public class DashboardControllerTests : IDisposable
+public sealed class DashboardControllerTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly PrimeDbContext _db;
     private readonly DashboardController _controller;
-    private readonly string _contentRoot;
+    private readonly int _plantId;
 
     public DashboardControllerTests()
     {
-        _contentRoot = Path.Combine(Path.GetTempPath(), $"prime-tests-{Guid.NewGuid():N}");
         _connection = new SqliteConnection("Data Source=:memory:");
         _connection.Open();
-        var options = new DbContextOptionsBuilder<PrimeDbContext>()
+        _db = new PrimeDbContext(new DbContextOptionsBuilder<PrimeDbContext>()
             .UseSqlite(_connection)
-            .Options;
-        _db = new PrimeDbContext(options);
+            .Options);
         _db.Database.EnsureCreated();
-
-        // Seed test data
-        SeedTestData();
-
-        var logger = new LoggerFactory().CreateLogger<DashboardController>();
-        var controller = new DashboardController(_db, logger);
-        controller.ControllerContext = new ControllerContext
+        var manager = new AppUser
         {
-            HttpContext = new DefaultHttpContext
-            {
-                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
-                {
-                    new Claim(ClaimTypes.NameIdentifier, "1"),
-                    new Claim(ClaimTypes.Role, "Manager")
-                }))
-            }
+            Id = 1, Username = "manager", DisplayName = "Manager", Role = UserRoles.Manager,
+            PasswordHash = "dummy", IsActive = true,
         };
-        _controller = controller;
+        var userOne = new AppUser
+        {
+            Id = 2, Username = "user-one", DisplayName = "User One", Role = UserRoles.User,
+            PasswordHash = "dummy", IsActive = true, ManagerId = manager.Id,
+        };
+        var userTwo = new AppUser
+        {
+            Id = 3, Username = "user-two", DisplayName = "User Two", Role = UserRoles.User,
+            PasswordHash = "dummy", IsActive = true, ManagerId = manager.Id,
+        };
+        var unrelated = new AppUser
+        {
+            Id = 4, Username = "unrelated", DisplayName = "Unrelated", Role = UserRoles.User,
+            PasswordHash = "dummy", IsActive = true,
+        };
+        _db.Users.AddRange(manager, userOne, userTwo, unrelated);
+        var client = new Client { Name = "Test Client" };
+        _db.Clients.Add(client);
+        _db.SaveChanges();
+        var plant = new Plant { Name = "Test Plant", Code = "TP", ClientId = client.Id };
+        _db.Plants.Add(plant);
+        _db.SaveChanges();
+        _plantId = plant.Id;
+
+        _controller = new DashboardController(
+            _db,
+            new LoggerFactory().CreateLogger<DashboardController>());
+        SetCurrentUser(1, UserRoles.Manager);
+        SeedRequisitionsAsync().GetAwaiter().GetResult();
     }
 
     public void Dispose()
     {
         _db.Dispose();
         _connection.Dispose();
-        if (Directory.Exists(_contentRoot))
-        {
-            Directory.Delete(_contentRoot, recursive: true);
-        }
     }
 
-    private void SeedTestData()
-    {
-        // Manager (ID 1)
-        var manager = new AppUser { Id = 1, Username = "manager", DisplayName = "Manager User", Role = "Manager", PasswordHash = "dummy", IsActive = true, CreatedAt = DateTime.UtcNow };
-        _db.Users.Add(manager);
-
-        // Subordinate 1 (ID 2)
-        var sub1 = new AppUser { Id = 2, Username = "sub1", DisplayName = "Subordinate 1", Role = "User", PasswordHash = "dummy", IsActive = true, CreatedAt = DateTime.UtcNow, ManagerId = 1 };
-        _db.Users.Add(sub1);
-
-        // Subordinate 2 (ID 3)
-        var sub2 = new AppUser { Id = 3, Username = "sub2", DisplayName = "Subordinate 2", Role = "User", PasswordHash = "dummy", IsActive = true, CreatedAt = DateTime.UtcNow, ManagerId = 1 };
-        _db.Users.Add(sub2);
-
-        // Unrelated user (ID 4)
-        var unrelated = new AppUser { Id = 4, Username = "unrelated", DisplayName = "Unrelated User", Role = "User", PasswordHash = "dummy", IsActive = true, CreatedAt = DateTime.UtcNow };
-        _db.Users.Add(unrelated);
-
-        // Client and Plant - save first to get IDs
-        var client = new Client { Name = "Test Client" };
-        _db.Clients.Add(client);
-        _db.SaveChanges();
-
-        var plant = new Plant { Name = "Test Plant", Code = "TP", ClientId = client.Id };
-        _db.Plants.Add(plant);
-        _db.SaveChanges();
-
-        // Requisitions for sub1 (2)
-        var req1 = new PurchaseRequisition { Identifier = "TP-01-0001", ExternalRef = "REF-1", PlantId = plant.Id, SectorCode = "01", Title = "Req 1", DueDate = DateTime.UtcNow.AddDays(5), Status = "REVIEW", CreatedById = 2, ReceivedAt = DateTime.UtcNow };
-        var req2 = new PurchaseRequisition
-        {
-            Identifier = "TP-01-0002",
-            ExternalRef = "REF-2",
-            PlantId = plant.Id,
-            SectorCode = "01",
-            Title = "Req 2",
-            DueDate = DateTime.UtcNow.AddDays(10),
-            Status = "INTERNAL_APPROVAL",
-            CreatedById = 2,
-            ReceivedAt = DateTime.UtcNow,
-            AuditLogs =
-            {
-                new RequisitionAuditLog
-                {
-                    Action = "InternalApprovalRequested",
-                    CreatedAt = DateTime.UtcNow.AddMinutes(-1),
-                }
-            }
-        };
-        
-        // Requisitions for sub2 (3)
-        var req3 = new PurchaseRequisition { Identifier = "TP-01-0003", ExternalRef = "REF-3", PlantId = plant.Id, SectorCode = "01", Title = "Req 3", DueDate = DateTime.UtcNow.AddDays(3), Status = "REVIEW", CreatedById = 3, ReceivedAt = DateTime.UtcNow };
-        var req4 = new PurchaseRequisition { Identifier = "TP-01-0004", ExternalRef = "REF-4", PlantId = plant.Id, SectorCode = "01", Title = "Req 4", DueDate = DateTime.UtcNow.AddDays(7), Status = "APPROVED", CreatedById = 3, ReceivedAt = DateTime.UtcNow };
-        
-        // Requisition for unrelated user (4) - should NOT appear
-        var req5 = new PurchaseRequisition { Identifier = "TP-01-0005", ExternalRef = "REF-5", PlantId = plant.Id, SectorCode = "01", Title = "Req 5", DueDate = DateTime.UtcNow.AddDays(1), Status = "REVIEW", CreatedById = 4, ReceivedAt = DateTime.UtcNow };
-        
-        // Won/Lost for win rate calculation
-        var reqWon = new PurchaseRequisition { Identifier = "TP-01-0006", ExternalRef = "REF-6", PlantId = plant.Id, SectorCode = "01", Title = "Req Won", DueDate = DateTime.UtcNow.AddDays(-10), Status = "WON", CreatedById = 2, ReceivedAt = DateTime.UtcNow.AddDays(-20) };
-        var reqLost = new PurchaseRequisition { Identifier = "TP-01-0007", ExternalRef = "REF-7", PlantId = plant.Id, SectorCode = "01", Title = "Req Lost", DueDate = DateTime.UtcNow.AddDays(-5), Status = "LOST", CreatedById = 3, ReceivedAt = DateTime.UtcNow.AddDays(-15) };
-
-        _db.PurchaseRequisitions.AddRange(req1, req2, req3, req4, req5, reqWon, reqLost);
-        _db.SaveChanges();
-    }
-
-    private static ManagerDashboardStatsDto Dto(ActionResult<ManagerDashboardStatsDto> result)
-    {
-        var objectResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
-        var value = objectResult.Value;
-        if (value is ManagerDashboardStatsDto dto)
-            return dto;
-        
-        // Debug: print the actual type and value
-        var json = System.Text.Json.JsonSerializer.Serialize(value);
-        System.Console.WriteLine($"DEBUG: Actual type: {value.GetType()}, Value: {json}");
-        throw new InvalidOperationException($"Expected ManagerDashboardStatsDto but got {value.GetType()}: {json}");
-    }
-
-    private void SetCurrentUser(int userId, string role)
+    private void SetCurrentUser(int id, string role)
     {
         _controller.ControllerContext = new ControllerContext
         {
@@ -146,235 +76,118 @@ public class DashboardControllerTests : IDisposable
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(new[]
                 {
-                    new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
-                    new Claim(ClaimTypes.Role, role)
-                }, "test"))
-            }
+                    new Claim(ClaimTypes.NameIdentifier, id.ToString()),
+                    new Claim(ClaimTypes.Role, role),
+                }, "tests")),
+            },
         };
     }
 
-    [Fact]
-    public async Task GetStats_ReturnsAggregatedCountsAndBreakdowns()
+    private async Task SeedRequisitionsAsync()
     {
-        var result = await _controller.GetStats();
-        var response = Assert.IsAssignableFrom<ObjectResult>(result.Result);
-        Assert.Equal(200, response.StatusCode);
-        var stats = Assert.IsType<DashboardStatsDto>(
-            response.Value);
-
-        Assert.Equal(7, stats.TotalCount);
-        Assert.Equal(5, stats.OpenCount);
-        Assert.Equal(3, stats.ReviewCount);
-        Assert.Equal(1, stats.WonCount);
-        Assert.Equal(1, stats.LostCount);
-        Assert.Equal(7, Assert.Single(stats.SectorBreakdown).Total);
-        Assert.Equal(7, Assert.Single(stats.ClientBreakdown).Total);
-        Assert.Equal(1, Assert.Single(stats.TopClients).WonCount);
-    }
-
-    [Fact]
-    public async Task GetUserStats_ReturnsUserScopedAggregates()
-    {
-        SetCurrentUser(2, "User");
-
-        var result = await _controller.GetUserStats();
-        var response = Assert.IsAssignableFrom<ObjectResult>(result.Result);
-        Assert.Equal(200, response.StatusCode);
-        var stats = Assert.IsType<UserDashboardStatsDto>(
-            response.Value);
-
-        Assert.Equal(2, stats.MyActiveRequisitions);
-        Assert.Equal(1, stats.AwaitingReview);
-        Assert.Equal(1, stats.AwaitingSignOff);
-    }
-
-    [Fact]
-    public async Task GetAdminStats_ReturnsAggregatedUserAndClientCounts()
-    {
-        var result = await _controller.GetAdminStats();
-        var response = Assert.IsAssignableFrom<ObjectResult>(result.Result);
-        Assert.Equal(200, response.StatusCode);
-        var stats = Assert.IsType<AdminDashboardStatsDto>(response.Value);
-
-        Assert.Equal(4, stats.TotalUsers);
-        Assert.Equal(4, stats.ActiveUsers);
-        Assert.Equal(1, stats.ManagerCount);
-        Assert.Equal(3, stats.UserCount);
-        Assert.Equal(1, stats.ActiveClients);
-        Assert.Equal(7, Assert.Single(stats.TopClients).TotalRequisitions);
-    }
-
-    [Fact]
-    public async Task GetManagerStats_ReturnsCorrectPendingReviewCount()
-    {
-        // Only REVIEW requests from the manager's assigned subordinates are included.
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        Assert.Equal(2, dto.PendingReview);
-        Assert.Contains(dto.PendingReviews, r => r.Identifier == "TP-01-0001");
-        Assert.Contains(dto.PendingReviews, r => r.Identifier == "TP-01-0003");
-        Assert.DoesNotContain(dto.PendingReviews, r => r.Identifier == "TP-01-0005");
-    }
-
-    [Fact]
-    public async Task GetManagerStats_ReturnsCorrectPendingSignOffCount()
-    {
-        // Arrange: 1 SUBMITTED (req2)
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        Assert.Equal(1, dto.PendingSignOff);
-        Assert.Contains(dto.PendingSignOffs, r => r.Identifier == "TP-01-0002");
-    }
-
-    [Fact]
-    public async Task GetManagerStats_ReturnsCorrectTeamVolume()
-    {
-        // The manager's two assigned subordinates own 6 requisitions.
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        Assert.Equal(6, dto.TeamVolume);
-    }
-
-    [Fact]
-    public async Task GetManagerStats_ReturnsCorrectWinRate()
-    {
-        // Won: 1 (reqWon), Lost: 1 (reqLost) = 50%
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        Assert.Equal(1, dto.WonCount);
-        Assert.Equal(1, dto.LostCount);
-        Assert.Equal(50.0, dto.TeamWinRate);
-    }
-
-    [Fact]
-    public async Task GetManagerStats_ExcludesRequisitionsFromUnassignedUsers()
-    {
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        Assert.DoesNotContain(dto.PendingReviews, r => r.Identifier == "TP-01-0005");
-        Assert.Equal(6, dto.TeamVolume);
-    }
-
-    [Fact]
-    public async Task GetManagerStats_TeamPerformance_IncludesCorrectMemberStats()
-    {
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        // Only the 2 active users assigned to this manager are included.
-        Assert.Equal(2, dto.TeamPerformance.Count);
-
-        var sub1Perf = dto.TeamPerformance.FirstOrDefault(p => p.DisplayName == "Subordinate 1");
-        var sub2Perf = dto.TeamPerformance.FirstOrDefault(p => p.DisplayName == "Subordinate 2");
-
-        Assert.NotNull(sub1Perf);
-        Assert.NotNull(sub2Perf);
-        Assert.DoesNotContain(dto.TeamPerformance, p => p.DisplayName == "Unrelated User");
-
-        // Internal approval is still an open request and has not yet been sent to the client.
-        Assert.Equal(2, sub1Perf.OpenRequisitions);
-        Assert.Equal(0, sub1Perf.SubmittedCount);
-        Assert.Equal(1, sub1Perf.WonCount);
-        Assert.Equal(100.0, sub1Perf.WinRate);
-
-        // Sub2: 1 REVIEW and 1 internally approved but not sent to client.
-        Assert.Equal(2, sub2Perf.OpenRequisitions);
-        Assert.Equal(0, sub2Perf.SubmittedCount);
-        Assert.Equal(0, sub2Perf.WonCount);
-        Assert.Equal(0.0, sub2Perf.WinRate);
-
-    }
-
-    [Fact]
-    public async Task GetManagerStats_OverdueCalculation_WorksCorrectly()
-    {
-        // Add an overdue REVIEW requisition for sub1
-        var plant = _db.Plants.First();
-        var overdueReq = new PurchaseRequisition 
-        { 
-            Identifier = "TP-01-0008", 
-            ExternalRef = "REF-8", 
-            PlantId = plant.Id, 
-            SectorCode = "01", 
-            Title = "Overdue Req", 
-            DueDate = DateTime.UtcNow.AddDays(-2), // 2 days ago
-            Status = "REVIEW", 
-            CreatedById = 2, 
-            ReceivedAt = DateTime.UtcNow.AddDays(-10) 
+        var requests = new[]
+        {
+            Req("TP-03-0001", WorkflowStatus.InReview, RequestStatus.Active, 2),
+            Req("TP-03-0002", WorkflowStatus.SentToClient, RequestStatus.Active, 2),
+            Req("TP-03-0003", WorkflowStatus.InReview, RequestStatus.Active, 3),
+            Req("TP-03-0004", WorkflowStatus.Draft, RequestStatus.Active, 4),
+            Req("TP-03-0005", WorkflowStatus.SentToClient, RequestStatus.Completed, 2),
+            Req("TP-03-0006", WorkflowStatus.SentToClient, RequestStatus.Completed, 3),
+            Req("TP-03-0007", WorkflowStatus.InReview, RequestStatus.Cancelled, 2),
+            Req("TP-03-0008", WorkflowStatus.Archived, RequestStatus.Cancelled, 2),
         };
-        _db.PurchaseRequisitions.Add(overdueReq);
+        _db.PurchaseRequisitions.AddRange(requests);
         await _db.SaveChangesAsync();
+        _db.ClientResponseRounds.AddRange(
+            Response(requests[1].Id, ClientResponseStatus.Pending),
+            Response(requests[4].Id, ClientResponseStatus.Approved),
+            Response(requests[5].Id, ClientResponseStatus.Rejected));
+        await _db.SaveChangesAsync();
+    }
 
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
+    private PurchaseRequisition Req(
+        string identifier,
+        WorkflowStatus workflowStatus,
+        RequestStatus requestStatus,
+        int createdById) => new()
+    {
+        Identifier = identifier,
+        ExternalRef = identifier,
+        PlantId = _plantId,
+        SectorCode = "03",
+        Title = identifier,
+        DueDate = DateTime.UtcNow.AddDays(5),
+        RequestStatus = requestStatus.ToString(),
+        Status = workflowStatus.ToString(),
+        CreatedById = createdById,
+    };
 
-        // Should have 1 overdue in pendingReviews
-        Assert.Contains(dto.PendingReviews, r => r.Identifier == "TP-01-0008" && r.DaysLeft < 0);
+    private static ClientResponseRound Response(int requisitionId, ClientResponseStatus status) => new()
+    {
+        RequisitionId = requisitionId,
+        Status = status.ToString(),
+        SubmittedAt = DateTime.UtcNow.AddDays(-1),
+        ResponseDate = status == ClientResponseStatus.Pending ? null : DateTime.UtcNow,
+        RecordedById = status == ClientResponseStatus.Pending ? null : 1,
+    };
+
+    [Fact]
+    public async Task GetStatsSeparatesRequestLifecycleFromWorkflowAndResponses()
+    {
+        var response = Assert.IsType<DashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
+
+        Assert.Equal(8, response.TotalCount);
+        Assert.Equal(4, response.OpenCount);
+        Assert.Equal(1, response.NewCount);
+        Assert.Equal(3, response.ReviewCount);
+        Assert.Equal(3, response.SubmittedCount);
+        Assert.Equal(1, response.ArchivedCount);
+        Assert.Equal(1, response.WonCount);
+        Assert.Equal(1, response.LostCount);
+        Assert.Equal(2, response.CancelledCount);
+        Assert.Equal(50, response.WinRate);
     }
 
     [Fact]
-    public async Task GetManagerStats_AdminSeesAllActionableRequisitions()
+    public async Task GetManagerStatsScopesReviewAndOutcomeMetricsToAssignedTeam()
     {
-        // Change controller to admin
-        _controller.ControllerContext = new ControllerContext
-        {
-            HttpContext = new DefaultHttpContext
-            {
-                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
-                {
-                    new Claim(ClaimTypes.NameIdentifier, "1"),
-                    new Claim(ClaimTypes.Role, "Admin")
-                }))
-            }
-        };
+        var response = Assert.IsType<ManagerDashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetManagerStats()).Result).Value);
 
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
-
-        // Administrators retain the system-wide dashboard view.
-        Assert.Equal(7, dto.TeamVolume);
-        Assert.Equal(3, dto.PendingReview); // req1, req3, req5
-        Assert.Equal(1, dto.PendingSignOff); // req2
+        Assert.Equal(7, response.TeamVolume);
+        Assert.Equal(2, response.PendingReview);
+        Assert.Equal(1, response.WonCount);
+        Assert.Equal(1, response.LostCount);
+        Assert.Equal(50, response.TeamWinRate);
+        Assert.Equal(
+            new[] { "TP-03-0001", "TP-03-0003" },
+            response.PendingReviews.Select(request => request.Identifier).OrderBy(value => value));
+        Assert.Equal(2, response.TeamPerformance.Count);
     }
 
     [Fact]
-    public async Task GetManagerStats_PendingReviewsSortedByDueDate()
+    public async Task GetUserStatsCountsTheNewWorkflowForTheCurrentEmployee()
     {
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
+        SetCurrentUser(2, UserRoles.User);
 
-        var dueDates = dto.PendingReviews.Select(r => r.DueDate).ToList();
-        var sorted = dueDates.OrderBy(d => d).ToList();
-        
-        Assert.Equal(sorted, dueDates);
+        var response = Assert.IsType<UserDashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetUserStats()).Result).Value);
+
+        Assert.Equal(2, response.MyActiveRequisitions);
+        Assert.Equal(1, response.AwaitingReview);
+        Assert.Equal(1, response.AwaitingClientResponse);
+        Assert.Equal(1, response.WonCount);
+        Assert.Equal(0, response.LostCount);
     }
 
     [Fact]
-    public async Task GetManagerStats_PendingSignOffsSortedByRequestDate()
+    public async Task WorkflowCountsExposeOnlyReviewAndArchiveQueues()
     {
-        var result = await _controller.GetManagerStats();
-        var dto = Dto(result);
+        var response = Assert.IsType<WorkflowCountsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetWorkflowCounts()).Result).Value);
 
-        var requestedDates = dto.PendingSignOffs.Select(r => r.RequestedAt).ToList();
-        var sorted = requestedDates.OrderBy(d => d).ToList();
-        
-        Assert.Equal(sorted, requestedDates);
-    }
-
-    [Fact]
-    public async Task GetWorkflowCounts_ReturnsCountsForEachWorkflowTab()
-    {
-        var result = await _controller.GetWorkflowCounts();
-
-        var ok = Assert.IsType<OkObjectResult>(result.Result);
-        var counts = Assert.IsType<WorkflowCountsDto>(ok.Value);
-        Assert.Equal(2, counts.Review);
-        Assert.Equal(1, counts.Internal);
-        Assert.Equal(2, counts.Archive);
+        Assert.Equal(2, response.Review);
+        Assert.Equal(1, response.Archive);
     }
 }

@@ -23,16 +23,15 @@ interface RequisitionFilters {
   plantId: number | null
   sectorCode: string | null
   status: string | null
+  workflowStatus: string | null
 }
 
 type RequisitionSortKey =
   | 'identifier'
-  | 'externalRef'
-  | 'plantName'
-  | 'sectorName'
-  | 'title'
-  | 'dueDate'
-  | 'status'
+  | 'clientName'
+  | 'requestStatus'
+  | 'workflowStatus'
+  | 'assignedEmployee'
 
 interface AppState {
   loading: boolean
@@ -100,7 +99,6 @@ interface AppState {
   createRequisition: (body: Parameters<typeof api.requisitions.create>[0]) => Promise<RequisitionDto>
   updateRequisition: (id: number, body: Parameters<typeof api.requisitions.update>[1]) => Promise<void>
   deleteRequisition: (id: number) => Promise<void>
-  updateRequisitionStatus: (id: number, status: string, notes: string) => Promise<RequisitionDto>
   uploadAttachment: (id: number, file: File) => Promise<void>
   deleteAttachment: (id: number) => Promise<void>
   createClient: (body: Parameters<typeof api.clients.create>[0]) => Promise<ClientDto>
@@ -117,6 +115,7 @@ const initialFilters: RequisitionFilters = {
   plantId: null,
   sectorCode: null,
   status: null,
+  workflowStatus: null,
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -181,6 +180,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             plantId: filters.plantId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
+            workflowStatus: filters.workflowStatus ?? undefined,
             page,
             pageSize: 10,
             sortBy: requisitionSort?.key,
@@ -191,6 +191,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             plantId: filters.plantId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
+            workflowStatus: filters.workflowStatus ?? undefined,
           }),
         ])
         if (seq !== listSeq) return
@@ -348,16 +349,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const requisition = await api.requisitions.create(body)
     await get().fetchRequisitions(1)
     return requisition
-  },
-
-  updateRequisitionStatus: async (id, status, notes) => {
-    const updated = await api.requisitions.updateStatus(id, status, notes)
-    await get().fetchRequisitions()
-    if (get().activeRequisition?.id === id) {
-      const detail = await api.requisitions.detail(id)
-      set({ activeRequisition: detail })
-    }
-    return updated
   },
 
   uploadAttachment: async (id, file) => {

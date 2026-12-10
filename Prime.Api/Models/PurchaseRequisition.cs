@@ -28,7 +28,12 @@ public class PurchaseRequisition
     public DateTime ReceivedAt { get; set; } = DateTime.UtcNow;
 
     [Required]
-    public string Status { get; set; } = nameof(RequisitionStatus.NEW);
+    public string RequestStatus { get; set; } = nameof(Prime.Api.Models.RequestStatus.Active);
+
+    [Required]
+    public string Status { get; set; } = nameof(Prime.Api.Models.WorkflowStatus.Draft);
+
+    public string? ReviewType { get; set; }
 
     public string? ClientNotes { get; set; }
 
@@ -70,7 +75,12 @@ public class PurchaseRequisition
     public int? ArchivedById { get; set; }
     public AppUser? ArchivedBy { get; set; }
 
+    public DateTime? CompletedAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
+
     public List<RequisitionAuditLog> AuditLogs { get; set; } = new();
 
     public List<RequisitionAttachment> Attachments { get; set; } = new();
+
+    public List<ClientResponseRound> ClientResponses { get; set; } = new();
 }

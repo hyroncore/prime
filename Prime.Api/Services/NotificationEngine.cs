@@ -19,32 +19,16 @@ public class NotificationEngine
 
     public async Task RunAsync(PrimeDbContext db, DateTime nowUtc, CancellationToken ct = default)
     {
-        var relevantStatuses = new[]
-        {
-            nameof(RequisitionStatus.NEW),
-            nameof(RequisitionStatus.REVIEW),
-            nameof(RequisitionStatus.PROCESSING),
-            nameof(RequisitionStatus.MANAGER_REVIEW),
-            nameof(RequisitionStatus.READY_FOR_APPROVAL),
-            nameof(RequisitionStatus.INTERNAL_APPROVAL),
-            nameof(RequisitionStatus.APPROVED),
-            nameof(RequisitionStatus.SUBMITTED)
-        };
-
         var requisitions = await db.PurchaseRequisitions
+            .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
             .ToListAsync(ct);
-
-        var relevantSet = new HashSet<string>(relevantStatuses);
-        var filteredRequisitions = requisitions
-            .Where(r => relevantSet.Contains(r.Status))
-            .ToList();
 
         var existingKeys = await db.Notifications
             .Select(n => n.DedupKey)
             .ToListAsync(ct);
 
         var submittedLogs = await db.RequisitionAuditLogs
-            .Where(a => a.Action == "SubmittedToClient" && a.StatusTo == nameof(RequisitionStatus.SUBMITTED))
+            .Where(a => a.Action is "SubmittedToClient" or "DocumentResubmittedToClient")
             .GroupBy(a => a.RequisitionId)
             .Select(g => new { RequisitionId = g.Key, At = g.Max(x => x.CreatedAt) })
             .ToDictionaryAsync(x => x.RequisitionId, x => x.At, ct);
@@ -90,19 +74,12 @@ public class NotificationEngine
 
     private static async Task ReadNotificationsForClosedAsync(PrimeDbContext db, DateTime now, CancellationToken ct)
     {
-        var closedStatuses = new[]
-        {
-            nameof(RequisitionStatus.WON),
-            nameof(RequisitionStatus.LOST),
-            nameof(RequisitionStatus.DECLINED)
-        };
-
         var allRequisitions = await db.PurchaseRequisitions
-            .Select(r => new { r.Id, r.Status })
+            .Select(r => new { r.Id, r.RequestStatus })
             .ToListAsync(ct);
 
         var closedRequisitions = allRequisitions
-            .Where(r => closedStatuses.Contains(r.Status))
+            .Where(r => r.RequestStatus != nameof(RequestStatus.Active))
             .Select(r => r.Id)
             .ToList();
 
@@ -112,7 +89,10 @@ public class NotificationEngine
 
         var notifications = await db.Notifications
             .Where(n => n.RequisitionId.HasValue
-                && n.ReadAt == null)
+                && n.ReadAt == null
+                && (n.Type == NotificationTypes.DueSoon ||
+                    n.Type == NotificationTypes.Overdue ||
+                    n.Type == NotificationTypes.SubmittedFollowUp))
             .ToListAsync(ct);
 
         var toUpdate = notifications.Where(n => closedIdSet.Contains(n.RequisitionId!.Value)).ToList();

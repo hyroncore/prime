@@ -27,11 +27,7 @@ export function WorkflowPage() {
     clearFilters,
     setPage,
     setPageSize,
-    approveReview,
-    declineReview,
-    approveManagerReview,
-    approveInternal,
-    requestRevision,
+    review,
     refresh,
   } = useWorkflow()
 
@@ -42,24 +38,7 @@ export function WorkflowPage() {
 
   const handleActionConfirm = async (notes: string) => {
     if (!actionDialog) return
-    const { type, id } = actionDialog
-    switch (type) {
-      case 'approve-review':
-        await approveReview(id, notes)
-        break
-      case 'decline-review':
-        await declineReview(id, notes)
-        break
-      case 'approve-manager-review':
-        await approveManagerReview(id, notes)
-        break
-      case 'approve-internal':
-        await approveInternal(id, notes)
-        break
-      case 'request-revision':
-        await requestRevision(id, notes)
-        break
-    }
+    await review(actionDialog.id, actionDialog.type, notes)
   }
 
   const isFiltered = Object.values(filters).some(
@@ -130,16 +109,13 @@ export function WorkflowPage() {
 
       <section aria-labelledby="workflow-requests-heading" className="space-y-3">
         <h2 id="workflow-requests-heading" className="text-sm font-black">
-          {activeTab === 'review'
-            ? 'طلبات مراجعة المدير'
-            : activeTab === 'internal'
-              ? 'طلبات الاعتماد الداخلي'
-              : 'أرشيف الطلبات'}
+          {activeTab === 'review' ? 'طلبات المراجعة' : 'أرشيف الطلبات'}
         </h2>
         <Card className="overflow-hidden shadow-none">
           {items.length > 0 || loading ? (
             <WorkflowTable
               items={items}
+              activeTab={activeTab}
               onAction={(id, type) => setActionDialog({ id, type })}
               loading={loading}
             />
@@ -172,7 +148,7 @@ export function WorkflowPage() {
         open={actionDialog !== null}
         onClose={() => setActionDialog(null)}
         onConfirm={handleActionConfirm}
-        actionType={actionDialog?.type ?? 'approve-review'}
+        actionType={actionDialog?.type ?? 'approve'}
       />
     </main>
   )

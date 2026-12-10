@@ -29,6 +29,7 @@ public class NotificationsTests : IDisposable
         _db = new PrimeDbContext(options);
         _db.Database.EnsureCreated();
         _controller = new NotificationsController(_db);
+        SetRole(UserRoles.Admin, 1);
     }
 
     public void Dispose()
@@ -52,7 +53,8 @@ public class NotificationsTests : IDisposable
             PlantId = plant.Id,
             SectorCode = "03",
             Title = "توريد قطع غيار",
-            Status = nameof(RequisitionStatus.NEW),
+            RequestStatus = nameof(RequestStatus.Active),
+            Status = nameof(WorkflowStatus.Draft),
             DueDate = dueDate ?? DateTime.SpecifyKind(Now.Date.AddDays(1), DateTimeKind.Utc),
         };
         _db.PurchaseRequisitions.Add(requisition);
@@ -92,7 +94,7 @@ public class NotificationsTests : IDisposable
         await engine.RunAsync(_db, Now);
 
         var req = await _db.PurchaseRequisitions.SingleAsync();
-        req.Status = nameof(RequisitionStatus.WON);
+        req.RequestStatus = nameof(RequestStatus.Completed);
         await _db.SaveChangesAsync();
 
         await engine.RunAsync(_db, Now.AddDays(1));
@@ -105,12 +107,12 @@ public class NotificationsTests : IDisposable
     public async Task Engine_SubmittedFollowUp_After30Days()
     {
         var req = await SeedOpenRequisitionAsync();
-        req.Status = nameof(RequisitionStatus.SUBMITTED);
+        req.Status = nameof(WorkflowStatus.SentToClient);
         _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
         {
             RequisitionId = req.Id,
             Action = "SubmittedToClient",
-            StatusTo = nameof(RequisitionStatus.SUBMITTED),
+            StatusTo = nameof(WorkflowStatus.SentToClient),
             CreatedAt = Now.Date.AddDays(-30)
         });
         await _db.SaveChangesAsync();

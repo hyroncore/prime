@@ -73,10 +73,6 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("req:submit_review", policy => policy.Requirements.Add(new PermissionRequirement("req:submit_review")));
     options.AddPolicy("req:review_action", policy => policy.Requirements.Add(new PermissionRequirement("req:review_action")));
     options.AddPolicy("req:request_submit", policy => policy.Requirements.Add(new PermissionRequirement("req:request_submit")));
-    options.AddPolicy("req:approve_internal", policy => policy.Requirements.Add(new PermissionRequirement("req:approve_internal")));
-    options.AddPolicy("req:request_revision", policy => policy.Requirements.Add(new PermissionRequirement("req:request_revision")));
-    options.AddPolicy("req:mark_outcome", policy => policy.Requirements.Add(new PermissionRequirement("req:mark_outcome")));
-
     options.AddPolicy("admin:manage_system", policy => policy.Requirements.Add(new PermissionRequirement("admin:manage_system")));
 
     // Role-based policies (fallback)

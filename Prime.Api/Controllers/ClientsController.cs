@@ -12,19 +12,6 @@ namespace Prime.Api.Controllers;
 [Route("api/clients")]
 public class ClientsController : ControllerBase
 {
-    private static readonly List<string> OpenStatuses = new()
-    {
-        nameof(RequisitionStatus.NEW),
-        nameof(RequisitionStatus.REVIEW),
-        nameof(RequisitionStatus.PROCESSING),
-        nameof(RequisitionStatus.MANAGER_REVIEW),
-        nameof(RequisitionStatus.READY_FOR_APPROVAL),
-        nameof(RequisitionStatus.INTERNAL_APPROVAL),
-        nameof(RequisitionStatus.APPROVED),
-        nameof(RequisitionStatus.SUBMITTED),
-        nameof(RequisitionStatus.REVISE)
-    };
-
     private readonly PrimeDbContext _db;
 
     public ClientsController(PrimeDbContext db)
@@ -48,8 +35,13 @@ public class ClientsController : ControllerBase
             .Select(group => new
             {
                 ClientId = group.Key,
-                Open = group.Count(r => OpenStatuses.Contains(r.Status)),
-                Won = group.Count(r => r.Status == nameof(RequisitionStatus.WON))
+                Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active)),
+                Won = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved))
             })
             .ToDictionaryAsync(count => count.ClientId);
 

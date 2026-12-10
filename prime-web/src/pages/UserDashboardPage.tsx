@@ -27,14 +27,14 @@ const PAGE_TEXT = {
   draftsDescription: 'لم تُرسل للمراجعة بعد',
   review: 'بانتظار المراجعة',
   reviewDescription: 'طلباتك لدى المدير لمراجعة العمل',
-  signOff: 'بانتظار الاعتماد الداخلي',
-  signOffDescription: 'تم إرسال طلب الاعتماد إلى المدير',
+  clientResponse: 'بانتظار رد العميل',
+  clientResponseDescription: 'تم إرسال المستند وينتظر تسجيل رد العميل',
   revision: 'تتطلب تعديلاً',
   revisionDescription: 'أُعيدت إليك مع ملاحظات',
   overdue: 'الطلبات المتأخرة',
   overdueDescription: 'تجاوزت تاريخ الاستحقاق',
   actionRequired: 'طلبات تحتاج إلى إجراء',
-  actionRequiredDescription: 'أكمل التعديلات أو تابع خطوات الاعتماد والإرسال.',
+  actionRequiredDescription: 'تابع المسودات والتعديلات والطلبات المرسلة للعميل.',
   noActionRequired: 'لا توجد طلبات تتطلب إجراءً حالياً.',
   openRequest: (identifier: string, title: string) => `فتح الطلب ${identifier}: ${title}`,
   outcomes: 'النتائج',
@@ -205,9 +205,9 @@ export function UserDashboardPage() {
       description: PAGE_TEXT.reviewDescription,
     },
     {
-      title: PAGE_TEXT.signOff,
-      value: userStats.awaitingSignOff,
-      description: PAGE_TEXT.signOffDescription,
+      title: PAGE_TEXT.clientResponse,
+      value: userStats.awaitingClientResponse,
+      description: PAGE_TEXT.clientResponseDescription,
     },
     {
       title: PAGE_TEXT.revision,
@@ -226,7 +226,7 @@ export function UserDashboardPage() {
     userStats.myActiveRequisitions > 0 ||
     userStats.myDrafts > 0 ||
     userStats.awaitingReview > 0 ||
-    userStats.awaitingSignOff > 0 ||
+    userStats.awaitingClientResponse > 0 ||
     userStats.reviseCount > 0 ||
     userStats.overdueCount > 0 ||
     userStats.wonCount > 0 ||

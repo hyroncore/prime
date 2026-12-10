@@ -13,25 +13,6 @@ namespace Prime.Api.Controllers;
 [Route("api/dashboard")]
 public class DashboardController : ControllerBase
 {
-    private static readonly List<string> OpenStatuses = new()
-    {
-        nameof(RequisitionStatus.NEW),
-        nameof(RequisitionStatus.REVIEW),
-        nameof(RequisitionStatus.PROCESSING),
-        nameof(RequisitionStatus.MANAGER_REVIEW),
-        nameof(RequisitionStatus.READY_FOR_APPROVAL),
-        nameof(RequisitionStatus.INTERNAL_APPROVAL),
-        nameof(RequisitionStatus.APPROVED),
-        nameof(RequisitionStatus.SUBMITTED),
-        nameof(RequisitionStatus.REVISE)
-    };
-    private static readonly List<string> AdminActiveClientStatuses = new()
-    {
-        nameof(RequisitionStatus.NEW),
-        nameof(RequisitionStatus.REVIEW),
-        nameof(RequisitionStatus.PROCESSING)
-    };
-
     private readonly PrimeDbContext _db;
     private readonly ILogger<DashboardController> _logger;
 
@@ -46,32 +27,36 @@ public class DashboardController : ControllerBase
     {
         try
         {
-            var statusCounts = await _db.PurchaseRequisitions
+            var workflowCounts = await _db.PurchaseRequisitions
                 .GroupBy(r => r.Status)
                 .Select(group => new { Status = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(group => group.Status, group => group.Count);
-            int CountStatus(string status) => statusCounts.GetValueOrDefault(status);
-
-            var openCount = OpenStatuses.Sum(CountStatus);
-            var newCount = CountStatus(nameof(RequisitionStatus.NEW));
-            var reviewCount = CountStatus(nameof(RequisitionStatus.REVIEW));
-            var processingCount = CountStatus(nameof(RequisitionStatus.PROCESSING));
-            var managerReviewCount = CountStatus(nameof(RequisitionStatus.MANAGER_REVIEW));
-            var readyForApprovalCount = CountStatus(nameof(RequisitionStatus.READY_FOR_APPROVAL));
-            var internalApprovalCount = CountStatus(nameof(RequisitionStatus.INTERNAL_APPROVAL));
-            var approvedCount = CountStatus(nameof(RequisitionStatus.APPROVED));
-            var reviseCount = CountStatus(nameof(RequisitionStatus.REVISE));
-            var submittedCount = CountStatus(nameof(RequisitionStatus.SUBMITTED));
-            var wonCount = CountStatus(nameof(RequisitionStatus.WON));
-            var lostCount = CountStatus(nameof(RequisitionStatus.LOST));
-            var declinedCount = CountStatus(nameof(RequisitionStatus.DECLINED));
-            var totalCount = statusCounts.Values.Sum();
+            int CountWorkflow(string status) => workflowCounts.GetValueOrDefault(status);
+            var totalCount = await _db.PurchaseRequisitions.CountAsync();
+            var openCount = await _db.PurchaseRequisitions
+                .CountAsync(r => r.RequestStatus == nameof(RequestStatus.Active));
+            var newCount = CountWorkflow(nameof(WorkflowStatus.Draft));
+            var reviewCount = CountWorkflow(nameof(WorkflowStatus.InReview));
+            var processingCount = CountWorkflow(nameof(WorkflowStatus.InProgress));
+            var submittedCount = CountWorkflow(nameof(WorkflowStatus.SentToClient));
+            var archivedCount = CountWorkflow(nameof(WorkflowStatus.Archived));
+            var cancelledCount = await _db.PurchaseRequisitions.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Cancelled));
+            var completedOutcomes = await _db.PurchaseRequisitions
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Select(r => r.ClientResponses
+                    .OrderByDescending(response => response.SubmittedAt)
+                    .Select(response => response.Status)
+                    .FirstOrDefault())
+                .ToListAsync();
+            var wonCount = completedOutcomes.Count(status => status == nameof(ClientResponseStatus.Approved));
+            var lostCount = completedOutcomes.Count(status => status == nameof(ClientResponseStatus.Rejected));
             var decided = wonCount + lostCount;
             var winRate = decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1);
             var now = DateTime.UtcNow;
 
             var overdueQuery = _db.PurchaseRequisitions
-                .Where(r => OpenStatuses.Contains(r.Status) && r.DueDate < now.Date);
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Active) && r.DueDate < now.Date);
             var overdueCount = await overdueQuery.CountAsync();
             var overdueRows = await overdueQuery
                 .OrderBy(r => r.DueDate)
@@ -103,7 +88,7 @@ public class DashboardController : ControllerBase
                 {
                     SectorCode = group.Key,
                     Total = group.Count(),
-                    Open = group.Count(r => OpenStatuses.Contains(r.Status))
+                    Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active))
                 })
                 .OrderByDescending(group => group.Total)
                 .ToListAsync();
@@ -120,23 +105,36 @@ public class DashboardController : ControllerBase
                     group.Key.ClientId,
                     ClientName = group.Key.Name,
                     Total = group.Count(),
-                    Open = group.Count(r => OpenStatuses.Contains(r.Status)),
-                    Won = group.Count(r => r.Status == nameof(RequisitionStatus.WON))
+                    Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active))
                 })
                 .OrderByDescending(group => group.Total)
                 .ToListAsync();
+            var wonByClient = await _db.PurchaseRequisitions
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Select(r => new
+                {
+                    r.Plant!.ClientId,
+                    Outcome = r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault()
+                })
+                .Where(r => r.Outcome == nameof(ClientResponseStatus.Approved))
+                .GroupBy(r => r.ClientId)
+                .Select(group => new { ClientId = group.Key, Won = group.Count() })
+                .ToDictionaryAsync(group => group.ClientId, group => group.Won);
             var clientBreakdown = clientRows.Select(group => new ClientBreakdownDto(
                 group.ClientId,
                 group.ClientName,
                 group.Total,
                 group.Open,
-                group.Won)).ToList();
+                wonByClient.GetValueOrDefault(group.ClientId))).ToList();
 
             var totalUsers = await _db.Users.CountAsync();
             var activeUsers = await _db.Users.CountAsync(u => u.IsActive);
             var totalClients = await _db.Clients.CountAsync();
             var activeClients = await _db.PurchaseRequisitions
-                .Where(r => OpenStatuses.Contains(r.Status))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
                 .Select(r => r.Plant!.ClientId)
                 .Distinct()
                 .CountAsync();
@@ -155,12 +153,11 @@ public class DashboardController : ControllerBase
                 group.ClientId,
                 group.ClientName,
                 group.Total,
-                group.Won)).ToList();
+                wonByClient.GetValueOrDefault(group.ClientId))).ToList();
 
             return Ok(new DashboardStatsDto(
-                openCount, newCount, reviewCount, processingCount, managerReviewCount,
-                readyForApprovalCount, internalApprovalCount, approvedCount, reviseCount,
-                overdueCount, submittedCount, wonCount, lostCount, declinedCount, totalCount,
+                openCount, newCount, reviewCount, processingCount, overdueCount, submittedCount,
+                archivedCount, wonCount, lostCount, cancelledCount, totalCount,
                 winRate, overdue, sectorBreakdown, clientBreakdown, totalUsers, activeUsers,
                 totalClients, activeClients, recentUsers, topClients));
         }
@@ -178,33 +175,49 @@ public class DashboardController : ControllerBase
         try
         {
             var userId = GetCurrentUserId();
-            
             var userQuery = _db.PurchaseRequisitions.Where(r => r.CreatedById == userId);
-            var statusCounts = await userQuery
-                .GroupBy(r => r.Status)
-                .Select(group => new { Status = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(group => group.Status, group => group.Count);
-            int CountStatus(string status) => statusCounts.GetValueOrDefault(status);
-            var openCount = OpenStatuses.Sum(CountStatus);
-            var draftCount = CountStatus("NEW");
-            var awaitingReview = CountStatus("REVIEW") + CountStatus("MANAGER_REVIEW");
-            var awaitingSignOff = CountStatus("INTERNAL_APPROVAL");
-            var reviseCount = CountStatus("REVISE");
-            var wonCount = CountStatus("WON");
-            var lostCount = CountStatus("LOST");
+            var openCount = await userQuery.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Active));
+            var draftCount = await userQuery.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                r.Status == nameof(WorkflowStatus.Draft));
+            var awaitingReview = await userQuery.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                r.Status == nameof(WorkflowStatus.InReview));
+            var awaitingClientResponse = await userQuery.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                r.Status == nameof(WorkflowStatus.SentToClient) &&
+                r.ClientResponses
+                    .OrderByDescending(response => response.SubmittedAt)
+                    .Select(response => response.Status)
+                    .FirstOrDefault() == nameof(ClientResponseStatus.Pending));
+            var reviseCount = await userQuery.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                r.Status == nameof(WorkflowStatus.InProgress) &&
+                r.RevisedAt != null);
+            var completedOutcomes = await userQuery
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Select(r => r.ClientResponses
+                    .OrderByDescending(response => response.SubmittedAt)
+                    .Select(response => response.Status)
+                    .FirstOrDefault())
+                .ToListAsync();
+            var wonCount = completedOutcomes.Count(status => status == nameof(ClientResponseStatus.Approved));
+            var lostCount = completedOutcomes.Count(status => status == nameof(ClientResponseStatus.Rejected));
 
             var decided = wonCount + lostCount;
             var winRate = decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1);
 
             var now = DateTime.UtcNow;
             var overdueCount = await userQuery.CountAsync(
-                r => OpenStatuses.Contains(r.Status) && r.DueDate < now.Date);
+                r => r.RequestStatus == nameof(RequestStatus.Active) && r.DueDate < now.Date);
 
             var actionRequiredRows = await userQuery
                 .Where(r =>
-                    r.Status == "REVISE" ||
-                    r.Status == "READY_FOR_APPROVAL" ||
-                    r.Status == "APPROVED")
+                    r.RequestStatus == nameof(RequestStatus.Active) &&
+                    (r.Status == nameof(WorkflowStatus.Draft) ||
+                     r.Status == nameof(WorkflowStatus.InProgress) ||
+                     r.Status == nameof(WorkflowStatus.SentToClient)))
                 .Select(r => new
                 {
                     r.Id,
@@ -231,7 +244,7 @@ public class DashboardController : ControllerBase
                 openCount,
                 draftCount,
                 awaitingReview,
-                awaitingSignOff,
+                awaitingClientResponse,
                 reviseCount,
                 overdueCount,
                 wonCount,
@@ -276,7 +289,7 @@ public class DashboardController : ControllerBase
             var totalPlants = await _db.Plants.CountAsync();
 
             var activeClients = await _db.PurchaseRequisitions
-                .Where(r => AdminActiveClientStatuses.Contains(r.Status))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
                 .Select(r => r.Plant!.ClientId)
                 .Distinct()
                 .CountAsync();
@@ -293,23 +306,39 @@ public class DashboardController : ControllerBase
                     u.LastLoginAt))
                 .ToListAsync();
 
-            var topClients = await _db.PurchaseRequisitions
+            var topClientRows = await _db.PurchaseRequisitions
                 .GroupBy(r => new { r.Plant!.ClientId, r.Plant.Client!.Name })
                 .Select(group => new
                 {
                     group.Key.ClientId,
                     ClientName = group.Key.Name,
-                    Total = group.Count(),
-                    Won = group.Count(r => r.Status == "WON")
+                    Total = group.Count()
                 })
                 .OrderByDescending(group => group.Total)
                 .Take(5)
-                .Select(group => new TopClientDto(
-                    group.ClientId,
-                    group.ClientName,
-                    group.Total,
-                    group.Won))
                 .ToListAsync();
+            var topClientIds = topClientRows.Select(group => group.ClientId).ToList();
+            var topClientWins = await _db.PurchaseRequisitions
+                .Where(r =>
+                    topClientIds.Contains(r.Plant!.ClientId) &&
+                    r.RequestStatus == nameof(RequestStatus.Completed))
+                .Select(r => new
+                {
+                    r.Plant!.ClientId,
+                    Outcome = r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault()
+                })
+                .Where(r => r.Outcome == nameof(ClientResponseStatus.Approved))
+                .GroupBy(r => r.ClientId)
+                .Select(group => new { ClientId = group.Key, Won = group.Count() })
+                .ToDictionaryAsync(group => group.ClientId, group => group.Won);
+            var topClients = topClientRows.Select(group => new TopClientDto(
+                group.ClientId,
+                group.ClientName,
+                group.Total,
+                topClientWins.GetValueOrDefault(group.ClientId))).ToList();
 
             return Ok(new AdminDashboardStatsDto(
                 totalUsers,
@@ -354,34 +383,38 @@ public class DashboardController : ControllerBase
                     .Where(r => r.CreatedById.HasValue && teamUserIds.Contains(r.CreatedById.Value));
             }
 
-            var teamCounts = await requisitionsQuery
-                .GroupBy(r => new { r.CreatedById, r.Status })
-                .Select(group => new
+            var teamRows = await requisitionsQuery
+                .Select(r => new
                 {
-                    group.Key.CreatedById,
-                    group.Key.Status,
-                    Count = group.Count()
+                    r.CreatedById,
+                    r.RequestStatus,
+                    r.Status,
+                    r.RevisedAt,
+                    LatestResponse = r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault()
                 })
                 .ToListAsync();
-            int CountFor(int? creatorId, string status) => teamCounts
-                .Where(group => group.CreatedById == creatorId && group.Status == status)
-                .Sum(group => group.Count);
-            var teamVolume = teamCounts.Sum(group => group.Count);
-            var pendingReview = teamCounts
-                .Where(group => group.Status == "REVIEW" || group.Status == "MANAGER_REVIEW")
-                .Sum(group => group.Count);
-            var pendingSignOff = teamCounts
-                .Where(group => group.Status == "INTERNAL_APPROVAL")
-                .Sum(group => group.Count);
-            var wonCount = teamCounts.Where(group => group.Status == "WON").Sum(group => group.Count);
-            var lostCount = teamCounts.Where(group => group.Status == "LOST").Sum(group => group.Count);
+            var teamVolume = teamRows.Count;
+            var pendingReview = teamRows.Count(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                r.Status == nameof(WorkflowStatus.InReview));
+            var wonCount = teamRows.Count(r =>
+                r.RequestStatus == nameof(RequestStatus.Completed) &&
+                r.LatestResponse == nameof(ClientResponseStatus.Approved));
+            var lostCount = teamRows.Count(r =>
+                r.RequestStatus == nameof(RequestStatus.Completed) &&
+                r.LatestResponse == nameof(ClientResponseStatus.Rejected));
             var decided = wonCount + lostCount;
             var winRate = decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1);
 
             var now = DateTime.UtcNow;
 
             var pendingReviewRows = await requisitionsQuery
-                .Where(r => r.Status == "REVIEW" || r.Status == "MANAGER_REVIEW")
+                .Where(r =>
+                    r.RequestStatus == nameof(RequestStatus.Active) &&
+                    r.Status == nameof(WorkflowStatus.InReview))
                 .OrderBy(r => r.DueDate)
                 .Select(r => new
                 {
@@ -404,33 +437,24 @@ public class DashboardController : ControllerBase
                 r.Status,
                 (int)Math.Ceiling((r.DueDate - now).TotalDays))).ToList();
 
-            var pendingSignOffs = await requisitionsQuery
-                .Where(r => r.Status == "INTERNAL_APPROVAL")
-                .OrderBy(r => r.AuditLogs
-                    .Where(a => a.Action == "InternalApprovalRequested")
-                    .OrderByDescending(a => a.CreatedAt)
-                    .Select(a => (DateTime?)a.CreatedAt)
-                    .FirstOrDefault() ?? r.SubmittedAt ?? r.CreatedAt)
-                .Select(r => new PendingSignOffDto(
-                    r.Id,
-                    r.Identifier,
-                    r.Title,
-                    r.Plant!.Name,
-                    r.Plant.Client!.Name,
-                    r.AuditLogs
-                        .Where(a => a.Action == "InternalApprovalRequested")
-                        .OrderByDescending(a => a.CreatedAt)
-                        .Select(a => (DateTime?)a.CreatedAt)
-                        .FirstOrDefault() ?? r.SubmittedAt ?? r.CreatedAt))
-                .ToListAsync();
-
             var teamPerformance = teamUsers.Select(user =>
             {
-                var userOpen = OpenStatuses.Sum(status => CountFor(user.Id, status));
-                var userRevise = CountFor(user.Id, "REVISE");
-                var userSubmitted = CountFor(user.Id, "SUBMITTED");
-                var userWon = CountFor(user.Id, "WON");
-                var userLost = CountFor(user.Id, "LOST");
+                var userRows = teamRows.Where(row => row.CreatedById == user.Id).ToList();
+                var userOpen = userRows.Count(row =>
+                    row.RequestStatus == nameof(RequestStatus.Active));
+                var userRevise = userRows.Count(row =>
+                    row.RequestStatus == nameof(RequestStatus.Active) &&
+                    row.Status == nameof(WorkflowStatus.InProgress) &&
+                    row.RevisedAt != null);
+                var userSubmitted = userRows.Count(row =>
+                    row.RequestStatus == nameof(RequestStatus.Active) &&
+                    row.Status == nameof(WorkflowStatus.SentToClient));
+                var userWon = userRows.Count(row =>
+                    row.RequestStatus == nameof(RequestStatus.Completed) &&
+                    row.LatestResponse == nameof(ClientResponseStatus.Approved));
+                var userLost = userRows.Count(row =>
+                    row.RequestStatus == nameof(RequestStatus.Completed) &&
+                    row.LatestResponse == nameof(ClientResponseStatus.Rejected));
                 var userDecided = userWon + userLost;
                 var userWinRate = userDecided == 0
                     ? 0
@@ -449,13 +473,11 @@ public class DashboardController : ControllerBase
             return Ok(new ManagerDashboardStatsDto(
                 teamVolume,
                 pendingReview,
-                pendingSignOff,
                 winRate,
                 wonCount,
                 lostCount,
                 teamPerformance,
-                pendingReviews,
-                pendingSignOffs
+                pendingReviews
             ));
         }
         catch (Exception ex)
@@ -479,22 +501,16 @@ public class DashboardController : ControllerBase
             }
 
             var reviewCount = await query
-                .Where(r => r.Status == "REVIEW" || r.Status == "MANAGER_REVIEW")
-                .CountAsync();
-
-            var internalCount = await query
-                .Where(r => r.Status == "INTERNAL_APPROVAL")
+                .Where(r =>
+                    r.RequestStatus == nameof(RequestStatus.Active) &&
+                    r.Status == nameof(WorkflowStatus.InReview))
                 .CountAsync();
 
             var archiveCount = await query
-                .Where(r =>
-                    r.Status == "DECLINED" ||
-                    r.Status == "SUBMITTED" ||
-                    r.Status == "WON" ||
-                    r.Status == "LOST")
+                .Where(r => r.Status == nameof(WorkflowStatus.Archived))
                 .CountAsync();
 
-            return Ok(new WorkflowCountsDto(reviewCount, internalCount, archiveCount));
+            return Ok(new WorkflowCountsDto(reviewCount, archiveCount));
         }
         catch (Exception ex)
         {

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Services;
@@ -8,6 +9,7 @@ using Prime.Api.Services;
 namespace Prime.Api.Controllers;
 
 [ApiController]
+[Authorize]
 [Route("api")]
 public class AttachmentsController : ControllerBase
 {
@@ -32,7 +34,10 @@ public class AttachmentsController : ControllerBase
 
     [HttpPost("requisitions/{id:int}/attachments")]
     [RequestSizeLimit(25L * 1024 * 1024)]
-    public async Task<ActionResult<AttachmentDto>> Upload(int id, IFormFile file)
+    public async Task<ActionResult<AttachmentDto>> Upload(
+        int id,
+        IFormFile file,
+        [FromForm] int? clientResponseRoundId = null)
     {
         var requisition = await _db.PurchaseRequisitions
             .FirstOrDefaultAsync(r => r.Id == id);
@@ -40,6 +45,25 @@ public class AttachmentsController : ControllerBase
         if (requisition is null)
         {
             return NotFound();
+        }
+
+        Models.ClientResponseRound? responseRound = null;
+        if (clientResponseRoundId.HasValue)
+        {
+            responseRound = await _db.ClientResponseRounds
+                .FirstOrDefaultAsync(round =>
+                    round.Id == clientResponseRoundId.Value &&
+                    round.RequisitionId == id);
+            if (responseRound is null)
+            {
+                return BadRequest(new { message = "مرفق الرد لا يتبع هذا الطلب." });
+            }
+
+            var userId = GetCurrentUserId();
+            if (requisition.CreatedById != userId || responseRound.RecordedById != userId)
+            {
+                return Forbid();
+            }
         }
 
         if (file is null || file.Length == 0)
@@ -84,9 +108,18 @@ public class AttachmentsController : ControllerBase
             StoredFileName = storedName,
             ContentType = file.ContentType,
             SizeBytes = file.Length,
+            ClientResponseRoundId = clientResponseRoundId,
         };
 
         _db.RequisitionAttachments.Add(attachment);
+        _db.RequisitionAuditLogs.Add(new Models.RequisitionAuditLog
+        {
+            RequisitionId = id,
+            Action = clientResponseRoundId.HasValue ? "ClientResponseAttachmentAdded" : "AttachmentAdded",
+            Notes = $"تم رفع المرفق {file.FileName}",
+            ActorUserId = GetCurrentUserId(),
+            ReviewType = requisition.ReviewType,
+        });
         await _db.SaveChangesAsync();
 
         return CreatedAtAction(nameof(Download), new { id = attachment.Id }, ToDto(attachment));
@@ -171,5 +204,12 @@ public class AttachmentsController : ControllerBase
         a.FileName,
         a.ContentType,
         a.SizeBytes,
-        a.UploadedAt);
+        a.UploadedAt,
+        a.ClientResponseRoundId);
+
+    private int GetCurrentUserId()
+    {
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        return int.TryParse(idClaim, out var id) ? id : 0;
+    }
 }

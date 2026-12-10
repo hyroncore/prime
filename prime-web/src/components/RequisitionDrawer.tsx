@@ -8,9 +8,8 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
-  STATUS_META,
+  getWorkflowStatusLabel,
 } from '@/lib/format'
-import type { RequisitionStatus } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 
 export function RequisitionDrawer() {
@@ -48,8 +47,11 @@ export function RequisitionDrawer() {
               >
                 طباعة
               </button>
-              <StatusBadge status={requisition.status} />
+              <StatusBadge status={requisition.requestStatus} />
             </div>
+            <p className="mt-2 text-xs text-muted-foreground">
+              مرحلة سير العمل: {getWorkflowStatusLabel(requisition.workflowStatus)}
+            </p>
           </div>
           <button
             onClick={() => {
@@ -156,9 +158,9 @@ export function RequisitionDrawer() {
                       </div>
                       {(log.statusFrom || log.statusTo) && (
                         <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          {log.statusFrom && STATUS_META[log.statusFrom as RequisitionStatus]?.label}
+                          {log.statusFrom && getWorkflowStatusLabel(log.statusFrom)}
                           {log.statusFrom && log.statusTo && ' ← '}
-                          {log.statusTo && STATUS_META[log.statusTo as RequisitionStatus]?.label}
+                          {log.statusTo && getWorkflowStatusLabel(log.statusTo)}
                         </p>
                       )}
                       {log.notes && (

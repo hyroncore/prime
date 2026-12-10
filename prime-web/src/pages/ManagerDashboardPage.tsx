@@ -14,7 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDateShort, getUrgencyMeta } from '@/lib/format'
-import type { RequisitionStatus } from '@/lib/types'
+import type { WorkflowStatus } from '@/lib/types'
 import { api } from '@/lib/api'
 import { useAppStore } from '@/store/useAppStore'
 
@@ -27,7 +27,7 @@ type RequestRowProps = {
   title: string
   clientName: string
   plantName: string
-  status: RequisitionStatus
+  status: WorkflowStatus
   date: string
   dateLabel: string
   urgent?: boolean
@@ -189,22 +189,21 @@ export function ManagerDashboardPage() {
   }
 
   const reviewRequests = managerStats.pendingReviews
-  const signOffRequests = managerStats.pendingSignOffs
   const metrics = [
     {
       title: 'بانتظار المراجعة',
-      value: managerStats.pendingReview,
+      value: String(managerStats.pendingReview),
       description: 'طلبات تحتاج إلى قرار',
     },
     {
-      title: 'بانتظار الاعتماد الداخلي',
-      value: managerStats.pendingSignOff,
-      description: 'طلبات تمت مراجعتها',
+      title: 'إجمالي طلبات الفريق',
+      value: String(managerStats.teamVolume),
+      description: 'كل الطلبات المسندة إلى فريقك',
     },
     {
-      title: 'إجمالي طلبات الفريق',
-      value: managerStats.teamVolume,
-      description: 'طلبات أعضاء فريقك',
+      title: 'معدل فوز الفريق',
+      value: `${managerStats.teamWinRate}%`,
+      description: 'الطلبات المكتملة بموافقة العميل',
     },
   ]
 
@@ -253,7 +252,7 @@ export function ManagerDashboardPage() {
               {metric.title}
             </p>
             <p className="text-2xl font-black tabular-nums">
-              {numberFormatter.format(metric.value)}
+              {metric.value}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{metric.description}</p>
           </Card>
@@ -284,7 +283,7 @@ export function ManagerDashboardPage() {
                       title={request.title}
                       clientName={request.clientName}
                       plantName={request.plantName}
-                      status={request.status as RequisitionStatus}
+                      status={request.status}
                       date={formatDateShort(request.dueDate)}
                       dateLabel={urgency.label}
                       urgent={request.daysLeft < 0}
@@ -308,55 +307,6 @@ export function ManagerDashboardPage() {
           ) : (
             <p className="px-5 py-10 text-center text-sm text-muted-foreground">
               لا توجد طلبات بانتظار المراجعة
-            </p>
-          )}
-        </Card>
-      </section>
-
-      <section aria-labelledby="pending-signoff-heading" className="space-y-3">
-        <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="pending-signoff-heading" className="text-sm font-black">
-            طلبات بانتظار الاعتماد النهائي
-            <span className="ms-2 text-xs font-semibold text-muted-foreground">
-              ({numberFormatter.format(signOffRequests.length)})
-            </span>
-          </h2>
-          <p className="text-xs text-muted-foreground">مرتبة حسب تاريخ التقديم</p>
-        </header>
-        <Card className="shadow-none">
-          {signOffRequests.length > 0 ? (
-            <>
-              <ul className="divide-y divide-border p-2">
-                {signOffRequests.slice(0, MAX_VISIBLE_REQUESTS).map((request) => (
-                  <RequestRow
-                    key={request.id}
-                    id={request.id}
-                    identifier={request.identifier}
-                    title={request.title}
-                    clientName={request.clientName}
-                    plantName={request.plantName}
-                    status="INTERNAL_APPROVAL"
-                    date={formatDateShort(request.requestedAt)}
-                    dateLabel="تاريخ طلب الاعتماد"
-                    onOpen={openDrawer}
-                  />
-                ))}
-              </ul>
-              {signOffRequests.length > MAX_VISIBLE_REQUESTS && (
-                <div className="border-t border-border p-3">
-                  <Button
-                    variant="ghost"
-                    className="h-11 w-full"
-                    render={<Link to="/requisitions" />}
-                  >
-                    عرض جميع الطلبات
-                  </Button>
-                </div>
-              )}
-            </>
-          ) : (
-            <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-              لا توجد طلبات بانتظار الاعتماد النهائي
             </p>
           )}
         </Card>

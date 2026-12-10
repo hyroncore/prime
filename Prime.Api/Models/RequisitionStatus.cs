@@ -1,18 +1,32 @@
 namespace Prime.Api.Models;
 
-public enum RequisitionStatus
+public enum RequestStatus
 {
-    NEW,
-    REVIEW,
-    DECLINED,
-    PROCESSING,
-    MANAGER_REVIEW,
-    READY_FOR_APPROVAL,
-    INTERNAL_APPROVAL,
-    SUBMITTED,
-    APPROVED,
-    REVISE,
-    WON,
-    LOST,
-    ARCHIVE
+    Active,
+    Completed,
+    Cancelled
+}
+
+public enum WorkflowStatus
+{
+    Draft,
+    InReview,
+    InProgress,
+    SentToClient,
+    Archived
+}
+
+public enum RequisitionReviewType
+{
+    InitialReview,
+    ClientChangesReview,
+    RevisedWorkReview
+}
+
+public enum ClientResponseStatus
+{
+    Pending,
+    Approved,
+    Rejected,
+    ChangesRequested
 }
