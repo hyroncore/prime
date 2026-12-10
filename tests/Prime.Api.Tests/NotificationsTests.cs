@@ -38,18 +38,25 @@ public class NotificationsTests : IDisposable
         _connection.Dispose();
     }
 
-    private async Task<PurchaseRequisition> SeedOpenRequisitionAsync(DateTime? dueDate = null)
+    private async Task<PurchaseRequisition> SeedOpenRequisitionAsync(
+        DateTime? dueDate = null,
+        int sequence = 1)
     {
-        var client = new Client { Name = "جهة اختبار" };
-        var plant = new Plant { Name = "مصنع اختبار", Code = "TT", Client = client };
+        var client = new Client { Name = "جهة اختبار", Code = $"C{sequence}" };
+        var plant = new Plant
+        {
+            Name = "مصنع اختبار",
+            Code = sequence == 1 ? "TT" : $"TT{sequence}",
+            Client = client,
+        };
         client.Plants.Add(plant);
         _db.Clients.Add(client);
         await _db.SaveChangesAsync();
 
         var requisition = new PurchaseRequisition
         {
-            Identifier = "LB-03-0001",
-            ExternalRef = "SL75-2026",
+            Identifier = $"LB-03-000{sequence}",
+            ExternalRef = $"SL75-2026-{sequence}",
             PlantId = plant.Id,
             SectorCode = "03",
             Title = "توريد قطع غيار",
@@ -221,8 +228,9 @@ public class NotificationsTests : IDisposable
 
         SetRole(UserRoles.User, requester.Id);
         var userList = List(await _controller.List());
-        Assert.Equal(1, userList.UnreadCount);
+        Assert.Equal(0, userList.UnreadCount);
         Assert.DoesNotContain(userList.Items, n => n.Type == NotificationTypes.ManagerInputRequested);
+        Assert.DoesNotContain(userList.Items, n => n.Type == NotificationTypes.Overdue);
 
         var managerRequest = await _db.Notifications.SingleAsync(
             n => n.Type == NotificationTypes.ManagerInputRequested);
@@ -235,6 +243,117 @@ public class NotificationsTests : IDisposable
         Assert.Equal(1, managerList.UnreadCount);
         Assert.Contains(managerList.Items, n => n.Type == NotificationTypes.ManagerInputRequested);
         Assert.IsType<NoContentResult>(await _controller.MarkRead(managerRequest.Id));
+    }
+
+    [Fact]
+    public async Task ReminderNotifications_AreScopedToOwnerManagerAndAdmin()
+    {
+        var managerA = new AppUser
+        {
+            Id = 3,
+            Username = "manager-a",
+            DisplayName = "Manager A",
+            Role = UserRoles.Manager,
+            PasswordHash = "dummy",
+            IsActive = true,
+            CreatedAt = Now,
+        };
+        var managerB = new AppUser
+        {
+            Id = 4,
+            Username = "manager-b",
+            DisplayName = "Manager B",
+            Role = UserRoles.Manager,
+            PasswordHash = "dummy",
+            IsActive = true,
+            CreatedAt = Now,
+        };
+        var employeeA = new AppUser
+        {
+            Id = 5,
+            Username = "employee-a",
+            DisplayName = "Employee A",
+            Role = UserRoles.User,
+            PasswordHash = "dummy",
+            IsActive = true,
+            ManagerId = managerA.Id,
+            CreatedAt = Now,
+        };
+        var employeeB = new AppUser
+        {
+            Id = 6,
+            Username = "employee-b",
+            DisplayName = "Employee B",
+            Role = UserRoles.User,
+            PasswordHash = "dummy",
+            IsActive = true,
+            ManagerId = managerB.Id,
+            CreatedAt = Now,
+        };
+        _db.Users.AddRange(managerA, managerB, employeeA, employeeB);
+        await _db.SaveChangesAsync();
+
+        var requisitionA = await SeedOpenRequisitionAsync();
+        requisitionA.CreatedById = employeeA.Id;
+        var requisitionB = await SeedOpenRequisitionAsync(sequence: 2);
+        requisitionB.CreatedById = employeeB.Id;
+
+        var notificationA = new Notification
+        {
+            RequisitionId = requisitionA.Id,
+            Type = NotificationTypes.Overdue,
+            Title = "طلب متأخر",
+            Message = "طلب الموظف A",
+            DedupKey = "overdue:employee-a",
+            CreatedAt = Now,
+        };
+        var notificationB = new Notification
+        {
+            RequisitionId = requisitionB.Id,
+            Type = NotificationTypes.Overdue,
+            Title = "طلب متأخر",
+            Message = "طلب الموظف B",
+            DedupKey = "overdue:employee-b",
+            CreatedAt = Now.AddMinutes(-1),
+        };
+        var unownedNotification = new Notification
+        {
+            Type = NotificationTypes.Overdue,
+            Title = "طلب متأخر",
+            Message = "لا يوجد طلب مرتبط",
+            DedupKey = "overdue:unowned",
+            CreatedAt = Now.AddMinutes(-2),
+        };
+        _db.Notifications.AddRange(notificationA, notificationB, unownedNotification);
+        await _db.SaveChangesAsync();
+
+        SetRole(UserRoles.User, employeeA.Id);
+        var employeeList = List(await _controller.List());
+        Assert.Equal(1, employeeList.UnreadCount);
+        Assert.Equal(requisitionA.Id, Assert.Single(employeeList.Items).RequisitionId);
+        Assert.IsType<ForbidResult>(await _controller.MarkRead(notificationB.Id));
+        Assert.IsType<ForbidResult>(await _controller.MarkRead(unownedNotification.Id));
+
+        await _controller.MarkAllRead();
+        var readTimes = await _db.Notifications
+            .AsNoTracking()
+            .ToDictionaryAsync(notification => notification.Id, notification => notification.ReadAt);
+        Assert.NotNull(readTimes[notificationA.Id]);
+        Assert.Null(readTimes[notificationB.Id]);
+        Assert.Null(readTimes[unownedNotification.Id]);
+
+        SetRole(UserRoles.Manager, managerA.Id);
+        var managerList = List(await _controller.List());
+        Assert.Equal(requisitionA.Id, Assert.Single(managerList.Items).RequisitionId);
+        Assert.IsType<ForbidResult>(await _controller.MarkRead(notificationB.Id));
+
+        SetRole(UserRoles.Manager, managerB.Id);
+        var otherManagerList = List(await _controller.List());
+        Assert.Equal(requisitionB.Id, Assert.Single(otherManagerList.Items).RequisitionId);
+
+        SetRole(UserRoles.Admin, 1);
+        var adminList = List(await _controller.List());
+        Assert.Equal(3, adminList.Items.Count);
     }
 
     [Fact]

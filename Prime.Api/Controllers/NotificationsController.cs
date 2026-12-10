@@ -105,41 +105,39 @@ public class NotificationsController : ControllerBase
             return query.Where(n => false);
         }
 
-        var legacyQuery = query.Where(n => n.RecipientUserId == null);
-        if (user?.IsInRole(UserRoles.Manager) == true &&
-            userId > 0)
+        var ownedNotifications = query.Where(n =>
+            n.RecipientUserId == null &&
+            n.Requisition != null &&
+            n.Requisition.CreatedById == userId &&
+            (n.Type == NotificationTypes.DueSoon ||
+             n.Type == NotificationTypes.Overdue ||
+             n.Type == NotificationTypes.SubmittedFollowUp ||
+             n.Type == NotificationTypes.ManagerReviewAccepted ||
+             n.Type == NotificationTypes.InternalApprovalGranted ||
+             n.Type == NotificationTypes.RequisitionRevisionRequested));
+
+        var visible = query
+            .Where(n => n.RecipientUserId == userId)
+            .Union(ownedNotifications);
+
+        if (user?.IsInRole(UserRoles.Manager) == true)
         {
-            legacyQuery = legacyQuery.Where(n =>
-                (
-                    (n.Type != NotificationTypes.ManagerInputRequested &&
-                     n.Type != NotificationTypes.ManagerReviewRequested &&
-                     n.Type != NotificationTypes.InternalApprovalRequested &&
-                     n.Type != NotificationTypes.ManagerReviewAccepted &&
-                     n.Type != NotificationTypes.InternalApprovalGranted &&
-                     n.Type != NotificationTypes.RequisitionRevisionRequested) ||
-                    (
-                        (n.Type == NotificationTypes.ManagerInputRequested ||
-                         n.Type == NotificationTypes.ManagerReviewRequested ||
-                         n.Type == NotificationTypes.InternalApprovalRequested) &&
-                        n.Requisition != null &&
-                        n.Requisition.CreatedBy != null &&
-                        n.Requisition.CreatedBy.ManagerId == userId
-                    )
-                ));
-        }
-        else
-        {
-            legacyQuery = legacyQuery.Where(n =>
-                n.Type != NotificationTypes.ManagerInputRequested &&
-                n.Type != NotificationTypes.ManagerReviewRequested &&
-                n.Type != NotificationTypes.InternalApprovalRequested &&
-                ((n.Type != NotificationTypes.ManagerReviewAccepted &&
-                  n.Type != NotificationTypes.InternalApprovalGranted &&
-                  n.Type != NotificationTypes.RequisitionRevisionRequested) ||
-                 (n.Requisition != null && n.Requisition.CreatedById == userId)));
+            var managedNotifications = query.Where(n =>
+                n.RecipientUserId == null &&
+                n.Requisition != null &&
+                n.Requisition.CreatedBy != null &&
+                n.Requisition.CreatedBy.ManagerId == userId &&
+                (n.Type == NotificationTypes.ManagerInputRequested ||
+                 n.Type == NotificationTypes.ManagerReviewRequested ||
+                 n.Type == NotificationTypes.InternalApprovalRequested ||
+                 n.Type == NotificationTypes.DueSoon ||
+                 n.Type == NotificationTypes.Overdue ||
+                 n.Type == NotificationTypes.SubmittedFollowUp));
+
+            visible = visible.Union(managedNotifications);
         }
 
-        return query.Where(n => n.RecipientUserId == userId).Union(legacyQuery);
+        return visible;
     }
 
     private static bool IsManagerNotification(string type) =>
@@ -151,6 +149,11 @@ public class NotificationsController : ControllerBase
         type == NotificationTypes.ManagerReviewAccepted ||
         type == NotificationTypes.InternalApprovalGranted ||
         type == NotificationTypes.RequisitionRevisionRequested;
+
+    private static bool IsReminderNotification(string type) =>
+        type == NotificationTypes.DueSoon ||
+        type == NotificationTypes.Overdue ||
+        type == NotificationTypes.SubmittedFollowUp;
 
     private bool CanSeeNotification(Notification notification)
     {
@@ -166,19 +169,29 @@ public class NotificationsController : ControllerBase
                 notification.RecipientUserId.Value == recipientId;
         }
 
+        if (!int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
+        {
+            return false;
+        }
+
+        if (IsReminderNotification(notification.Type))
+        {
+            return notification.Requisition?.CreatedById == userId ||
+                (user?.IsInRole(UserRoles.Manager) == true &&
+                 notification.Requisition?.CreatedBy?.ManagerId == userId);
+        }
+
         if (IsManagerNotification(notification.Type))
         {
             return user?.IsInRole(UserRoles.Manager) == true &&
-                int.TryParse(user.FindFirstValue(ClaimTypes.NameIdentifier), out var managerId) &&
-                notification.Requisition?.CreatedBy?.ManagerId == managerId;
+                notification.Requisition?.CreatedBy?.ManagerId == userId;
         }
 
         if (IsUserNotification(notification.Type))
         {
-            return int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) &&
-                notification.Requisition?.CreatedById == userId;
+            return notification.Requisition?.CreatedById == userId;
         }
 
-        return true;
+        return false;
     }
 }
