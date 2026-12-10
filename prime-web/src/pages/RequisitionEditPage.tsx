@@ -239,7 +239,16 @@ export function RequisitionEditPage() {
                       المصنع<RequiredMark />
                     </FormLabel>
                     <FormControl>
-                      <Select.Root value={field.value} onValueChange={field.onChange}>
+                      <Select.Root
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        itemToStringLabel={(value) => {
+                          const plant = plants.find((item) => String(item.id) === String(value))
+                          return plant
+                            ? `${plant.plantName} [${plant.shortCode}] - ${plant.clientName}`
+                            : String(value ?? '')
+                        }}
+                      >
                         <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
                           <Select.Value placeholder="اختر المصنع" />
                         </Select.Trigger>
@@ -276,7 +285,16 @@ export function RequisitionEditPage() {
                       القسم<RequiredMark />
                     </FormLabel>
                     <FormControl>
-                      <Select.Root value={field.value} onValueChange={field.onChange}>
+                      <Select.Root
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        itemToStringLabel={(value) => {
+                          const sector = sectors.find((item) => item.code === String(value))
+                          return sector
+                            ? `${sector.code} - ${sector.nameArabic}`
+                            : String(value ?? '')
+                        }}
+                      >
                         <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
                           <Select.Value placeholder="اختر القسم" />
                         </Select.Trigger>

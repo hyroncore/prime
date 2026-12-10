@@ -109,6 +109,12 @@ export function ClientForm() {
                   value={field.value}
                   onValueChange={field.onChange}
                   disabled={clients.length === 0}
+                  itemToStringLabel={(value) => {
+                    const client = clients.find((item) => String(item.id) === String(value))
+                    return client
+                      ? `${client.name} (${client.code})`
+                      : String(value ?? '')
+                  }}
                 >
                   <FormControl>
                     <Select.Trigger

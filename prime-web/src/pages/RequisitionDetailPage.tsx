@@ -787,6 +787,11 @@ export function RequisitionDetailPage() {
                   <Select.Root
                     value={responseType}
                     onValueChange={(value) => setResponseType(value as Exclude<ClientResponseStatus, 'Pending'>)}
+                    itemToStringLabel={(value) => ({
+                      Approved: 'موافقة',
+                      Rejected: 'رفض',
+                      ChangesRequested: 'طلب تغييرات',
+                    })[value] ?? String(value ?? '')}
                   >
                     <Select.Trigger id="client-response-type" data-slot="base-select-trigger" className="min-h-11">
                       <Select.Value />

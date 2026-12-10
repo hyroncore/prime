@@ -66,6 +66,11 @@ export function ManagerAssignmentSelect({
           onChange(nextValue === 'unassigned' || nextValue == null ? '' : nextValue)
         }
         disabled={loading || Boolean(error)}
+        itemToStringLabel={(selectedValue) => {
+          if (selectedValue === 'unassigned') return copy.unassigned
+          return managers.find((manager) => String(manager.id) === String(selectedValue))
+            ?.displayName ?? String(selectedValue ?? '')
+        }}
       >
         <Select.Trigger data-slot="base-select-trigger" className="h-11 text-sm" aria-label={copy.placeholder}>
           <Select.Value placeholder={loading ? copy.loading : copy.placeholder} />

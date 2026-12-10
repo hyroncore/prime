@@ -53,6 +53,13 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             onValueChange={(value) =>
               onChange({ plantId: value === ALL_VALUE ? null : Number(value) })
             }
+            itemToStringLabel={(value) => {
+              if (value === ALL_VALUE) return 'كل المصانع'
+              const plant = plants.find((item) => String(item.id) === String(value))
+              return plant
+                ? `${plant.plantName} [${plant.shortCode}]`
+                : String(value ?? '')
+            }}
           >
             <Select.Trigger
               id="workflow-plant"
@@ -95,6 +102,13 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             onValueChange={(value) =>
               onChange({ sectorCode: value === ALL_VALUE ? null : value })
             }
+            itemToStringLabel={(value) => {
+              if (value === ALL_VALUE) return 'كل الأقسام'
+              const sector = sectors.find((item) => item.code === String(value))
+              return sector
+                ? `${sector.code} - ${sector.nameArabic}`
+                : String(value ?? '')
+            }}
           >
             <Select.Trigger
               id="workflow-sector"

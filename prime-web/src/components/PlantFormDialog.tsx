@@ -174,6 +174,13 @@ export function PlantFormDialog() {
                         }
                         setClientId(value ?? '')
                       }}
+                      itemToStringLabel={(value) => {
+                        if (value === '__create_new__') return '+ إنشاء شركة جديدة'
+                        const client = clients.find((item) => String(item.id) === String(value))
+                        return client
+                          ? `${client.name} ${client.code ? `(${client.code})` : ''}`.trim()
+                          : String(value ?? '')
+                      }}
                     >
                       <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm flex-1">
                         <Select.Value placeholder="اختر الجهة" />

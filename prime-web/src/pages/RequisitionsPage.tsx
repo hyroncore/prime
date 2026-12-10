@@ -393,6 +393,13 @@ export function RequisitionsPage() {
                 onValueChange={(value) =>
                   setFilter({ plantId: value === 'all' ? null : Number(value) })
                 }
+                itemToStringLabel={(value) => {
+                  if (value === 'all') return 'كل المصانع'
+                  const plant = plants.find((item) => String(item.id) === String(value))
+                  return plant
+                    ? `${plant.plantName} [${plant.shortCode}]`
+                    : String(value ?? '')
+                }}
               >
                 <Select.Trigger
                   id="requisition-plant"
@@ -433,6 +440,13 @@ export function RequisitionsPage() {
               <Select.Root
                 value={filters.sectorCode ?? 'all'}
                 onValueChange={(value) => setFilter({ sectorCode: value === 'all' ? null : value })}
+                itemToStringLabel={(value) => {
+                  if (value === 'all') return 'كل الأقسام'
+                  const sector = sectors.find((item) => item.code === String(value))
+                  return sector
+                    ? `${sector.code} - ${sector.nameArabic}`
+                    : String(value ?? '')
+                }}
               >
                 <Select.Trigger
                   id="requisition-sector"

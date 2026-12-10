@@ -225,7 +225,16 @@ export function NewRequisitionPage() {
                           </Button>
                         </div>
                       ) : (
-                        <Select.Root value={field.value} onValueChange={field.onChange}>
+                        <Select.Root
+                          value={field.value}
+                          onValueChange={field.onChange}
+                          itemToStringLabel={(value) => {
+                            const plant = plants.find((item) => String(item.id) === String(value))
+                            return plant
+                              ? `${plant.plantName} [${plant.shortCode}] - ${plant.clientName}`
+                              : String(value ?? '')
+                          }}
+                        >
                           <FormControl>
                             <Select.Trigger
                               ref={field.ref}
@@ -270,7 +279,16 @@ export function NewRequisitionPage() {
                       <FormLabel>
                         القسم<RequiredMark />
                       </FormLabel>
-                      <Select.Root value={field.value} onValueChange={field.onChange}>
+                      <Select.Root
+                        value={field.value}
+                        onValueChange={field.onChange}
+                        itemToStringLabel={(value) => {
+                          const sector = sectors.find((item) => item.code === String(value))
+                          return sector
+                            ? `${sector.code} - ${sector.nameArabic}`
+                            : String(value ?? '')
+                        }}
+                      >
                         <FormControl>
                           <Select.Trigger
                             ref={field.ref}
