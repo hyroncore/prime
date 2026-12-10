@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
@@ -398,11 +399,12 @@ export function RequisitionDetailPage() {
               {detail.attachments?.length ?? 0}
             </span>
           </div>
-          <input
+          <Input
             ref={fileInputRef}
             type="file"
             multiple
             hidden
+            className="hidden"
             aria-label="اختيار ملفات لإرفاقها بالطلب"
             onChange={handleAttachmentFiles}
           />

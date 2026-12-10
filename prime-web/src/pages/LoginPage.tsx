@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
+import { Input } from '@/components/ui/input'
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login)
@@ -52,14 +53,16 @@ export function LoginPage() {
             <label htmlFor="login-username" className="mb-1.5 block text-xs font-bold">
               اسم المستخدم
             </label>
-            <input
+            <Input
               id="login-username"
               dir="ltr"
               autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="username"
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+              className="h-10 text-sm font-semibold"
             />
           </div>
 
@@ -68,7 +71,7 @@ export function LoginPage() {
               كلمة المرور
             </label>
             <div className="relative">
-              <input
+              <Input
                 id="login-password"
                 dir="ltr"
                 type={showPassword ? 'text' : 'password'}
@@ -76,7 +79,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="h-10 w-full rounded-lg border border-border bg-background pr-10 pl-3 text-sm font-semibold transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
+                className="h-10 text-sm font-semibold [&_input]:pe-10 [&_input]:ps-3"
               />
               <button
                 type="button"

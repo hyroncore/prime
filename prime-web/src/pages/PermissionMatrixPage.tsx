@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -138,7 +140,7 @@ export function PermissionMatrixPage() {
         <Tabs value={activeRoleTab} onValueChange={(v: string) => setActiveRoleTab(v as Role)} className="w-full">
           <TabsList className="grid w-full grid-cols-3">
             {ROLES.map(role => (
-              <TabsTrigger key={role} value={role} className="data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">
+              <TabsTrigger key={role} value={role}>
                 {role}
               </TabsTrigger>
             ))}
@@ -175,18 +177,16 @@ export function PermissionMatrixPage() {
                             key={perm.id}
                             className="flex items-center gap-3 p-3 rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
                           >
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={currentValue}
-                              onChange={() => togglePermission(role, perm.id, currentValue)}
+                              onCheckedChange={() => togglePermission(role, perm.id, currentValue)}
                               disabled={loading}
                               id={`perm-${role}-${perm.id}`}
-                              className="h-4 w-4 shrink-0 rounded border-input bg-background text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             />
                             <div className="flex-1 min-w-0">
-                              <Label htmlFor={`perm-${role}-${perm.id}`} className="font-medium text-sm cursor-pointer">
+                              <span className="font-medium text-sm">
                                 {perm.key}
-                              </Label>
+                              </span>
                               <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
                             </div>
                           </label>
@@ -265,13 +265,16 @@ function UserPermissionEditor() {
   if (!userMatrix) {
     return (
       <div className="flex items-center gap-4 flex-wrap">
-        <input
-          type="number"
-          placeholder="معرف المستخدم"
-          value={userId}
-          onChange={e => setUserId(Number(e.target.value) || '')}
-          className="w-32 px-3 py-2 text-sm border border-input rounded-lg bg-background"
-        />
+        <div className="space-y-1">
+          <Label htmlFor="user-permission-id" className="text-xs">معرف المستخدم</Label>
+          <Input
+            id="user-permission-id"
+            type="number"
+            value={userId}
+            onChange={e => setUserId(Number(e.target.value) || '')}
+            className="h-10 w-32"
+          />
+        </div>
         <Button onClick={fetchUserPermissions} disabled={loading || !userId}>
           {loading ? 'جاري التحميل...' : 'تحميل الصلاحيات'}
         </Button>
@@ -285,13 +288,16 @@ function UserPermissionEditor() {
   return (
     <div className="space-y-4">
       <div className="flex items-center gap-4 flex-wrap">
-        <input
-          type="number"
-          placeholder="معرف المستخدم"
-          value={userId}
-          onChange={e => setUserId(Number(e.target.value) || '')}
-          className="w-32 px-3 py-2 text-sm border border-input rounded-lg bg-background"
-        />
+        <div className="space-y-1">
+          <Label htmlFor="user-permission-id" className="text-xs">معرف المستخدم</Label>
+          <Input
+            id="user-permission-id"
+            type="number"
+            value={userId}
+            onChange={e => setUserId(Number(e.target.value) || '')}
+            className="h-10 w-32"
+          />
+        </div>
         <Button onClick={fetchUserPermissions} disabled={loading || !userId}>
           {loading ? 'جاري التحميل...' : 'تغيير المستخدم'}
         </Button>
@@ -318,18 +324,16 @@ function UserPermissionEditor() {
                     key={perm.id}
                     className="flex items-center gap-3 p-3 rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
                   >
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={currentValue}
-                      onChange={() => toggleUserPermission(perm.id, currentValue)}
+                      onCheckedChange={() => toggleUserPermission(perm.id, currentValue)}
                       disabled={saving}
                       id={`user-perm-${perm.id}`}
-                      className="h-4 w-4 shrink-0 rounded border-input bg-background text-primary focus:ring-2 focus:ring-primary focus:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed"
                     />
                     <div className="flex-1 min-w-0">
-                      <Label htmlFor={`user-perm-${perm.id}`} className="font-medium text-sm cursor-pointer">
+                      <span className="font-medium text-sm">
                         {perm.key}
-                      </Label>
+                      </span>
                       <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
                     </div>
                   </label>

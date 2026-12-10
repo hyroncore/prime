@@ -23,7 +23,7 @@ export function WorkflowTabs({ activeTab, onChange, counts }: WorkflowTabsProps)
           <TabsTrigger
             key={tab.key}
             value={tab.key}
-            className="min-h-11 gap-2 whitespace-normal px-2 text-xs font-semibold data-[state=active]:text-foreground sm:text-sm"
+            className="min-h-11 gap-2 whitespace-normal px-2 text-xs font-semibold sm:text-sm"
           >
             <span>{tab.label}</span>
             {counts && (

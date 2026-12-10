@@ -185,28 +185,16 @@
   }
   body {
     @apply bg-background text-foreground;
+    font-feature-settings: 'rlig' 1, 'calt' 1;
   }
   code, kbd, samp, pre {
     font-family: var(--font-mono);
   }
   html {
-    @apply font-sans font-mono;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-  html {
     font-family: 'Dubai', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
   }
-  body {
-    @apply bg-background text-foreground;
-    font-feature-settings: 'rlig' 1, 'calt' 1;
-  }
-  input::placeholder,
-  textarea::placeholder {
+  input:dir(rtl)::placeholder,
+  textarea:dir(rtl)::placeholder {
     direction: rtl;
     text-align: right;
   }

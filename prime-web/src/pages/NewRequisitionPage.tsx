@@ -499,11 +499,12 @@ export function NewRequisitionPage() {
                       : 'border-border bg-muted/30'
                   }`}
                 >
-                  <input
+                  <Input
                     ref={fileInputRef}
                     type="file"
                     multiple
                     hidden
+                    className="hidden"
                     aria-label="اختيار مرفقات الطلب"
                     onChange={(event) => {
                       const files = Array.from(event.target.files ?? [])
