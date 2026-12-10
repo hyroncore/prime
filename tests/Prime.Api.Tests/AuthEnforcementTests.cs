@@ -47,6 +47,37 @@ public class AuthEnforcementTests
     }
 
     [Fact]
+    public void PermissionsController_AllowsAuthenticatedUsersToReadTheirOwnPermissions()
+    {
+        var controllerAuth = typeof(PermissionsController).GetCustomAttribute<AuthorizeAttribute>();
+        var myPermissions = typeof(PermissionsController)
+            .GetMethod(nameof(PermissionsController.GetMyPermissions))!;
+
+        Assert.NotNull(controllerAuth);
+        Assert.Null(controllerAuth.Roles);
+        Assert.Null(myPermissions.GetCustomAttribute<AuthorizeAttribute>());
+    }
+
+    [Fact]
+    public void PermissionsManagementActions_RequireAdminRole()
+    {
+        var adminActions = new[]
+        {
+            nameof(PermissionsController.GetMatrix),
+            nameof(PermissionsController.UpdateRolePermissions),
+            nameof(PermissionsController.UpdateUserPermissions),
+        };
+
+        foreach (var actionName in adminActions)
+        {
+            var action = typeof(PermissionsController).GetMethod(actionName)!;
+            var auth = action.GetCustomAttribute<AuthorizeAttribute>();
+            Assert.NotNull(auth);
+            Assert.Equal(UserRoles.Admin, auth.Roles);
+        }
+    }
+
+    [Fact]
     public void LoginAction_IsAnonymous()
     {
         var login = typeof(AuthController)

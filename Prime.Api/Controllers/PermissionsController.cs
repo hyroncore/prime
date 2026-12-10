@@ -11,7 +11,7 @@ namespace Prime.Api.Controllers;
 
 [ApiController]
 [Route("api/permissions")]
-[Authorize(Roles = "Admin")]
+[Authorize]
 public class PermissionsController : ControllerBase
 {
     private readonly PrimeDbContext _db;
@@ -24,6 +24,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpGet("matrix")]
+    [Authorize(Roles = "Admin")]
     public async Task<ActionResult<PermissionMatrixDto>> GetMatrix()
     {
         var allPermissions = await _db.Permissions.OrderBy(p => p.Category).ThenBy(p => p.Key).ToListAsync();
@@ -55,6 +56,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPut("role/{role}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateRolePermissions(string role, [FromBody] UpdateRolePermissionsRequest request)
     {
         if (!UserRoles.All.Contains(role)) return BadRequest("Invalid role");
@@ -78,6 +80,7 @@ public class PermissionsController : ControllerBase
     }
 
     [HttpPut("user/{userId:int}")]
+    [Authorize(Roles = "Admin")]
     public async Task<IActionResult> UpdateUserPermissions(int userId, [FromBody] UpdateUserPermissionsRequest request)
     {
         var user = await _db.Users.FindAsync(userId);
