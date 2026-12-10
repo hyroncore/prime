@@ -99,14 +99,22 @@ public static class DbSeeder
             new() { Key = "admin:manage_system", Description = "Manage users and permission matrix", Category = "admin" },
         };
 
-        var obsoleteKeys = new[] { "req:approve_internal", "req:request_revision", "req:mark_outcome" };
-        var obsoletePermissions = db.Permissions.Where(permission => obsoleteKeys.Contains(permission.Key)).ToList();
+        var obsoletePermissions = db.Permissions
+            .Where(permission =>
+                permission.Key == "req:approve_internal" ||
+                permission.Key == "req:request_revision" ||
+                permission.Key == "req:mark_outcome")
+            .ToList();
         if (obsoletePermissions.Count > 0)
         {
-            var obsoleteIds = obsoletePermissions.Select(permission => permission.Id).ToArray();
-            db.UserPermissions.RemoveRange(db.UserPermissions.Where(permission => obsoleteIds.Contains(permission.PermissionId)));
-            db.RolePermissions.RemoveRange(db.RolePermissions.Where(permission => obsoleteIds.Contains(permission.PermissionId)));
-            db.Permissions.RemoveRange(obsoletePermissions);
+            foreach (var obsoletePermission in obsoletePermissions)
+            {
+                db.UserPermissions.RemoveRange(db.UserPermissions.Where(permission =>
+                    permission.PermissionId == obsoletePermission.Id));
+                db.RolePermissions.RemoveRange(db.RolePermissions.Where(permission =>
+                    permission.PermissionId == obsoletePermission.Id));
+                db.Permissions.Remove(obsoletePermission);
+            }
             db.SaveChanges();
         }
 

@@ -94,4 +94,38 @@ public class DbSeederTests : IDisposable
             Environment.SetEnvironmentVariable(DbSeeder.AdminResetEnvVar, null);
         }
     }
+
+    [Fact]
+    public void Seed_RemovesObsoleteWorkflowPermissionsAndAssignments()
+    {
+        DbSeeder.Seed(_db);
+        var admin = _db.Users.Single(u => u.Username == "admin");
+        var obsoletePermission = new Permission
+        {
+            Key = "req:approve_internal",
+            Description = "Obsolete workflow permission",
+            Category = "requisition",
+        };
+        _db.Permissions.Add(obsoletePermission);
+        _db.SaveChanges();
+        _db.RolePermissions.Add(new RolePermission
+        {
+            Role = UserRoles.Admin,
+            PermissionId = obsoletePermission.Id,
+            IsGranted = true,
+        });
+        _db.UserPermissions.Add(new UserPermission
+        {
+            UserId = admin.Id,
+            PermissionId = obsoletePermission.Id,
+            IsGranted = true,
+        });
+        _db.SaveChanges();
+
+        DbSeeder.Seed(_db);
+
+        Assert.False(_db.Permissions.Any(permission => permission.Key == obsoletePermission.Key));
+        Assert.False(_db.RolePermissions.Any(permission => permission.PermissionId == obsoletePermission.Id));
+        Assert.False(_db.UserPermissions.Any(permission => permission.PermissionId == obsoletePermission.Id));
+    }
 }
