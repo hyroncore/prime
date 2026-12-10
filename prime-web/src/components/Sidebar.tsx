@@ -5,10 +5,10 @@ import { useAuthStore } from '@/store/useAuthStore'
 import { HEADER_TEXT } from '@/components/layout/header/constants'
 
 const USER_SECTIONS = [
-  { to: '/dashboard/user', label: 'لوحة المعلومات' },
-  { to: '/requisitions', label: 'طلبات الشراء' },
-  { to: '/clients', label: 'العملاء' },
-  { to: '/settings', label: 'الإعدادات' },
+  { to: '/dashboard/user', label: 'لوحة التحكم' },
+  { to: '/requisitions', label: 'طلباتي' },
+  { to: '/notifications', label: 'الإشعارات' },
+  { to: '/account', label: 'ملفي الشخصي' },
 ]
 
 const MANAGER_SECTIONS = [

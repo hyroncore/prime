@@ -57,6 +57,7 @@ export interface RequisitionDto {
   clientNotes: string | null
   createdAt: string
   receivedAt: string
+  updatedAt?: string | null
   auditLogs?: AuditLogDto[]
   attachments?: AttachmentDto[]
   createdById?: number | null
@@ -124,6 +125,19 @@ export interface UrgentRequisitionDto {
   dueDate: string
   status: WorkflowStatus
   daysLeft: number
+  nextAction?: string | null
+}
+
+export interface UserRecentActivityDto {
+  id: number
+  requisitionId: number
+  identifier: string
+  action: string
+  statusFrom: string | null
+  statusTo: string | null
+  notes: string | null
+  createdAt: string
+  actorDisplayName: string | null
 }
 
 export interface RequisitionStatsDto {

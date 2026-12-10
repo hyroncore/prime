@@ -24,6 +24,12 @@ interface RequisitionFilters {
   sectorCode: string | null
   status: string | null
   workflowStatus: string | null
+  dueFrom: string | null
+  dueTo: string | null
+  createdFrom: string | null
+  createdTo: string | null
+  clientResponseStatus: string | null
+  actionRequired: boolean
 }
 
 type RequisitionSortKey =
@@ -32,6 +38,10 @@ type RequisitionSortKey =
   | 'requestStatus'
   | 'workflowStatus'
   | 'assignedEmployee'
+  | 'title'
+  | 'receivedAt'
+  | 'dueDate'
+  | 'updatedAt'
 
 interface AppState {
   loading: boolean
@@ -116,6 +126,12 @@ const initialFilters: RequisitionFilters = {
   sectorCode: null,
   status: null,
   workflowStatus: null,
+  dueFrom: null,
+  dueTo: null,
+  createdFrom: null,
+  createdTo: null,
+  clientResponseStatus: null,
+  actionRequired: false,
 }
 
 let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -181,6 +197,12 @@ export const useAppStore = create<AppState>((set, get) => ({
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
             workflowStatus: filters.workflowStatus ?? undefined,
+            dueFrom: filters.dueFrom ?? undefined,
+            dueTo: filters.dueTo ?? undefined,
+            createdFrom: filters.createdFrom ?? undefined,
+            createdTo: filters.createdTo ?? undefined,
+            clientResponseStatus: filters.clientResponseStatus ?? undefined,
+            actionRequired: filters.actionRequired || undefined,
             page,
             pageSize: 10,
             sortBy: requisitionSort?.key,

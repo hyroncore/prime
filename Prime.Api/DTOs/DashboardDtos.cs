@@ -14,7 +14,19 @@ public record UrgentRequisitionDto(
     string PlantName,
     DateTime DueDate,
     string Status,
-    int DaysLeft);
+    int DaysLeft,
+    string? NextAction = null);
+
+public record UserRecentActivityDto(
+    int Id,
+    int RequisitionId,
+    string Identifier,
+    string Action,
+    string? StatusFrom,
+    string? StatusTo,
+    string? Notes,
+    DateTime CreatedAt,
+    string? ActorDisplayName);
 
 public record PlantDto(
     int Id,

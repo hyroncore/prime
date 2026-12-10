@@ -26,6 +26,7 @@ import type {
   UpdatePermissionsRequest,
   UpdateRequisitionRequest,
   UpdateUserRequest,
+  UserRecentActivityDto,
   UserDashboardStatsDto,
   UserDto,
   WorkflowCountsDto,
@@ -129,6 +130,8 @@ export const api = {
   dashboard: {
     stats: () => request<DashboardStatsDto>('/dashboard/stats'),
     userStats: () => request<UserDashboardStatsDto>('/dashboard/user-stats'),
+    userActivity: (limit = 8) =>
+      request<UserRecentActivityDto[]>(`/dashboard/user-activity?limit=${limit}`),
     managerStats: () => request<ManagerDashboardStatsDto>('/dashboard/manager-stats'),
     adminStats: () => request<AdminDashboardStatsDto>('/dashboard/admin-stats'),
     workflowCounts: () => request<WorkflowCountsDto>('/dashboard/workflow-counts'),
@@ -149,6 +152,12 @@ export const api = {
       workflowStatus?: string
       from?: string
       to?: string
+      dueFrom?: string
+      dueTo?: string
+      createdFrom?: string
+      createdTo?: string
+      clientResponseStatus?: string
+      actionRequired?: boolean
       page?: number
       pageSize?: number
       sortBy?: string
@@ -162,6 +171,12 @@ export const api = {
       if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
       if (params?.from) qs.set('from', params.from)
       if (params?.to) qs.set('to', params.to)
+      if (params?.dueFrom) qs.set('dueFrom', params.dueFrom)
+      if (params?.dueTo) qs.set('dueTo', params.dueTo)
+      if (params?.createdFrom) qs.set('createdFrom', params.createdFrom)
+      if (params?.createdTo) qs.set('createdTo', params.createdTo)
+      if (params?.clientResponseStatus) qs.set('clientResponseStatus', params.clientResponseStatus)
+      if (params?.actionRequired) qs.set('actionRequired', 'true')
       if (params?.page) qs.set('page', String(params.page))
       if (params?.pageSize) qs.set('pageSize', String(params.pageSize))
       if (params?.sortBy) qs.set('sortBy', params.sortBy)

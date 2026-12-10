@@ -8,6 +8,7 @@ using Prime.Api.Controllers;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
+using Prime.Api.Services;
 
 namespace Prime.Api.Tests;
 
@@ -179,6 +180,70 @@ public sealed class DashboardControllerTests : IDisposable
         Assert.Equal(1, response.AwaitingClientResponse);
         Assert.Equal(1, response.WonCount);
         Assert.Equal(0, response.LostCount);
+    }
+
+    [Fact]
+    public async Task GetUserStatsOnlyListsActionsThatAreReadyForTheEmployee()
+    {
+        SetCurrentUser(2, UserRoles.User);
+        var draft = Req("TP-03-0010", WorkflowStatus.Draft, RequestStatus.Active, 2);
+        var revision = Req("TP-03-0011", WorkflowStatus.InProgress, RequestStatus.Active, 2);
+        var approvedResponse = Req("TP-03-0012", WorkflowStatus.SentToClient, RequestStatus.Active, 2);
+        _db.PurchaseRequisitions.AddRange(draft, revision, approvedResponse);
+        await _db.SaveChangesAsync();
+        _db.ClientResponseRounds.Add(Response(approvedResponse.Id, ClientResponseStatus.Approved));
+        _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
+        {
+            RequisitionId = revision.Id,
+            Action = "ReviewChangesRequired",
+            CreatedAt = DateTime.UtcNow,
+        });
+        await _db.SaveChangesAsync();
+
+        var response = Assert.IsType<UserDashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetUserStats()).Result).Value);
+
+        Assert.Equal(
+            new[] { draft.Id, revision.Id, approvedResponse.Id }.OrderBy(id => id),
+            response.ActionRequired.Select(request => request.Id).OrderBy(id => id));
+        Assert.DoesNotContain(response.ActionRequired, request => request.Id == 2);
+        Assert.Contains(response.ActionRequired, request =>
+            request.Id == revision.Id &&
+            request.NextAction == "نفّذ ملاحظات المدير ثم أرسل العمل المعدّل للمراجعة");
+        Assert.Contains(response.ActionRequired, request =>
+            request.Id == approvedResponse.Id &&
+            request.NextAction == "استكمل الإغلاق وأكمل الطلب");
+    }
+
+    [Fact]
+    public async Task GetUserActivityReturnsOnlyAuditHistoryForTheCurrentEmployee()
+    {
+        SetCurrentUser(2, UserRoles.User);
+        var ownRequest = await _db.PurchaseRequisitions
+            .FirstAsync(request => request.CreatedById == 2);
+        var anotherRequest = await _db.PurchaseRequisitions
+            .FirstAsync(request => request.CreatedById == 3);
+        _db.RequisitionAuditLogs.AddRange(
+            new RequisitionAuditLog
+            {
+                RequisitionId = ownRequest.Id,
+                Action = "SubmittedToClient",
+                CreatedAt = DateTime.UtcNow,
+            },
+            new RequisitionAuditLog
+            {
+                RequisitionId = anotherRequest.Id,
+                Action = "ReviewApproved",
+                CreatedAt = DateTime.UtcNow,
+            });
+        await _db.SaveChangesAsync();
+
+        var response = Assert.IsType<List<UserRecentActivityDto>>(
+            Assert.IsType<OkObjectResult>((await _controller.GetUserActivity()).Result).Value);
+
+        var activity = Assert.Single(response);
+        Assert.Equal(ownRequest.Id, activity.RequisitionId);
+        Assert.Equal("SubmittedToClient", activity.Action);
     }
 
     [Fact]

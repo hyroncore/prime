@@ -215,9 +215,23 @@ public class DashboardController : ControllerBase
             var actionRequiredRows = await userQuery
                 .Where(r =>
                     r.RequestStatus == nameof(RequestStatus.Active) &&
-                    (r.Status == nameof(WorkflowStatus.Draft) ||
-                     r.Status == nameof(WorkflowStatus.InProgress) ||
-                     r.Status == nameof(WorkflowStatus.SentToClient)))
+                    (
+                        r.Status == nameof(WorkflowStatus.Draft) ||
+                        r.Status == nameof(WorkflowStatus.InProgress) ||
+                        (
+                            r.Status == nameof(WorkflowStatus.SentToClient) &&
+                            (
+                                r.ClientResponses
+                                    .OrderByDescending(response => response.SubmittedAt)
+                                    .Select(response => response.Status)
+                                    .FirstOrDefault() == nameof(ClientResponseStatus.Approved) ||
+                                r.ClientResponses
+                                    .OrderByDescending(response => response.SubmittedAt)
+                                    .Select(response => response.Status)
+                                    .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
+                            )
+                        )
+                    ))
                 .Select(r => new
                 {
                     r.Id,
@@ -226,7 +240,15 @@ public class DashboardController : ControllerBase
                     ClientName = r.Plant!.Client!.Name,
                     PlantName = r.Plant.Name,
                     r.DueDate,
-                    r.Status
+                    r.Status,
+                    LatestResponseStatus = r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault(),
+                    LatestAuditAction = r.AuditLogs
+                        .OrderByDescending(log => log.CreatedAt)
+                        .Select(log => log.Action)
+                        .FirstOrDefault()
                 })
                 .OrderBy(r => r.DueDate)
                 .ToListAsync();
@@ -238,7 +260,22 @@ public class DashboardController : ControllerBase
                 r.PlantName,
                 r.DueDate,
                 r.Status,
-                (int)Math.Ceiling((r.DueDate - now).TotalDays))).ToList();
+                (int)Math.Ceiling((r.DueDate - now).TotalDays),
+                r.Status switch
+                {
+                    nameof(WorkflowStatus.Draft) => "أكمل بيانات الطلب ثم أرسله للمراجعة",
+                    nameof(WorkflowStatus.InProgress) when
+                        r.LatestResponseStatus == nameof(ClientResponseStatus.ChangesRequested) =>
+                            "جهّز تعديلات العميل ثم أرسل العمل المعدّل للمراجعة",
+                    nameof(WorkflowStatus.InProgress) when
+                        r.LatestAuditAction == "ReviewChangesRequired" =>
+                            "نفّذ ملاحظات المدير ثم أرسل العمل المعدّل للمراجعة",
+                    nameof(WorkflowStatus.InProgress) =>
+                        "جهّز المستندات وأرسلها إلى العميل",
+                    nameof(WorkflowStatus.SentToClient) =>
+                        "استكمل الإغلاق وأكمل الطلب",
+                    _ => null
+                })).ToList();
 
             return Ok(new UserDashboardStatsDto(
                 openCount,
@@ -257,6 +294,42 @@ public class DashboardController : ControllerBase
         {
             _logger.LogError(ex, "Error fetching user stats");
             return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات المستخدم", error = ex.Message });
+        }
+    }
+
+    [HttpGet("user-activity")]
+    [Authorize]
+    public async Task<ActionResult<List<UserRecentActivityDto>>> GetUserActivity(
+        [FromQuery] int limit = 8)
+    {
+        try
+        {
+            var userId = GetCurrentUserId();
+            limit = Math.Clamp(limit, 1, 50);
+            var activities = await _db.RequisitionAuditLogs
+                .AsNoTracking()
+                .Where(log => log.Requisition != null && log.Requisition.CreatedById == userId)
+                .OrderByDescending(log => log.CreatedAt)
+                .ThenByDescending(log => log.Id)
+                .Take(limit)
+                .Select(log => new UserRecentActivityDto(
+                    log.Id,
+                    log.RequisitionId,
+                    log.Requisition!.Identifier,
+                    log.Action,
+                    log.StatusFrom,
+                    log.StatusTo,
+                    log.Notes,
+                    log.CreatedAt,
+                    log.ActorUser != null ? log.ActorUser.DisplayName : null))
+                .ToListAsync();
+
+            return Ok(activities);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error fetching user activity");
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب سجل النشاط", error = ex.Message });
         }
     }
 

@@ -62,7 +62,8 @@ public record RequisitionDto(
     int? ResponsibleManagerId = null,
     List<ClientResponseRoundDto>? ClientResponses = null,
     DateTime? CompletedAt = null,
-    DateTime? CancelledAt = null);
+    DateTime? CancelledAt = null,
+    DateTime? UpdatedAt = null);
 
 public record RequisitionStatsDto(
     int TotalCount,

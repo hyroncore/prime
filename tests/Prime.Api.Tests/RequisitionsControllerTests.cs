@@ -9,6 +9,7 @@ using Prime.Api.Controllers;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
+using Prime.Api.Services;
 
 namespace Prime.Api.Tests;
 
@@ -111,7 +112,67 @@ public sealed class RequisitionsControllerTests : IDisposable
     }
 
     private static RequisitionDto Dto(ActionResult<RequisitionDto> result) =>
-        Assert.IsType<RequisitionDto>(Assert.IsType<ObjectResult>(result.Result).Value);
+        Assert.IsType<RequisitionDto>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
+
+    [Fact]
+    public async Task EmployeeListOnlyReturnsRequestsAssignedToThatEmployee()
+    {
+        var ownRequest = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var anotherRequest = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        anotherRequest.CreatedById = 2;
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.List();
+        var page = Assert.IsType<PagedResultDto<RequisitionDto>>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal(ownRequest.Id, item.Id);
+        Assert.Equal(1, page.TotalCount);
+    }
+
+    [Fact]
+    public async Task EmployeeListFiltersDatesAndOnlyIncludesActionableRequests()
+    {
+        var date = DateTime.UtcNow.Date.AddDays(-2);
+        var dueDate = DateTime.UtcNow.Date.AddDays(3);
+        var draft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var waitingForClient = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        var approvedResponse = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        foreach (var request in new[] { draft, waitingForClient, approvedResponse })
+        {
+            request.CreatedAt = date.AddHours(10);
+            request.DueDate = dueDate;
+        }
+        _db.ClientResponseRounds.AddRange(
+            new ClientResponseRound
+            {
+                RequisitionId = waitingForClient.Id,
+                Status = nameof(ClientResponseStatus.Pending),
+                SubmittedAt = date,
+            },
+            new ClientResponseRound
+            {
+                RequisitionId = approvedResponse.Id,
+                Status = nameof(ClientResponseStatus.Approved),
+                SubmittedAt = date,
+            });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.List(
+            dueFrom: dueDate,
+            dueTo: dueDate,
+            createdFrom: date,
+            createdTo: date,
+            actionRequired: true);
+        var page = Assert.IsType<PagedResultDto<RequisitionDto>>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+
+        Assert.Equal(
+            new[] { draft.Id, approvedResponse.Id }.OrderBy(id => id),
+            page.Items.Select(item => item.Id).OrderBy(id => id));
+        Assert.DoesNotContain(page.Items, item => item.Id == waitingForClient.Id);
+    }
 
     [Fact]
     public async Task InitialReviewApprovalMovesDraftThroughReviewIntoProgress()

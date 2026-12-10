@@ -33,6 +33,12 @@ public class RequisitionsController : ControllerBase
         [FromQuery] string? workflowStatus = null,
         [FromQuery] DateTime? from = null,
         [FromQuery] DateTime? to = null,
+        [FromQuery] DateTime? dueFrom = null,
+        [FromQuery] DateTime? dueTo = null,
+        [FromQuery] DateTime? createdFrom = null,
+        [FromQuery] DateTime? createdTo = null,
+        [FromQuery] string? clientResponseStatus = null,
+        [FromQuery] bool actionRequired = false,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         [FromQuery] string? sortBy = null,
@@ -75,6 +81,57 @@ public class RequisitionsController : ControllerBase
             var toUtc = DateTime.SpecifyKind(to.Value.Date.AddDays(1), DateTimeKind.Utc);
             query = query.Where(r => r.ReceivedAt < toUtc);
         }
+        if (dueFrom.HasValue)
+        {
+            var dueFromUtc = DateTime.SpecifyKind(dueFrom.Value.Date, DateTimeKind.Utc);
+            query = query.Where(r => r.DueDate >= dueFromUtc);
+        }
+        if (dueTo.HasValue)
+        {
+            var dueToUtc = DateTime.SpecifyKind(dueTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            query = query.Where(r => r.DueDate < dueToUtc);
+        }
+        if (createdFrom.HasValue)
+        {
+            var createdFromUtc = DateTime.SpecifyKind(createdFrom.Value.Date, DateTimeKind.Utc);
+            query = query.Where(r => r.CreatedAt >= createdFromUtc);
+        }
+        if (createdTo.HasValue)
+        {
+            var createdToUtc = DateTime.SpecifyKind(createdTo.Value.Date.AddDays(1), DateTimeKind.Utc);
+            query = query.Where(r => r.CreatedAt < createdToUtc);
+        }
+        if (!string.IsNullOrWhiteSpace(clientResponseStatus))
+        {
+            var responseStatuses = ParseFilter(clientResponseStatus);
+            query = query.Where(r => responseStatuses.Contains(
+                r.ClientResponses
+                    .OrderByDescending(response => response.SubmittedAt)
+                    .Select(response => response.Status)
+                    .FirstOrDefault()!));
+        }
+        if (actionRequired)
+        {
+            query = query.Where(r =>
+                r.RequestStatus == nameof(RequestStatus.Active) &&
+                (
+                    r.Status == nameof(WorkflowStatus.Draft) ||
+                    r.Status == nameof(WorkflowStatus.InProgress) ||
+                    (
+                        r.Status == nameof(WorkflowStatus.SentToClient) &&
+                        (
+                            r.ClientResponses
+                                .OrderByDescending(response => response.SubmittedAt)
+                                .Select(response => response.Status)
+                                .FirstOrDefault() == nameof(ClientResponseStatus.Approved) ||
+                            r.ClientResponses
+                                .OrderByDescending(response => response.SubmittedAt)
+                                .Select(response => response.Status)
+                                .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
+                        )
+                    )
+                ));
+        }
 
         var totalCount = await query.CountAsync();
         pageSize = Math.Clamp(pageSize, 1, 100);
@@ -94,6 +151,14 @@ public class RequisitionsController : ControllerBase
             ("workflowstatus", true) => query.OrderByDescending(r => r.Status).ThenByDescending(r => r.Id),
             ("assignedemployee", false) => query.OrderBy(r => r.CreatedBy!.DisplayName).ThenBy(r => r.Id),
             ("assignedemployee", true) => query.OrderByDescending(r => r.CreatedBy!.DisplayName).ThenByDescending(r => r.Id),
+            ("title", false) => query.OrderBy(r => r.Title).ThenBy(r => r.Id),
+            ("title", true) => query.OrderByDescending(r => r.Title).ThenByDescending(r => r.Id),
+            ("receivedat", false) => query.OrderBy(r => r.ReceivedAt).ThenBy(r => r.Id),
+            ("receivedat", true) => query.OrderByDescending(r => r.ReceivedAt).ThenByDescending(r => r.Id),
+            ("duedate", false) => query.OrderBy(r => r.DueDate).ThenBy(r => r.Id),
+            ("duedate", true) => query.OrderByDescending(r => r.DueDate).ThenByDescending(r => r.Id),
+            ("updatedat", false) => query.OrderBy(r => r.UpdatedAt).ThenBy(r => r.Id),
+            ("updatedat", true) => query.OrderByDescending(r => r.UpdatedAt).ThenByDescending(r => r.Id),
             (_, true) => query.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id),
             _ => query.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id),
         };
@@ -632,6 +697,13 @@ public class RequisitionsController : ControllerBase
             var managerId = GetCurrentUserId();
             query = query.Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
         }
+        else if (User.IsInRole(UserRoles.User) &&
+                 !User.IsInRole(UserRoles.Manager) &&
+                 !User.IsInRole(UserRoles.Admin))
+        {
+            var employeeId = GetCurrentUserId();
+            query = query.Where(r => r.CreatedById == employeeId);
+        }
         return query;
     }
 
@@ -806,7 +878,8 @@ public class RequisitionsController : ControllerBase
                 .ToList()
             : null,
         requisition.CompletedAt,
-        requisition.CancelledAt);
+        requisition.CancelledAt,
+        requisition.UpdatedAt);
 
     private static AttachmentDto ToAttachmentDto(RequisitionAttachment attachment) => new(
         attachment.Id,

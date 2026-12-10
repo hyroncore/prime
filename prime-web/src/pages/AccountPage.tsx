@@ -34,7 +34,7 @@ export function AccountPage() {
   return (
     <div dir="rtl" className="mx-auto max-w-3xl space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">الحساب</h1>
+        <h1 className="text-2xl font-semibold tracking-tight">ملفي الشخصي</h1>
         <p className="mt-0.5 text-sm text-muted-foreground">
           عرض معلومات حسابك وإدارة كلمة المرور
         </p>

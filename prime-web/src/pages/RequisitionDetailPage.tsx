@@ -34,7 +34,7 @@ import {
   validateAttachment,
   WORKFLOW_STATUS_META,
 } from '@/lib/format'
-import type { AttachmentDto, ClientResponseStatus, RequisitionDto, WorkflowStatus } from '@/lib/types'
+import type { AttachmentDto, ClientResponseRoundDto, ClientResponseStatus, RequisitionDto, WorkflowStatus } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -50,6 +50,34 @@ const REVIEW_TYPE_LABELS = {
   ClientChangesReview: 'مراجعة تغييرات العميل',
   RevisedWorkReview: 'مراجعة العمل المعدل',
 } as const
+
+function getNextRequiredAction(
+  requisition: RequisitionDto,
+  latestResponse: ClientResponseRoundDto | undefined,
+  hasRequestedChanges: boolean,
+) {
+  if (requisition.requestStatus === 'Completed') return 'اكتمل الطلب ولا توجد إجراءات أخرى.'
+  if (requisition.requestStatus === 'Cancelled') return 'أُلغي الطلب ولا توجد إجراءات أخرى.'
+
+  switch (requisition.workflowStatus) {
+    case 'Draft':
+      return 'أكمل بيانات الطلب والمستندات، ثم أرسله إلى المدير للمراجعة الأولية.'
+    case 'InReview':
+      return requisition.reviewType
+        ? `بانتظار قرار المدير — ${REVIEW_TYPE_LABELS[requisition.reviewType]}.`
+        : 'بانتظار قرار المدير.'
+    case 'InProgress':
+      return hasRequestedChanges
+        ? 'نفّذ التعديلات المطلوبة، ثم أرسل العمل المعدّل لمراجعة المدير.'
+        : 'جهّز المستندات المطلوبة، ثم سجّل إرسالها إلى العميل.'
+    case 'SentToClient':
+      if (latestResponse?.status === 'Approved') return 'سجّل إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
+      if (latestResponse?.status === 'Rejected') return 'استكمل إجراء الإغلاق بعد تسجيل رفض العميل.'
+      return 'الطلب بانتظار رد العميل؛ سجّل الرد يدوياً عند استلامه.'
+    case 'Archived':
+      return 'اكتمل الطلب وتمت أرشفته.'
+  }
+}
 
 export function RequisitionDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -416,8 +444,12 @@ export function RequisitionDetailPage() {
               {WORKFLOW_STATUS_META[detail.workflowStatus].label}
             </span>
           </div>
+          <p className="text-base font-medium">{detail.title}</p>
           <p className="text-sm text-muted-foreground">
             {detail.clientName} · {detail.plantName}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            الموظف المسؤول: {detail.assignedEmployeeName ?? '—'}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -460,6 +492,11 @@ export function RequisitionDetailPage() {
           <CardTitle className="text-sm font-bold">تقدم سير العمل</CardTitle>
         </CardHeader>
         <CardContent className="border-t pt-5">
+          {detail.workflowStatus === 'InReview' && detail.reviewType && (
+            <p className="mb-4 rounded-md bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+              نوع المراجعة: {REVIEW_TYPE_LABELS[detail.reviewType]}
+            </p>
+          )}
           <ol className="grid gap-3 sm:grid-cols-5" aria-label="مراحل سير العمل">
             {WORKFLOW_STAGES.map((stage, index) => {
               const isComplete = index < currentWorkflowIndex
@@ -493,16 +530,29 @@ export function RequisitionDetailPage() {
 
       <Card>
         <CardHeader className="pb-4">
+          <CardTitle className="text-sm font-bold">الإجراء التالي</CardTitle>
+        </CardHeader>
+        <CardContent className="border-t pt-5">
+          <p className="text-sm leading-relaxed">
+            {getNextRequiredAction(detail, latestResponse, hasRequestedChanges)}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader className="pb-4">
           <CardTitle className="text-sm font-bold">معلومات الطلب</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-x-6 gap-y-5 border-t pt-5 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="المرجع الخارجي" value={detail.externalRef} />
           <Field label="تاريخ الاستلام" value={formatDate(detail.receivedAt)} />
           <Field label="تاريخ الاستحقاق" value={formatDate(detail.dueDate)} />
+          <Field label="الموظف المسؤول" value={detail.assignedEmployeeName ?? '—'} />
           <Field label="العميل" value={detail.clientName} />
           <Field label="المصنع" value={`${detail.plantName} [${detail.plantShortCode}]`} />
           <Field label="القسم" value={`${detail.sectorCode} - ${detail.sectorName}`} />
           <Field label="تاريخ الإنشاء" value={formatDate(detail.createdAt)} />
+          <Field label="آخر تحديث" value={formatDate(detail.updatedAt ?? detail.createdAt)} />
         </CardContent>
       </Card>
 
@@ -529,7 +579,7 @@ export function RequisitionDetailPage() {
       </Card>
 
       {clientResponseRounds.length > 0 && (
-        <Card>
+        <Card id="client-response-history">
           <CardHeader className="pb-4">
             <CardTitle className="text-sm font-bold">ردود العميل وسجل المراسلات</CardTitle>
           </CardHeader>
@@ -603,10 +653,10 @@ export function RequisitionDetailPage() {
         </Card>
       )}
 
-      <Card>
+      <Card id="attachments">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0 pb-4">
           <div className="flex items-center gap-2">
-            <CardTitle className="text-sm font-bold">المرفقات</CardTitle>
+            <CardTitle className="text-sm font-bold">ملفات الطلب والمستندات الداعمة</CardTitle>
             <span className="rounded-full border border-border bg-muted px-2 py-0.5 text-xs font-semibold tabular-nums">
               {requisitionAttachments.length}
             </span>
@@ -710,7 +760,7 @@ export function RequisitionDetailPage() {
       </Card>
 
       {hasWorkflowAction && (
-        <Card>
+        <Card id="client-response">
           <CardHeader className="pb-4">
             <CardTitle className="text-sm font-bold">إجراء الطلب</CardTitle>
           </CardHeader>

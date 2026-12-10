@@ -1,59 +1,40 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { StatusBadge } from '@/components/StatusBadge'
-import { formatDateShort, getUrgencyMeta } from '@/lib/format'
+import { formatDateShort, formatRelativeTime, getUrgencyMeta, toDateKey, WORKFLOW_STATUS_META, AUDIT_ACTION_META } from '@/lib/format'
 import { api } from '@/lib/api'
+import type { RequisitionDto, UserRecentActivityDto, UrgentRequisitionDto } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
+import { useAuthStore } from '@/store/useAuthStore'
 
 const numberFormatter = new Intl.NumberFormat('ar')
 
-const PAGE_TEXT = {
-  title: 'لوحة معلومات المستخدم',
-  description: 'ملخص طلباتك والمهام التي تحتاج إلى متابعتك.',
-  createRequest: 'طلب شراء جديد',
-  metrics: 'ملخص الطلبات',
-  active: 'طلباتي النشطة',
-  activeDescription: 'مسودات وطلبات قيد المتابعة',
-  drafts: 'المسودات',
-  draftsDescription: 'لم تُرسل للمراجعة بعد',
-  review: 'بانتظار المراجعة',
-  reviewDescription: 'طلباتك لدى المدير لمراجعة العمل',
-  clientResponse: 'بانتظار رد العميل',
-  clientResponseDescription: 'تم إرسال المستند وينتظر تسجيل رد العميل',
-  revision: 'تتطلب تعديلاً',
-  revisionDescription: 'أُعيدت إليك مع ملاحظات',
-  overdue: 'الطلبات المتأخرة',
-  overdueDescription: 'تجاوزت تاريخ الاستحقاق',
-  actionRequired: 'طلبات تحتاج إلى إجراء',
-  actionRequiredDescription: 'تابع المسودات والتعديلات والطلبات المرسلة للعميل.',
-  noActionRequired: 'لا توجد طلبات تتطلب إجراءً حالياً.',
-  openRequest: (identifier: string, title: string) => `فتح الطلب ${identifier}: ${title}`,
-  outcomes: 'النتائج',
-  won: 'طلبات فائزة',
-  lost: 'طلبات غير فائزة',
-  winRate: 'نسبة الفوز',
-  emptyTitle: 'لا توجد طلبات شراء بعد',
-  emptyDescription: 'أنشئ أول طلب شراء لك لمتابعة حالته ومواعيد استحقاقه هنا.',
-  loadError: 'تعذر تحميل بيانات لوحة المعلومات.',
-  retry: 'إعادة المحاولة',
-  retrying: 'جارٍ التحديث…',
-  unavailable: 'لا تتوفر بيانات لوحة المعلومات حالياً.',
-} as const
+function filterUrl(filters: Record<string, string>) {
+  const query = new URLSearchParams(filters)
+  return `/requisitions?${query.toString()}`
+}
 
-interface DashboardMetric {
-  title: string
-  value: number
-  description: string
-  attention?: boolean
+function nextActionForRequest(
+  requisition: RequisitionDto,
+  actionRequired: UrgentRequisitionDto | undefined,
+) {
+  if (actionRequired?.nextAction) return actionRequired.nextAction
+  if (requisition.requestStatus === 'Completed' || requisition.workflowStatus === 'Archived') {
+    return 'اكتمل الطلب وتمت أرشفته'
+  }
+  if (requisition.requestStatus === 'Cancelled') return 'تم إلغاء الطلب'
+  switch (requisition.workflowStatus) {
+    case 'Draft':
+      return 'أكمل بيانات الطلب وأرسله للمراجعة'
+    case 'InReview':
+      return 'بانتظار قرار المدير'
+    case 'InProgress':
+      return 'تابع تجهيز المستندات المطلوبة'
+    case 'SentToClient':
+      return 'بانتظار رد العميل'
+  }
 }
 
 function DashboardSkeleton() {
@@ -61,93 +42,35 @@ function DashboardSkeleton() {
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
-          <Skeleton className="h-8 w-48 rounded-lg" />
+          <Skeleton className="h-8 w-52 rounded-lg" />
           <Skeleton className="h-4 w-64 rounded-lg" />
         </div>
         <Skeleton className="h-11 w-36 rounded-lg" />
       </header>
-      <section aria-label={PAGE_TEXT.metrics} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Card key={index}>
-            <CardContent className="space-y-3 p-5">
-              <Skeleton className="h-4 w-32 rounded" />
-              <Skeleton className="h-8 w-16 rounded" />
-              <Skeleton className="h-3 w-36 rounded" />
-            </CardContent>
-          </Card>
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-busy="true">
+        {Array.from({ length: 5 }, (_, index) => (
+          <Skeleton key={index} className="h-32 rounded-xl" />
         ))}
       </section>
-      <section className="space-y-3">
-        <Skeleton className="h-5 w-44 rounded" />
-        <Card>
-          <CardContent className="space-y-3 p-5">
-            {Array.from({ length: 3 }, (_, index) => (
-              <Skeleton key={index} className="h-16 w-full rounded-lg" />
-            ))}
-          </CardContent>
-        </Card>
-      </section>
+      <Skeleton className="h-72 rounded-xl" />
+      <Skeleton className="h-64 rounded-xl" />
     </div>
-  )
-}
-
-function DashboardError({
-  error,
-  loading,
-  onRetry,
-}: {
-  error: string
-  loading: boolean
-  onRetry: () => void
-}) {
-  return (
-    <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">{PAGE_TEXT.title}</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">{PAGE_TEXT.description}</p>
-      </header>
-      <Card>
-        <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <p role="alert" className="text-sm text-destructive">
-            {error || PAGE_TEXT.unavailable}
-          </p>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={onRetry}
-            disabled={loading}
-            aria-busy={loading}
-            className="min-h-11"
-          >
-            {loading ? PAGE_TEXT.retrying : PAGE_TEXT.retry}
-          </Button>
-        </CardContent>
-      </Card>
-    </div>
-  )
-}
-
-function MetricCard({ title, value, description, attention = false }: DashboardMetric) {
-  return (
-    <Card>
-      <CardContent className="space-y-2 p-5">
-        <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
-        <p
-          className={`text-3xl font-black tabular-nums ${attention ? 'text-destructive' : ''}`}
-        >
-          {numberFormatter.format(value)}
-        </p>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </CardContent>
-    </Card>
   )
 }
 
 export function UserDashboardPage() {
   const navigate = useNavigate()
+  const user = useAuthStore((state) => state.user)
+  const notifications = useAppStore((state) => state.notifications)
+  const notificationUnread = useAppStore((state) => state.notificationUnread)
+  const fetchNotifications = useAppStore((state) => state.fetchNotifications)
+  const markNotificationRead = useAppStore((state) => state.markNotificationRead)
   const userStats = useAppStore((state) => state.userStats)
   const setUserStats = useAppStore((state) => state.setUserStats)
-  const openDrawer = useAppStore((state) => state.openDrawer)
+  const [activities, setActivities] = useState<UserRecentActivityDto[]>([])
+  const [recentRequests, setRecentRequests] = useState<RequisitionDto[]>([])
+  const [canCreateRequest, setCanCreateRequest] = useState(false)
+  const [permissionError, setPermissionError] = useState<string | null>(null)
   const [loading, setLoading] = useState(!userStats)
   const [error, setError] = useState<string | null>(null)
   const requestSequence = useRef(0)
@@ -157,13 +80,18 @@ export function UserDashboardPage() {
     setLoading(true)
     setError(null)
     try {
-      const stats = await api.dashboard.userStats()
-      if (sequence === requestSequence.current) setUserStats(stats)
+      const [stats, recentActivity, requests] = await Promise.all([
+        api.dashboard.userStats(),
+        api.dashboard.userActivity(8),
+        api.requisitions.list({ page: 1, pageSize: 5, sortBy: 'updatedAt', sortDirection: 'desc' }),
+      ])
+      if (sequence !== requestSequence.current) return
+      setUserStats(stats)
+      setActivities(recentActivity)
+      setRecentRequests(requests.items)
     } catch (loadError) {
       if (sequence === requestSequence.current) {
-        setError(
-          loadError instanceof Error ? loadError.message : PAGE_TEXT.loadError
-        )
+        setError(loadError instanceof Error ? loadError.message : 'تعذر تحميل بيانات لوحة التحكم')
       }
     } finally {
       if (sequence === requestSequence.current) setLoading(false)
@@ -172,229 +100,360 @@ export function UserDashboardPage() {
 
   useEffect(() => {
     void loadDashboard()
+    void fetchNotifications()
     return () => {
       requestSequence.current += 1
     }
-  }, [loadDashboard])
+  }, [loadDashboard, fetchNotifications])
+
+  useEffect(() => {
+    let active = true
+    api.permissions.myPermissions()
+      .then((permissions) => {
+        if (active) setCanCreateRequest(permissions.includes('req:create'))
+      })
+      .catch((permissionLoadError: unknown) => {
+        if (active) {
+          setPermissionError(
+            permissionLoadError instanceof Error
+              ? permissionLoadError.message
+              : 'تعذر التحقق من صلاحية إنشاء الطلبات',
+          )
+        }
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   if (loading && !userStats) return <DashboardSkeleton />
   if (!userStats) {
     return (
-      <DashboardError
-        error={error ?? PAGE_TEXT.unavailable}
-        loading={loading}
-        onRetry={() => void loadDashboard()}
-      />
+      <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-5">
+        <header>
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة التحكم</h1>
+          <p className="mt-1 text-sm text-muted-foreground">ملخص المهام والطلبات المسندة إليك</p>
+        </header>
+        <Card>
+          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
+            <p role="alert" className="text-sm text-destructive">
+              {error ?? 'لا تتوفر بيانات لوحة التحكم حالياً.'}
+            </p>
+            <Button type="button" variant="outline" onClick={() => void loadDashboard()} disabled={loading}>
+              {loading ? 'جارٍ التحديث...' : 'إعادة المحاولة'}
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
     )
   }
 
-  const metrics: DashboardMetric[] = [
+  const actionById = new Map(userStats.actionRequired.map((request) => [request.id, request]))
+  const overdueThrough = new Date()
+  overdueThrough.setDate(overdueThrough.getDate() - 1)
+  const metrics: {
+    title: string
+    value: number
+    hint: string
+    filters: Record<string, string>
+    attention?: boolean
+  }[] = [
     {
-      title: PAGE_TEXT.active,
+      title: 'طلباتي النشطة',
       value: userStats.myActiveRequisitions,
-      description: PAGE_TEXT.activeDescription,
+      hint: 'كل الطلبات المفتوحة المسندة إليك',
+      filters: { status: 'Active' },
     },
     {
-      title: PAGE_TEXT.drafts,
-      value: userStats.myDrafts,
-      description: PAGE_TEXT.draftsDescription,
+      title: 'بانتظار إجراء مني',
+      value: userStats.actionRequired.length,
+      hint: 'طلبات تتطلب متابعة أو إكمالاً',
+      filters: { actionRequired: 'true' },
     },
     {
-      title: PAGE_TEXT.review,
-      value: userStats.awaitingReview,
-      description: PAGE_TEXT.reviewDescription,
-    },
-    {
-      title: PAGE_TEXT.clientResponse,
+      title: 'بانتظار رد العميل',
       value: userStats.awaitingClientResponse,
-      description: PAGE_TEXT.clientResponseDescription,
+      hint: 'أُرسلت للعميل ولم يُسجل رده بعد',
+      filters: { status: 'Active', workflowStatus: 'SentToClient', clientResponseStatus: 'Pending' },
     },
     {
-      title: PAGE_TEXT.revision,
-      value: userStats.reviseCount,
-      description: PAGE_TEXT.revisionDescription,
-      attention: userStats.reviseCount > 0,
+      title: 'بانتظار مراجعة المدير',
+      value: userStats.awaitingReview,
+      hint: 'طلبات في بوابة المراجعة',
+      filters: { status: 'Active', workflowStatus: 'InReview' },
     },
     {
-      title: PAGE_TEXT.overdue,
+      title: 'الطلبات المتأخرة',
       value: userStats.overdueCount,
-      description: PAGE_TEXT.overdueDescription,
+      hint: 'طلبات نشطة تجاوزت تاريخ الاستحقاق',
+      filters: { status: 'Active', dueTo: toDateKey(overdueThrough) },
       attention: userStats.overdueCount > 0,
     },
   ]
-  const hasAnyRequests =
-    userStats.myActiveRequisitions > 0 ||
-    userStats.myDrafts > 0 ||
-    userStats.awaitingReview > 0 ||
-    userStats.awaitingClientResponse > 0 ||
-    userStats.reviseCount > 0 ||
-    userStats.overdueCount > 0 ||
-    userStats.wonCount > 0 ||
-    userStats.lostCount > 0
+
+  const recentNotifications = notifications
+    .filter((notification) => notification.readAt === null)
+    .slice(0, 4)
+  const visibleNotifications = recentNotifications.length > 0
+    ? recentNotifications
+    : notifications.slice(0, 4)
+  const displayName = user?.displayName || user?.username || 'موظفنا'
+  const currentDate = new Intl.DateTimeFormat('ar', { dateStyle: 'full' }).format(new Date())
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{PAGE_TEXT.title}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{PAGE_TEXT.description}</p>
+          <p className="text-sm font-medium text-muted-foreground">{currentDate}</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">مرحباً، {displayName}</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            إليك أولوياتك وملخص الطلبات المسندة إليك.
+          </p>
         </div>
-        <Button
-          type="button"
-          onClick={() => navigate('/requisitions/new')}
-          className="min-h-11 w-full sm:w-auto"
-        >
-          {PAGE_TEXT.createRequest}
-        </Button>
+        {user?.role === 'User' && canCreateRequest && (
+          <Button type="button" onClick={() => navigate('/requisitions/new')} className="min-h-11 w-full sm:w-auto">
+            إنشاء طلب جديد
+          </Button>
+        )}
       </header>
 
-      {error && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
-            <p role="alert" className="text-sm text-destructive">{error}</p>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => void loadDashboard()}
-              disabled={loading}
-              aria-busy={loading}
-              className="min-h-11"
-            >
-              {loading ? PAGE_TEXT.retrying : PAGE_TEXT.retry}
-            </Button>
-          </CardContent>
-        </Card>
+      {permissionError && (
+        <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          {permissionError}
+        </p>
       )}
 
-      <section
-        aria-label={PAGE_TEXT.metrics}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
-      >
+      {error && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
+          <p className="text-sm text-destructive">{error}</p>
+          <Button type="button" variant="outline" onClick={() => void loadDashboard()} disabled={loading}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
+
+      <section aria-label="ملخص العمل" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         {metrics.map((metric) => (
-          <MetricCard key={metric.title} {...metric} />
+          <button
+            key={metric.title}
+            type="button"
+            onClick={() => navigate(filterUrl(metric.filters))}
+            className="rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            aria-label={`${metric.title}: ${numberFormatter.format(metric.value)}. عرض الطلبات`}
+          >
+            <Card className="h-full transition-colors hover:border-primary/40 hover:bg-muted/20">
+              <CardContent className="flex h-full flex-col gap-2 p-4">
+                <h2 className="text-sm font-medium text-muted-foreground">{metric.title}</h2>
+                <p className={`text-3xl font-semibold tabular-nums ${metric.attention ? 'text-destructive' : ''}`}>
+                  {numberFormatter.format(metric.value)}
+                </p>
+                <p className="mt-auto text-xs text-muted-foreground">{metric.hint}</p>
+              </CardContent>
+            </Card>
+          </button>
         ))}
       </section>
 
-      {!hasAnyRequests && (
+      <section aria-labelledby="employee-actions-title">
         <Card>
-          <CardContent className="flex flex-col items-center gap-3 p-6 text-center sm:p-10">
-            <h2 className="text-lg font-bold">{PAGE_TEXT.emptyTitle}</h2>
-            <p className="max-w-md text-sm text-muted-foreground">{PAGE_TEXT.emptyDescription}</p>
-            <Button
-              type="button"
-              onClick={() => navigate('/requisitions/new')}
-              className="min-h-11"
-            >
-              {PAGE_TEXT.createRequest}
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+            <div>
+              <CardTitle id="employee-actions-title" className="text-base">ما يتطلب إجراءك</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                تظهر هنا الطلبات التي تحتاج إلى عمل منك، ولا تشمل ما ينتظر العميل أو المدير.
+              </p>
+            </div>
+            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} className="min-h-10">
+              عرض الكل
             </Button>
+          </CardHeader>
+          <CardContent className="border-t pt-2">
+            {userStats.actionRequired.length === 0 ? (
+              <p className="py-9 text-center text-sm text-muted-foreground">لا توجد طلبات تتطلب إجراءً منك حالياً.</p>
+            ) : (
+              <ul className="divide-y divide-border">
+                {userStats.actionRequired.slice(0, 6).map((request) => {
+                  const urgency = getUrgencyMeta(request.daysLeft)
+                  const overdue = request.daysLeft < 0
+                  return (
+                    <li key={request.id}>
+                      <button
+                        type="button"
+                        onClick={() => navigate(`/requisitions/${request.id}`)}
+                        className="grid min-h-20 w-full grid-cols-1 items-center gap-2 rounded-md px-3 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[8rem_minmax(0,1fr)_10rem_8rem]"
+                      >
+                        <span dir="ltr" className="font-mono text-sm font-semibold text-primary">
+                          {request.identifier}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block truncate text-sm font-semibold">{request.clientName}</span>
+                          <span className="mt-0.5 block truncate text-xs text-muted-foreground">{request.nextAction}</span>
+                        </span>
+                        <span className="text-sm text-muted-foreground">
+                          {WORKFLOW_STATUS_META[request.status].label}
+                        </span>
+                        <span className="sm:text-end">
+                          <span className={`block text-sm font-medium tabular-nums ${overdue ? 'text-destructive' : ''}`}>
+                            {formatDateShort(request.dueDate)}
+                          </span>
+                          <span className={`block text-xs ${overdue ? 'text-destructive' : 'text-muted-foreground'}`}>
+                            {urgency.label}
+                          </span>
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
           </CardContent>
         </Card>
-      )}
+      </section>
 
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
-        <section aria-labelledby="action-required-heading" className="space-y-3 xl:col-span-2">
-          <Card>
+      <section aria-labelledby="my-requests-overview-title">
+        <Card className="overflow-hidden">
+          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+            <div>
+              <CardTitle id="my-requests-overview-title" className="text-base">ملخص طلباتي</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">الأحدث تحديثاً من بين طلباتك</p>
+            </div>
+            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} className="min-h-10">
+              جميع الطلبات
+            </Button>
+          </CardHeader>
+          {recentRequests.length === 0 ? (
+            <CardContent className="border-t py-8 text-center text-sm text-muted-foreground">
+              لا توجد طلبات لعرضها.
+            </CardContent>
+          ) : (
+            <div className="overflow-x-auto border-t">
+              <table className="w-full min-w-[700px] text-sm">
+                <thead>
+                  <tr className="text-start text-xs text-muted-foreground">
+                    <th className="px-4 py-3 font-medium">رقم الطلب</th>
+                    <th className="px-4 py-3 font-medium">العميل</th>
+                    <th className="px-4 py-3 font-medium">مرحلة سير العمل</th>
+                    <th className="px-4 py-3 font-medium">الإجراء التالي</th>
+                    <th className="px-4 py-3 font-medium">الاستحقاق</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {recentRequests.map((request) => (
+                    <tr key={request.id} className="hover:bg-muted/30">
+                      <td className="px-4 py-3">
+                        <button type="button" dir="ltr" onClick={() => navigate(`/requisitions/${request.id}`)} className="font-mono font-semibold text-primary hover:underline">
+                          {request.identifier}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className="block font-medium">{request.clientName}</span>
+                        <span className="mt-0.5 block max-w-48 truncate text-xs text-muted-foreground">{request.title}</span>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">
+                        {WORKFLOW_STATUS_META[request.workflowStatus].label}
+                      </td>
+                      <td className="max-w-72 px-4 py-3 text-muted-foreground">
+                        {nextActionForRequest(request, actionById.get(request.id))}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                        {formatDateShort(request.dueDate)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Card>
+      </section>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <section aria-labelledby="recent-activity-title">
+          <Card className="h-full">
             <CardHeader>
-              <CardTitle id="action-required-heading" className="text-base font-bold">
-                {PAGE_TEXT.actionRequired}
-              </CardTitle>
-              <CardDescription>{PAGE_TEXT.actionRequiredDescription}</CardDescription>
+              <CardTitle id="recent-activity-title" className="text-base">آخر النشاطات</CardTitle>
             </CardHeader>
             <CardContent className="border-t pt-2">
-              {userStats.actionRequired.length > 0 ? (
-                <ul className="divide-y divide-border">
-                  {userStats.actionRequired.map((requisition) => {
-                    const urgency = getUrgencyMeta(requisition.daysLeft)
-                    const isOverdue = requisition.daysLeft < 0
+              {activities.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">لا توجد نشاطات حديثة.</p>
+              ) : (
+                <ol className="divide-y divide-border">
+                  {activities.slice(0, 6).map((activity) => {
+                    const action = AUDIT_ACTION_META[activity.action]?.label ?? activity.action
                     return (
-                      <li key={requisition.id}>
+                      <li key={activity.id}>
                         <button
                           type="button"
-                          onClick={() => void openDrawer(requisition.id)}
-                          aria-label={PAGE_TEXT.openRequest(requisition.identifier, requisition.title)}
-                          className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-3 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+                          onClick={() => navigate(`/requisitions/${activity.requisitionId}`)}
+                          className="flex min-h-16 w-full items-start justify-between gap-4 rounded-md px-2 py-3 text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          <span
-                            dir="ltr"
-                            className="w-28 shrink-0 font-mono text-sm font-semibold text-primary"
-                          >
-                            {requisition.identifier}
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium">{action}</span>
+                            <span dir="ltr" className="mt-1 inline-block font-mono text-xs text-primary">{activity.identifier}</span>
+                            {activity.actorDisplayName && (
+                              <span className="ms-2 text-xs text-muted-foreground">بواسطة {activity.actorDisplayName}</span>
+                            )}
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-semibold">
-                              {requisition.title}
-                            </span>
-                            <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-                              {requisition.clientName} · {requisition.plantName}
-                            </span>
-                          </span>
-                          <span className="shrink-0">
-                            <StatusBadge status={requisition.status} />
-                          </span>
-                          <span className="ms-auto min-w-24 shrink-0 text-end">
-                            <span
-                              className={`block text-sm font-semibold tabular-nums ${
-                                isOverdue ? 'text-destructive' : ''
-                              }`}
-                            >
-                              {formatDateShort(requisition.dueDate)}
-                            </span>
-                            <span
-                              className={`mt-0.5 block text-xs ${
-                                isOverdue
-                                  ? 'font-semibold text-destructive'
-                                  : 'text-muted-foreground'
-                              }`}
-                            >
-                              {urgency.label}
-                            </span>
-                          </span>
+                          <time dateTime={activity.createdAt} className="shrink-0 text-xs text-muted-foreground">
+                            {formatRelativeTime(activity.createdAt)}
+                          </time>
                         </button>
                       </li>
                     )
                   })}
-                </ul>
-              ) : (
-                <p className="py-8 text-center text-sm text-muted-foreground">
-                  {PAGE_TEXT.noActionRequired}
-                </p>
+                </ol>
               )}
             </CardContent>
           </Card>
         </section>
 
-        <section aria-labelledby="outcomes-heading" className="space-y-3">
-          <Card>
-            <CardHeader>
-              <CardTitle id="outcomes-heading" className="text-base font-bold">
-                {PAGE_TEXT.outcomes}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="grid gap-4 border-t pt-5">
-              <OutcomeMetric title={PAGE_TEXT.won} value={userStats.wonCount} />
-              <OutcomeMetric title={PAGE_TEXT.lost} value={userStats.lostCount} />
-              <div className="border-t pt-4">
-                <p className="text-xs font-medium text-muted-foreground">{PAGE_TEXT.winRate}</p>
-                <p className="mt-1 text-2xl font-bold tabular-nums">
-                  {new Intl.NumberFormat('ar', { maximumFractionDigits: 1 }).format(
-                    userStats.winRate
-                  )}
-                  <span className="ms-1 text-sm font-medium text-muted-foreground">٪</span>
+        <section aria-labelledby="employee-notifications-title">
+          <Card className="h-full">
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <div>
+                <CardTitle id="employee-notifications-title" className="text-base">الإشعارات والتذكيرات</CardTitle>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {notificationUnread > 0 ? `${numberFormatter.format(notificationUnread)} إشعار غير مقروء` : 'لا توجد إشعارات غير مقروءة'}
                 </p>
               </div>
+              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} className="min-h-10">
+                كل الإشعارات
+              </Button>
+            </CardHeader>
+            <CardContent className="border-t pt-2">
+              {visibleNotifications.length === 0 ? (
+                <p className="py-8 text-center text-sm text-muted-foreground">ستظهر هنا التحديثات والتنبيهات الخاصة بطلباتك.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {visibleNotifications.map((notification) => (
+                    <li key={notification.id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (notification.readAt === null) void markNotificationRead(notification.id)
+                          if (notification.requisitionId != null) {
+                            navigate(`/requisitions/${notification.requisitionId}`)
+                          }
+                        }}
+                        className="flex min-h-16 w-full items-start gap-3 px-2 py-3 text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.readAt ? 'bg-muted-foreground/30' : 'bg-primary'}`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">{notification.title}</span>
+                          <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{notification.message}</span>
+                        </span>
+                        <time dateTime={notification.createdAt} className="shrink-0 text-xs text-muted-foreground">
+                          {formatRelativeTime(notification.createdAt)}
+                        </time>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </CardContent>
           </Card>
         </section>
       </div>
-    </div>
-  )
-}
-
-function OutcomeMetric({ title, value }: { title: string; value: number }) {
-  return (
-    <div className="flex items-center justify-between gap-4">
-      <p className="text-sm text-muted-foreground">{title}</p>
-      <p className="text-lg font-bold tabular-nums">{numberFormatter.format(value)}</p>
     </div>
   )
 }

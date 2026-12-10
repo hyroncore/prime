@@ -20,6 +20,7 @@ const NewRequisitionPage = lazy(() => import('@/pages/NewRequisitionPage').then(
 const RequisitionDetailPage = lazy(() => import('@/pages/RequisitionDetailPage').then(m => ({ default: m.RequisitionDetailPage })))
 const RequisitionEditPage = lazy(() => import('@/pages/RequisitionEditPage').then(m => ({ default: m.RequisitionEditPage })))
 const RequisitionPrintPage = lazy(() => import('@/pages/RequisitionPrintPage').then(m => ({ default: m.RequisitionPrintPage })))
+const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })))
 const ClientsPage = lazy(() => import('@/pages/ClientsPage').then(m => ({ default: m.ClientsPage })))
 const NewClientPage = lazy(() => import('@/pages/clients/NewClientPage').then(m => ({ default: m.NewClientPage })))
 const UsersPage = lazy(() => import('@/pages/UsersPage').then(m => ({ default: m.UsersPage })))
@@ -139,6 +140,7 @@ export default function App() {
                 <Route path="/requisitions/:id" element={<Suspense fallback={<PageSkeleton />}> <RequisitionDetailPage /> </Suspense>} />
                 <Route path="/requisitions/:id/edit" element={<Suspense fallback={<PageSkeleton />}> <RequisitionEditPage /> </Suspense>} />
                 <Route path="/requisitions/:id/print" element={<Suspense fallback={<PageSkeleton />}> <RequisitionPrintPage /> </Suspense>} />
+                <Route path="/notifications" element={<Suspense fallback={<PageSkeleton />}> <NotificationsPage /> </Suspense>} />
                 <Route path="/clients" element={<Suspense fallback={<PageSkeleton />}> <ClientsPage /> </Suspense>} />
                 <Route
                   path="/clients/new"
