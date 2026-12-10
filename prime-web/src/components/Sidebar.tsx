@@ -16,14 +16,12 @@ const MANAGER_SECTIONS = [
   { to: '/workflow', label: 'تدفق العمل' },
   { to: '/requisitions', label: 'طلبات الشراء' },
   { to: '/clients', label: 'العملاء' },
-  { to: '/settings', label: 'الإعدادات' },
 ]
 
 const ADMIN_SECTIONS = [
   { to: '/dashboard/admin', label: 'لوحة معلومات النظام' },
   { to: '/clients', label: 'العملاء' },
   { to: '/users', label: 'المستخدمون' },
-  { to: '/settings', label: 'الإعدادات' },
 ]
 
 export function Sidebar() {

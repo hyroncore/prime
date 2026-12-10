@@ -10,7 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Input } from '@/components/ui/input'
+import { Input } from '@base-ui/react/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,

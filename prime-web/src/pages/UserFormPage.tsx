@@ -12,11 +12,12 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
+import { Input } from '@base-ui/react/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { Radio } from '@base-ui/react/radio'
+import { RadioGroup } from '@base-ui/react/radio-group'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Switch } from '@/components/ui/switch'
+import { Switch } from '@base-ui/react/switch'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { useToast } from '@/hooks/use-toast'
 import type { UserRole } from '@/lib/types'
@@ -201,14 +202,21 @@ export function UserFormPage() {
                           disabled={isSelf}
                           aria-invalid={fieldState.invalid}
                           aria-describedby={fieldState.error ? 'user-role-error' : undefined}
-                          className="gap-2"
+                          className="flex flex-col gap-2"
                         >
                           {USER_ROLES.map((role) => (
                             <label
                               key={role}
                               className="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-3 text-start transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-primary/40 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 motion-reduce:transition-none"
                             >
-                              <RadioGroupItem value={role} className="mt-1" />
+                              <Radio.Root
+                                value={role}
+                                className="relative mt-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary"
+                              >
+                                <Radio.Indicator className="absolute inset-0 flex items-center justify-center">
+                                  <span className="size-1.5 rounded-full bg-primary-foreground" />
+                                </Radio.Indicator>
+                              </Radio.Root>
                               <span className="space-y-1">
                                 <span className="block text-sm font-semibold">
                                   {USER_EDIT_FORM_TEXT.roles[role].label}
@@ -272,14 +280,16 @@ export function UserFormPage() {
                               {USER_EDIT_FORM_TEXT.inactiveHint}
                             </FormDescription>
                           </div>
-                          <Switch
+                          <Switch.Root
                             checked={field.value}
                             onCheckedChange={field.onChange}
                             onBlur={field.onBlur}
                             disabled={isSelf}
                             aria-label={USER_EDIT_FORM_TEXT.active}
-                            className="shrink-0"
-                          />
+                            className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:opacity-60"
+                          >
+                            <Switch.Thumb className="size-5 rounded-full bg-background shadow-sm transition-transform rtl:data-checked:-translate-x-5 data-checked:translate-x-5" />
+                          </Switch.Root>
                         </div>
                       </FormControl>
                       <FormMessage role="alert" className="text-xs" />

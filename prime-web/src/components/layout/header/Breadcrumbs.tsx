@@ -65,7 +65,6 @@ function getBreadcrumbs(pathname: string): Crumb[] {
     ]
   }
   if (path === '/account') return [{ label: HEADER_TEXT.account }]
-  if (path === '/settings') return [{ label: HEADER_TEXT.settings }]
   if (path === '/workflow') return [{ label: HEADER_TEXT.workflow }]
 
   return [{ label: HEADER_TEXT.page }]

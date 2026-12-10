@@ -27,7 +27,6 @@ const UsersPage = lazy(() => import('@/pages/UsersPage').then(m => ({ default: m
 const UserFormPage = lazy(() => import('@/pages/UserFormPage').then(m => ({ default: m.UserFormPage })))
 const NewUserPage = lazy(() => import('@/pages/users/NewUserPage').then(m => ({ default: m.NewUserPage })))
 const AccountPage = lazy(() => import('@/pages/AccountPage').then(m => ({ default: m.AccountPage })))
-const SettingsPage = lazy(() => import('@/pages/SettingsPage').then(m => ({ default: m.SettingsPage })))
 const WorkflowPage = lazy(() => import('@/pages/WorkflowPage').then(m => ({ default: m.WorkflowPage })))
 
 function PageSkeleton() {
@@ -175,7 +174,6 @@ export default function App() {
                   }
                 />
                 <Route path="/account" element={<Suspense fallback={<PageSkeleton />}> <AccountPage /> </Suspense>} />
-                <Route path="/settings" element={<Suspense fallback={<PageSkeleton />}> <SettingsPage /> </Suspense>} />
                 <Route
                   path="/workflow"
                   element={

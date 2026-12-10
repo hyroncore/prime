@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { Input } from '@base-ui/react/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -12,13 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select } from '@base-ui/react/select'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -364,46 +358,82 @@ export function RequisitionsPage() {
           {!isEmployee && (
             <div className="space-y-2">
               <Label htmlFor="requisition-plant">المصنع</Label>
-              <Select
+              <Select.Root
                 value={filters.plantId == null ? 'all' : String(filters.plantId)}
                 onValueChange={(value) =>
                   setFilter({ plantId: value === 'all' ? null : Number(value) })
                 }
               >
-                <SelectTrigger id="requisition-plant" className="min-h-11">
-                  <SelectValue placeholder="كل المصانع" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">كل المصانع</SelectItem>
-                  {plants.map((plant) => (
-                    <SelectItem key={plant.id} value={String(plant.id)}>
-                      {plant.plantName} [{plant.shortCode}]
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <Select.Trigger
+                  id="requisition-plant"
+                  data-slot="base-select-trigger"
+                  className="min-h-11"
+                >
+                  <Select.Value placeholder="كل المصانع" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner sideOffset={4}>
+                    <Select.Popup data-slot="base-select-popup">
+                      <Select.List data-slot="base-select-list">
+                        <Select.Item value="all" data-slot="base-select-item">
+                          <Select.ItemText>كل المصانع</Select.ItemText>
+                        </Select.Item>
+                        {plants.map((plant) => (
+                          <Select.Item
+                            key={plant.id}
+                            value={String(plant.id)}
+                            data-slot="base-select-item"
+                          >
+                            <Select.ItemText>
+                              {plant.plantName} [{plant.shortCode}]
+                            </Select.ItemText>
+                          </Select.Item>
+                        ))}
+                      </Select.List>
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
             </div>
           )}
 
           {!isEmployee && (
             <div className="space-y-2">
               <Label htmlFor="requisition-sector">القسم</Label>
-              <Select
+              <Select.Root
                 value={filters.sectorCode ?? 'all'}
                 onValueChange={(value) => setFilter({ sectorCode: value === 'all' ? null : value })}
               >
-                <SelectTrigger id="requisition-sector" className="min-h-11">
-                  <SelectValue placeholder="كل الأقسام" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">كل الأقسام</SelectItem>
-                  {sectors.map((sector) => (
-                    <SelectItem key={sector.code} value={sector.code}>
-                      {sector.code} - {sector.nameArabic}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <Select.Trigger
+                  id="requisition-sector"
+                  data-slot="base-select-trigger"
+                  className="min-h-11"
+                >
+                  <Select.Value placeholder="كل الأقسام" />
+                </Select.Trigger>
+                <Select.Portal>
+                  <Select.Positioner sideOffset={4}>
+                    <Select.Popup data-slot="base-select-popup">
+                      <Select.List data-slot="base-select-list">
+                        <Select.Item value="all" data-slot="base-select-item">
+                          <Select.ItemText>كل الأقسام</Select.ItemText>
+                        </Select.Item>
+                        {sectors.map((sector) => (
+                          <Select.Item
+                            key={sector.code}
+                            value={sector.code}
+                            data-slot="base-select-item"
+                          >
+                            <Select.ItemText>
+                              {sector.code} - {sector.nameArabic}
+                            </Select.ItemText>
+                          </Select.Item>
+                        ))}
+                      </Select.List>
+                    </Select.Popup>
+                  </Select.Positioner>
+                </Select.Portal>
+              </Select.Root>
             </div>
           )}
 

@@ -30,7 +30,6 @@ export const HEADER_TEXT = {
   users: 'المستخدمون',
   newUser: 'إضافة مستخدم جديد',
   editUser: 'تعديل المستخدم',
-  settings: 'الإعدادات',
   workflow: 'تدفق العمل',
   page: 'الصفحة الحالية',
   initialFallback: 'م',

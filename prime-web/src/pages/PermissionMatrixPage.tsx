@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Input } from '@/components/ui/input'
+import { Checkbox } from '@base-ui/react/checkbox'
+import { Input } from '@base-ui/react/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -177,12 +177,19 @@ export function PermissionMatrixPage() {
                             key={perm.id}
                             className="flex items-center gap-3 p-3 rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
                           >
-                            <Checkbox
+                            <Checkbox.Root
                               checked={currentValue}
                               onCheckedChange={() => togglePermission(role, perm.id, currentValue)}
                               disabled={loading}
                               id={`perm-${role}-${perm.id}`}
-                            />
+                              className="relative inline-flex size-4 shrink-0 items-center justify-center rounded border border-input bg-background focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:opacity-60"
+                            >
+                              <Checkbox.Indicator className="text-primary-foreground">
+                                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5">
+                                  <path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                                </svg>
+                              </Checkbox.Indicator>
+                            </Checkbox.Root>
                             <div className="flex-1 min-w-0">
                               <span className="font-medium text-sm">
                                 {perm.key}
@@ -324,12 +331,19 @@ function UserPermissionEditor() {
                     key={perm.id}
                     className="flex items-center gap-3 p-3 rounded-lg border border-border bg-background hover:bg-muted/50 transition-colors cursor-pointer"
                   >
-                    <Checkbox
+                    <Checkbox.Root
                       checked={currentValue}
                       onCheckedChange={() => toggleUserPermission(perm.id, currentValue)}
                       disabled={saving}
                       id={`user-perm-${perm.id}`}
-                    />
+                      className="relative inline-flex size-4 shrink-0 items-center justify-center rounded border border-input bg-background focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary data-disabled:opacity-60"
+                    >
+                      <Checkbox.Indicator className="text-primary-foreground">
+                        <svg viewBox="0 0 20 20" fill="none" aria-hidden="true" className="size-3.5">
+                          <path d="m4 10 4 4 8-8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                      </Checkbox.Indicator>
+                    </Checkbox.Root>
                     <div className="flex-1 min-w-0">
                       <span className="font-medium text-sm">
                         {perm.key}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
-import { Input } from '@/components/ui/input'
+import { Input } from '@base-ui/react/input'
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login)

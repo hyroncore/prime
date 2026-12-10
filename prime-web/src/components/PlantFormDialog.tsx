@@ -7,15 +7,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
+import { Input } from '@base-ui/react/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
+import { Select } from '@base-ui/react/select'
 import { useToast } from '@/hooks/use-toast'
 import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
 import { useAppStore } from '@/store/useAppStore'
@@ -171,7 +165,7 @@ export function PlantFormDialog() {
                   </p>
                 ) : (
                   <div>
-                    <Select
+                    <Select.Root
                       value={clientId}
                       onValueChange={(value) => {
                         if (value === '__create_new__') {
@@ -181,22 +175,30 @@ export function PlantFormDialog() {
                         setClientId(value ?? '')
                       }}
                     >
-                      <SelectTrigger className="w-full text-sm flex-1">
-                        <SelectValue placeholder="اختر الجهة" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {clients.map((client) => (
-                          <SelectItem key={client.id} value={String(client.id)}>
-                            {client.name} {client.code && `(${client.code})`}
-                          </SelectItem>
-                        ))}
-                        {isAdmin && (
-                          <SelectItem value="__create_new__">
-                            + إنشاء شركة جديدة
-                          </SelectItem>
-                        )}
-                      </SelectContent>
-                    </Select>
+                      <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm flex-1">
+                        <Select.Value placeholder="اختر الجهة" />
+                      </Select.Trigger>
+                      <Select.Portal>
+                        <Select.Positioner sideOffset={4}>
+                          <Select.Popup data-slot="base-select-popup">
+                            <Select.List data-slot="base-select-list">
+                              {clients.map((client) => (
+                                <Select.Item key={client.id} value={String(client.id)} data-slot="base-select-item">
+                                  <Select.ItemText>
+                                    {client.name} {client.code && `(${client.code})`}
+                                  </Select.ItemText>
+                                </Select.Item>
+                              ))}
+                              {isAdmin && (
+                                <Select.Item value="__create_new__" data-slot="base-select-item">
+                                  <Select.ItemText>+ إنشاء شركة جديدة</Select.ItemText>
+                                </Select.Item>
+                              )}
+                            </Select.List>
+                          </Select.Popup>
+                        </Select.Positioner>
+                      </Select.Portal>
+                    </Select.Root>
                     {isAdmin && (
                       <Button
                         type="button"
