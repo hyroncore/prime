@@ -62,7 +62,7 @@ export function Sidebar() {
           <div className="min-w-0">
             <p className="text-lg font-black tracking-tight text-primary">Prime</p>
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
-              نظام تتبع طلبات الشراء
+              نظام إدارة طلبات الشراء
             </p>
           </div>
         </div>
