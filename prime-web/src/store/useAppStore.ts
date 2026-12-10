@@ -39,9 +39,7 @@ type RequisitionSortKey =
   | 'workflowStatus'
   | 'assignedEmployee'
   | 'title'
-  | 'receivedAt'
-  | 'dueDate'
-  | 'updatedAt'
+  | 'createdAt'
 
 interface AppState {
   loading: boolean

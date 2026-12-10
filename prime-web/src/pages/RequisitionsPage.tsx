@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { ChevronDown, MoreHorizontal, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@base-ui/react/input'
@@ -45,9 +46,7 @@ type SortKey =
   | 'workflowStatus'
   | 'assignedEmployee'
   | 'title'
-  | 'receivedAt'
-  | 'dueDate'
-  | 'updatedAt'
+  | 'createdAt'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'identifier', label: 'المعرف' },
@@ -63,9 +62,7 @@ const EMPLOYEE_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'title', label: 'الموضوع' },
   { key: 'requestStatus', label: 'حالة الطلب' },
   { key: 'workflowStatus', label: 'مرحلة سير العمل' },
-  { key: 'receivedAt', label: 'تاريخ التقديم' },
-  { key: 'dueDate', label: 'تاريخ الاستحقاق' },
-  { key: 'updatedAt', label: 'آخر تحديث' },
+  { key: 'createdAt', label: 'تاريخ الإنشاء' },
 ]
 
 const CLIENT_RESPONSE_FILTER_LABELS: Record<string, string> = {
@@ -106,6 +103,7 @@ export function RequisitionsPage() {
   const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 
   const [page, setPage] = useState(1)
+  const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [canCreateRequest, setCanCreateRequest] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<RequisitionDto | null>(null)
@@ -343,7 +341,39 @@ export function RequisitionsPage() {
       )}
 
       <Card>
-        <CardContent className="grid gap-4 p-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+          <div>
+            <h2 className="font-semibold">البحث والتصفية</h2>
+            <p className="text-sm text-muted-foreground">
+              {hasActiveFilters ? 'توجد عوامل تصفية مطبقة على النتائج.' : 'أظهر خيارات البحث والتصفية عند الحاجة.'}
+            </p>
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            aria-expanded={filtersExpanded}
+            aria-controls="requisition-filters-panel"
+            onClick={() => setFiltersExpanded((expanded) => !expanded)}
+            className="min-h-11"
+          >
+            <SlidersHorizontal aria-hidden="true" />
+            {filtersExpanded ? 'إخفاء البحث والتصفية' : 'إظهار البحث والتصفية'}
+            {hasActiveFilters && (
+              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
+                مطبق
+              </span>
+            )}
+            <ChevronDown
+              aria-hidden="true"
+              className={`transition-transform ${filtersExpanded ? 'rotate-180' : ''}`}
+            />
+          </Button>
+        </div>
+        <CardContent
+          id="requisition-filters-panel"
+          hidden={!filtersExpanded}
+          className="grid gap-4 border-t p-5 sm:grid-cols-2 xl:grid-cols-4"
+        >
           <div className={`space-y-2 ${isEmployee ? 'sm:col-span-2 xl:col-span-2' : 'sm:col-span-2 xl:col-span-1'}`}>
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
@@ -640,7 +670,7 @@ export function RequisitionsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table className={isEmployee ? 'min-w-[1180px]' : 'min-w-[780px]'}>
+              <Table className={isEmployee ? 'min-w-[980px]' : 'min-w-[780px]'}>
                 <caption className="sr-only">
                   قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
                 </caption>
@@ -706,10 +736,8 @@ export function RequisitionsPage() {
                             <TableCell className="text-muted-foreground">
                               {WORKFLOW_STATUS_META[row.workflowStatus].label}
                             </TableCell>
-                            <TableCell className="whitespace-nowrap tabular-nums">{formatDateShort(row.receivedAt)}</TableCell>
-                            <TableCell className="whitespace-nowrap tabular-nums">{formatDateShort(row.dueDate)}</TableCell>
                             <TableCell className="whitespace-nowrap tabular-nums">
-                              {formatDateShort(row.updatedAt ?? row.createdAt)}
+                              {formatDateShort(row.createdAt)}
                             </TableCell>
                           </>
                         ) : (
@@ -724,8 +752,14 @@ export function RequisitionsPage() {
                         <TableCell>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button type="button" variant="outline" className="min-h-10">
-                                إجراءات
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                aria-label={`إجراءات الطلب ${row.identifier}`}
+                                title="إجراءات"
+                              >
+                                <MoreHorizontal aria-hidden="true" />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">

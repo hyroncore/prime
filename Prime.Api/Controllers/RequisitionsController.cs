@@ -153,6 +153,8 @@ public class RequisitionsController : ControllerBase
             ("assignedemployee", true) => query.OrderByDescending(r => r.CreatedBy!.DisplayName).ThenByDescending(r => r.Id),
             ("title", false) => query.OrderBy(r => r.Title).ThenBy(r => r.Id),
             ("title", true) => query.OrderByDescending(r => r.Title).ThenByDescending(r => r.Id),
+            ("createdat", false) => query.OrderBy(r => r.CreatedAt).ThenBy(r => r.Id),
+            ("createdat", true) => query.OrderByDescending(r => r.CreatedAt).ThenByDescending(r => r.Id),
             ("receivedat", false) => query.OrderBy(r => r.ReceivedAt).ThenBy(r => r.Id),
             ("receivedat", true) => query.OrderByDescending(r => r.ReceivedAt).ThenByDescending(r => r.Id),
             ("duedate", false) => query.OrderBy(r => r.DueDate).ThenBy(r => r.Id),
