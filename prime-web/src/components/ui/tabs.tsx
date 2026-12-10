@@ -59,15 +59,16 @@ export function TabsList({
       <TabsListContext.Provider value={size}>
         {children}
       </TabsListContext.Provider>
-      <TabsPrimitive.Indicator
-        className={cn(
-          "absolute bottom-0 start-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rtl:-translate-x-(--active-tab-left) -translate-y-(--active-tab-bottom) transition-[width,translate] duration-200 ease-in-out motion-reduce:transition-none",
-          variant === "underline"
-            ? "z-10 bg-primary data-[orientation=horizontal]:h-0.5 data-[orientation=vertical]:w-0.5 data-[orientation=vertical]:-translate-x-px rtl:data-[orientation=vertical]:translate-x-px data-[orientation=horizontal]:translate-y-px"
-            : cn("-z-1", segmentedControlIndicatorSurfaceClassName),
-        )}
-        data-slot="tab-indicator"
-      />
+      {variant === "default" && (
+        <TabsPrimitive.Indicator
+          className={cn(
+            "absolute bottom-0 start-0 h-(--active-tab-height) w-(--active-tab-width) translate-x-(--active-tab-left) rtl:-translate-x-(--active-tab-left) -translate-y-(--active-tab-bottom) transition-[width,translate] duration-200 ease-in-out motion-reduce:transition-none",
+            "-z-1",
+            segmentedControlIndicatorSurfaceClassName,
+          )}
+          data-slot="tab-indicator"
+        />
+      )}
     </TabsPrimitive.List>
   );
 }

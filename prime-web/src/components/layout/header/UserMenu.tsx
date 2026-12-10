@@ -70,7 +70,7 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
         <ThemeToggle />
         <DropdownMenuSeparator />
         <DropdownMenuItem
-          onSelect={handleLogout}
+          onClick={handleLogout}
           className="min-h-10 text-destructive focus:bg-destructive/10 focus:text-destructive"
         >
           {HEADER_TEXT.logout}
