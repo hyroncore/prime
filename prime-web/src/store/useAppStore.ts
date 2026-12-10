@@ -407,7 +407,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
     return api.users.create({
       username: data.username,
-      displayName: data.username,
+      displayName: data.displayName,
       role: roleMap[data.role],
       initialPassword: data.password,
       isActive: data.active,

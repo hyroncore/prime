@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useForm } from 'react-hook-form'
+import { useForm, type FieldErrors } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import {
   Form,
@@ -14,22 +14,40 @@ import {
 import { Input } from '@/components/ui/input'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Switch } from '@/components/ui/switch'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useToast } from '@/hooks/use-toast'
 import { useAppStore } from '@/store/useAppStore'
 import { USER_FORM_TEXT } from './userFormConstants'
 import { userSchema, type UserFormValues } from './userSchema'
 import { ManagerAssignmentSelect } from './ManagerAssignmentSelect'
 
+type UserFormTab = 'account' | 'roles' | 'settings'
+type UserFormField = keyof UserFormValues
+
+const FIELD_TABS: Record<UserFormField, UserFormTab> = {
+  username: 'account',
+  displayName: 'account',
+  password: 'account',
+  role: 'roles',
+  active: 'settings',
+  managerId: 'settings',
+}
+
+const FIELD_ORDER = Object.keys(FIELD_TABS) as UserFormField[]
+
 export function UserForm({ onCancel }: { onCancel: () => void }) {
   const createUser = useAppStore((state) => state.createUser)
   const { toast } = useToast()
   const [showPassword, setShowPassword] = useState(false)
+  const [activeTab, setActiveTab] = useState<UserFormTab>('account')
+  const [focusAfterTabChange, setFocusAfterTabChange] = useState<UserFormField | null>(null)
 
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userSchema),
     defaultValues: {
       username: '',
+      displayName: '',
       password: '',
       role: 'standard',
       active: true,
@@ -37,11 +55,18 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
     },
     mode: 'onTouched',
     reValidateMode: 'onChange',
-    shouldFocusError: true,
+    shouldFocusError: false,
   })
   const { isSubmitting } = form.formState
+  const { setFocus } = form
   const password = form.watch('password')
   const role = form.watch('role')
+
+  useEffect(() => {
+    if (!focusAfterTabChange) return
+    setFocus(focusAfterTabChange)
+    setFocusAfterTabChange(null)
+  }, [activeTab, focusAfterTabChange, setFocus])
 
   const handleSubmit = async (values: UserFormValues) => {
     try {
@@ -57,8 +82,16 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
         type: 'server',
         message: error instanceof Error ? error.message : USER_FORM_TEXT.createFailed,
       })
-      form.setFocus('username')
+      setActiveTab('account')
+      setFocusAfterTabChange('username')
     }
+  }
+
+  const handleInvalid = (errors: FieldErrors<UserFormValues>) => {
+    const firstInvalidField = FIELD_ORDER.find((field) => errors[field])
+    if (!firstInvalidField) return
+    setActiveTab(FIELD_TABS[firstInvalidField])
+    setFocusAfterTabChange(firstInvalidField)
   }
 
   const passwordChecks = [
@@ -70,142 +103,184 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(handleSubmit)}
+        onSubmit={form.handleSubmit(handleSubmit, handleInvalid)}
         noValidate
-        className="space-y-5"
+        className="min-w-0"
       >
         <Card className="shadow-none">
-          <CardHeader className="space-y-1 p-5">
-            <CardTitle className="text-sm font-black">{USER_FORM_TEXT.credentialsSection}</CardTitle>
-            <CardDescription className="text-xs">{USER_FORM_TEXT.credentialsDescription}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6 p-5 pt-0">
-            <FormField
-              control={form.control}
-              name="username"
-              render={({ field }) => (
-                <FormItem className="space-y-2">
-                  <FormLabel className="text-sm font-bold text-foreground">
-                    {USER_FORM_TEXT.username}
-                  </FormLabel>
-                  <FormControl>
-                    <Input
-                      {...field}
-                      dir="ltr"
-                      autoComplete="username"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      placeholder={USER_FORM_TEXT.usernamePlaceholder}
-                      className="h-11 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
-                    />
-                  </FormControl>
-                  <FormDescription className="text-xs">
-                    {USER_FORM_TEXT.usernameHint}
-                  </FormDescription>
-                  <FormMessage role="alert" className="text-xs" />
-                </FormItem>
-              )}
-            />
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as UserFormTab)}
+          >
+            <div className="border-b border-border px-3 pt-3 sm:px-5 sm:pt-4">
+              <TabsList
+                variant="underline"
+                className="w-full justify-stretch"
+                aria-label={USER_FORM_TEXT.tabsLabel}
+              >
+                <TabsTrigger type="button" value="account" className="min-w-0 flex-1 px-2">
+                  {USER_FORM_TEXT.tabs.account}
+                </TabsTrigger>
+                <TabsTrigger type="button" value="roles" className="min-w-0 flex-1 px-2">
+                  {USER_FORM_TEXT.tabs.roles}
+                </TabsTrigger>
+                <TabsTrigger type="button" value="settings" className="min-w-0 flex-1 px-2">
+                  {USER_FORM_TEXT.tabs.settings}
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field, fieldState }) => (
-                <FormItem className="space-y-2">
-                  <FormLabel className="text-sm font-bold text-foreground">
-                    {USER_FORM_TEXT.password}
-                  </FormLabel>
-                  <div className="relative" dir="rtl">
-                    <FormControl>
-                      <Input
-                        {...field}
-                        dir="ltr"
-                        type={showPassword ? 'text' : 'password'}
-                        autoComplete="new-password"
-                        aria-describedby={
-                          fieldState.error
-                            ? 'password-hint password-error'
-                            : 'password-hint'
-                        }
-                        aria-invalid={fieldState.invalid}
-                        placeholder={USER_FORM_TEXT.passwordPlaceholder}
-                        className="h-11 pe-24 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
-                      />
-                    </FormControl>
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((visible) => !visible)}
-                      aria-label={
-                        showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword
-                      }
-                      className="absolute inset-y-0 end-2 rounded-md px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                    >
-                      {showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword}
-                    </button>
-                  </div>
-                  <FormDescription id="password-hint" className="text-xs">
-                    {USER_FORM_TEXT.passwordHint}
-                  </FormDescription>
-                  <ul
-                    className="space-y-1 text-xs"
-                    aria-label={USER_FORM_TEXT.passwordHint}
-                    aria-live="polite"
-                  >
-                    {passwordChecks.map(({ key, passed }) => (
-                      <li
-                        key={key}
-                        className={passed ? 'font-semibold text-foreground' : 'text-muted-foreground'}
+            <TabsContent value="account" className="p-4 sm:p-6">
+              <div className="max-w-2xl space-y-5">
+                <FormField
+                  control={form.control}
+                  name="username"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{USER_FORM_TEXT.username}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          dir="ltr"
+                          autoComplete="username"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          placeholder={USER_FORM_TEXT.usernamePlaceholder}
+                          className="h-11 text-sm"
+                        />
+                      </FormControl>
+                      <FormDescription>{USER_FORM_TEXT.usernameHint}</FormDescription>
+                      <FormMessage role="alert" />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="displayName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{USER_FORM_TEXT.displayName}</FormLabel>
+                      <FormControl>
+                        <Input
+                          {...field}
+                          dir="auto"
+                          autoComplete="name"
+                          placeholder={USER_FORM_TEXT.displayNamePlaceholder}
+                          className="h-11 text-sm"
+                        />
+                      </FormControl>
+                      <FormDescription>{USER_FORM_TEXT.displayNameHint}</FormDescription>
+                      <FormMessage role="alert" />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="password"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{USER_FORM_TEXT.password}</FormLabel>
+                      <div className="relative" dir="rtl">
+                        <FormControl>
+                          <Input
+                            {...field}
+                            dir="ltr"
+                            type={showPassword ? 'text' : 'password'}
+                            autoComplete="new-password"
+                            placeholder={USER_FORM_TEXT.passwordPlaceholder}
+                            className="h-11 pe-24 text-sm"
+                          />
+                        </FormControl>
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((visible) => !visible)}
+                          aria-label={
+                            showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword
+                          }
+                          className="absolute inset-y-0 end-2 rounded-md px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword}
+                        </button>
+                      </div>
+                      <FormDescription>{USER_FORM_TEXT.passwordHint}</FormDescription>
+                      <ul
+                        className="flex flex-wrap gap-x-4 gap-y-2 text-xs"
+                        aria-label={USER_FORM_TEXT.passwordRequirements}
                       >
-                        {passed
-                          ? USER_FORM_TEXT.checklistMet
-                          : USER_FORM_TEXT.checklistNeeded}
-                        {USER_FORM_TEXT.passwordChecks[key]}
-                      </li>
-                    ))}
-                  </ul>
-                  <FormMessage id="password-error" role="alert" className="text-xs" />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
+                        {passwordChecks.map(({ key, passed }) => (
+                          <li
+                            key={key}
+                            className={passed ? 'font-medium text-foreground' : 'text-muted-foreground'}
+                          >
+                            <span
+                              className={
+                                passed
+                                  ? 'me-1.5 rounded bg-primary/10 px-1 py-0.5 text-primary'
+                                  : 'me-1.5 rounded bg-muted px-1 py-0.5'
+                              }
+                            >
+                              {passed ? USER_FORM_TEXT.requirementMet : USER_FORM_TEXT.requirementNeeded}
+                            </span>{' '}
+                            {USER_FORM_TEXT.passwordChecks[key]}
+                          </li>
+                        ))}
+                      </ul>
+                      <FormMessage role="alert" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </TabsContent>
 
-        <Card className="shadow-none">
-          <CardHeader className="space-y-1 p-5">
-            <CardTitle className="text-sm font-black">{USER_FORM_TEXT.accessSection}</CardTitle>
-            <CardDescription className="text-xs">{USER_FORM_TEXT.accessDescription}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6 p-5 pt-0">
-            <FormField
-              control={form.control}
-              name="role"
-              render={({ field, fieldState }) => (
-                <FormItem className="space-y-3">
-                  <FormLabel className="text-sm font-bold text-foreground">
-                    {USER_FORM_TEXT.role}
-                  </FormLabel>
-                  <FormControl>
+            <TabsContent value="roles" className="p-4 sm:p-6">
+              <FormField
+                control={form.control}
+                name="role"
+                render={({ field, fieldState }) => (
+                  <FormItem>
+                    <p id="role-label" className="text-sm font-medium text-foreground">
+                      {USER_FORM_TEXT.role}
+                    </p>
                     <RadioGroup
                       value={field.value}
                       onValueChange={field.onChange}
                       onBlur={field.onBlur}
+                      aria-labelledby="role-label"
                       aria-invalid={fieldState.invalid}
                       aria-describedby={fieldState.error ? 'role-error' : undefined}
-                      className="gap-2"
+                      className="mt-3 grid gap-3 sm:grid-cols-3"
                     >
-                      {(['standard', 'admin', 'system_manager'] as const).map((role) => {
-                        const option = USER_FORM_TEXT.roles[role]
-                        const id = `role-${role}`
+                      {(['standard', 'admin', 'system_manager'] as const).map((roleOption) => {
+                        const option = USER_FORM_TEXT.roles[roleOption]
+                        const id = `role-${roleOption}`
+                        const selected = field.value === roleOption
                         return (
                           <label
-                            key={role}
+                            key={roleOption}
                             htmlFor={id}
-                            className="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-3 text-start transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-primary/40"
+                            className={`flex min-h-28 cursor-pointer items-start gap-3 rounded-lg border p-4 text-start transition-colors focus-within:ring-2 focus-within:ring-ring ${
+                              selected
+                                ? 'border-primary bg-primary/5 ring-1 ring-primary/20'
+                                : 'border-border hover:bg-muted/40'
+                            }`}
                           >
-                            <RadioGroupItem id={id} value={role} className="mt-1" />
-                            <span className="space-y-1">
-                              <span className="block text-sm font-semibold">{option.label}</span>
-                              <span className="block text-xs text-muted-foreground">
+                            <RadioGroupItem
+                              id={id}
+                              value={roleOption}
+                              aria-labelledby={`${id}-label`}
+                              aria-describedby={`${id}-description`}
+                              className="mt-0.5"
+                            />
+                            <span className="min-w-0 space-y-1.5">
+                              <span id={`${id}-label`} className="block text-sm font-semibold">
+                                {option.label}
+                              </span>
+                              <span
+                                id={`${id}-description`}
+                                className="block text-xs leading-5 text-muted-foreground"
+                              >
                                 {option.description}
                               </span>
                             </span>
@@ -213,91 +288,91 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                         )
                       })}
                     </RadioGroup>
-                  </FormControl>
-                  <FormMessage id="role-error" role="alert" className="text-xs" />
-                </FormItem>
-              )}
-            />
-
-            {role === 'standard' && (
-              <FormField
-                control={form.control}
-                name="managerId"
-                render={({ field }) => (
-                  <FormItem className="space-y-2">
-                    <ManagerAssignmentSelect
-                      value={field.value}
-                      onChange={field.onChange}
-                      copy={{
-                        label: USER_FORM_TEXT.manager,
-                        placeholder: USER_FORM_TEXT.managerPlaceholder,
-                        loading: USER_FORM_TEXT.managerLoading,
-                        unassigned: USER_FORM_TEXT.managerUnassigned,
-                        hint: USER_FORM_TEXT.managerHint,
-                        loadFailed: USER_FORM_TEXT.managerLoadFailed,
-                        retry: USER_FORM_TEXT.managerRetry,
-                        noneAvailable: USER_FORM_TEXT.managerNoneAvailable,
-                      }}
-                    />
-                    <FormMessage role="alert" className="text-xs" />
+                    <FormMessage id="role-error" role="alert" className="mt-2" />
                   </FormItem>
                 )}
               />
-            )}
+            </TabsContent>
 
-            <FormField
-              control={form.control}
-              name="active"
-              render={({ field }) => (
-                <FormItem className="space-y-2 border-t border-border pt-5">
-                  <FormLabel className="text-sm font-bold text-foreground">
-                    {USER_FORM_TEXT.active}
-                  </FormLabel>
-                  <FormControl>
-                    <div className="flex min-h-11 items-center justify-between gap-4">
-                      <div className="space-y-1">
-                        <p className="text-sm font-semibold">
-                          {field.value ? USER_FORM_TEXT.activeOn : USER_FORM_TEXT.activeOff}
-                        </p>
-                        <FormDescription className="text-xs">
-                          {USER_FORM_TEXT.inactiveHint}
-                        </FormDescription>
+            <TabsContent value="settings" className="p-4 sm:p-6">
+              <div className="max-w-2xl space-y-6">
+                {role === 'standard' && (
+                  <FormField
+                    control={form.control}
+                    name="managerId"
+                    render={({ field }) => (
+                      <FormItem>
+                        <ManagerAssignmentSelect
+                          value={field.value}
+                          onChange={field.onChange}
+                          copy={{
+                            label: USER_FORM_TEXT.manager,
+                            placeholder: USER_FORM_TEXT.managerPlaceholder,
+                            loading: USER_FORM_TEXT.managerLoading,
+                            unassigned: USER_FORM_TEXT.managerUnassigned,
+                            hint: USER_FORM_TEXT.managerHint,
+                            loadFailed: USER_FORM_TEXT.managerLoadFailed,
+                            retry: USER_FORM_TEXT.managerRetry,
+                            noneAvailable: USER_FORM_TEXT.managerNoneAvailable,
+                          }}
+                        />
+                        <FormMessage role="alert" />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                <FormField
+                  control={form.control}
+                  name="active"
+                  render={({ field }) => (
+                    <FormItem>
+                      <div className="flex min-h-14 items-center justify-between gap-4 rounded-lg border border-border px-4 py-3">
+                        <div className="space-y-1">
+                          <p id="active-label" className="text-sm font-medium text-foreground">
+                            {USER_FORM_TEXT.active}
+                          </p>
+                          <p className="text-xs text-muted-foreground">
+                            {field.value ? USER_FORM_TEXT.activeOn : USER_FORM_TEXT.activeOff}
+                          </p>
+                        </div>
+                        <Switch
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                          onBlur={field.onBlur}
+                          aria-labelledby="active-label"
+                        />
                       </div>
-                      <Switch
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                        onBlur={field.onBlur}
-                        aria-label={USER_FORM_TEXT.active}
-                        className="shrink-0"
-                      />
-                    </div>
-                  </FormControl>
-                  <FormMessage role="alert" className="text-xs" />
-                </FormItem>
-              )}
-            />
-          </CardContent>
-        </Card>
+                      <FormMessage role="alert" />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </TabsContent>
+          </Tabs>
 
-        <div className="flex flex-col gap-3 pt-1 min-[480px]:flex-row">
-          <Button
-            type="submit"
-            disabled={isSubmitting}
-            aria-busy={isSubmitting}
-            className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 text-sm font-bold min-[480px]:w-auto min-[480px]:min-w-36"
-          >
-            {isSubmitting ? USER_FORM_TEXT.saving : USER_FORM_TEXT.save}
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            onClick={onCancel}
-            disabled={isSubmitting}
-            className="h-11 w-full text-sm font-semibold min-[480px]:w-auto"
-          >
-            {USER_FORM_TEXT.cancel}
-          </Button>
-        </div>
+          <div className="sticky bottom-0 z-10 border-t border-border bg-background/95 p-4 backdrop-blur sm:static sm:px-6">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={onCancel}
+                disabled={isSubmitting}
+                className="min-h-11 w-full sm:w-auto"
+              >
+                {USER_FORM_TEXT.cancel}
+              </Button>
+              <Button
+                type="submit"
+                disabled={isSubmitting}
+                aria-busy={isSubmitting}
+                className="min-h-11 w-full sm:min-w-36 sm:w-auto"
+              >
+                {isSubmitting ? USER_FORM_TEXT.saving : USER_FORM_TEXT.save}
+              </Button>
+            </div>
+          </div>
+        </Card>
       </form>
     </Form>
   )

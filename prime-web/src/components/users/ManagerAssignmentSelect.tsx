@@ -101,7 +101,9 @@ export function ManagerAssignmentSelect({
       ) : !loading && managers.length === 0 ? (
         <p className="text-xs text-muted-foreground">{copy.noneAvailable}</p>
       ) : null}
-      {!error && <p className="text-xs text-muted-foreground">{copy.hint}</p>}
+      {!error && managers.length > 0 && (
+        <p className="text-xs text-muted-foreground">{copy.hint}</p>
+      )}
     </div>
   )
 }

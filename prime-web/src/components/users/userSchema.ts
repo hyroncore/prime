@@ -7,6 +7,10 @@ export const userSchema = z.object({
     .trim()
     .min(1, USER_FORM_TEXT.usernameRequired)
     .regex(/^[A-Za-z0-9._]+$/, USER_FORM_TEXT.usernameFormat),
+  displayName: z
+    .string()
+    .trim()
+    .min(1, USER_FORM_TEXT.displayNameRequired),
   password: z
     .string()
     .min(1, USER_FORM_TEXT.passwordRequired)
