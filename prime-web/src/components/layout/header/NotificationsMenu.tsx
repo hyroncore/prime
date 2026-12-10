@@ -1,4 +1,3 @@
-import { Bell } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -54,22 +53,24 @@ export function NotificationsMenu({ open, onOpenChange }: NotificationsMenuProps
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="sm"
           aria-label={
             unreadCount > 0
               ? HEADER_TEXT.notificationUnread(unreadCount)
               : HEADER_TEXT.notifications
           }
           title={HEADER_TEXT.notifications}
-          className="relative size-10 shrink-0 rounded-lg"
+          className="min-h-10 shrink-0 gap-2 rounded-lg px-2.5 sm:px-3"
         >
-          <Bell aria-hidden="true" />
           {unreadCount > 0 && (
             <span
               aria-hidden="true"
-              className="absolute end-2 top-2 size-2 rounded-full bg-primary ring-2 ring-background"
-            />
+              className="min-w-5 rounded-full bg-primary px-1.5 py-0.5 text-xs font-semibold leading-none text-primary-foreground tabular-nums"
+            >
+              {unreadCount > 99 ? '99+' : unreadCount}
+            </span>
           )}
+          <span>{HEADER_TEXT.notifications}</span>
         </Button>
       </PopoverTrigger>
       <PopoverContent

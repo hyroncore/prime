@@ -3,6 +3,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -41,22 +42,27 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
           type="button"
           aria-label={HEADER_TEXT.userMenu}
           title={HEADER_TEXT.userMenu}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex min-h-10 min-w-10 max-w-56 shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/40 py-1 ps-1 pe-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          <Avatar className="size-9">
+          <Avatar className="size-8">
             <AvatarFallback className="text-sm font-semibold">
               {getInitials(user.displayName)}
             </AvatarFallback>
           </Avatar>
+          <span className="hidden min-w-0 truncate text-sm font-medium sm:block">
+            {user.displayName}
+          </span>
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-64">
-        <DropdownMenuLabel className="px-3 py-2 font-normal">
-          <p className="truncate text-sm font-semibold text-foreground">{user.displayName}</p>
-          <p dir="ltr" className="mt-0.5 truncate text-start text-xs text-muted-foreground">
-            @{user.username}
-          </p>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-3 py-2 font-normal">
+            <p className="truncate text-sm font-semibold text-foreground">{user.displayName}</p>
+            <p dir="ltr" className="mt-0.5 truncate text-start text-xs text-muted-foreground">
+              @{user.username}
+            </p>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild className="min-h-10">
           <Link to="/account">{HEADER_TEXT.account}</Link>

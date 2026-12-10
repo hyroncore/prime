@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { Menu, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useAppStore } from '@/store/useAppStore'
 import { Breadcrumbs } from './header/Breadcrumbs'
@@ -17,23 +16,23 @@ export function Header() {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-40 flex h-14 w-full min-w-0 items-center gap-2 border-b border-border bg-background px-3 print:hidden sm:px-4"
+      className="sticky top-0 z-40 flex min-h-14 w-full min-w-0 items-center gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur print:hidden sm:min-h-16 sm:gap-3 sm:px-5"
     >
       <Button
         type="button"
         variant="ghost"
-        size="icon"
+        size="sm"
         onClick={toggleSidebar}
         aria-label={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
         aria-expanded={sidebarOpen}
         aria-controls="app-sidebar"
         title={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
-        className="size-10 shrink-0 rounded-lg lg:hidden"
+        className="min-h-10 shrink-0 rounded-lg px-3 lg:hidden"
       >
-        {sidebarOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+        {sidebarOpen ? 'إغلاق' : 'القائمة'}
       </Button>
       <Breadcrumbs />
-      <div className="flex shrink-0 items-center gap-2">
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
         <NotificationsMenu
           open={openMenu === 'notifications'}
           onOpenChange={(open) => setOpenMenu(open ? 'notifications' : null)}
