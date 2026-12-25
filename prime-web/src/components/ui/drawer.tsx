@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";
 import { useDirection } from "@base-ui/react/direction-provider";
@@ -7,7 +7,7 @@ import { mergeProps } from "@base-ui/react/merge-props";
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";
 import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { useRender } from "@base-ui/react/use-render";
-import { ChevronRightIcon, XIcon } from "lucide-react";
+import { CaretRight, X } from "@phosphor-icons/react";
 import type React from "react";
 import { createContext, useContext } from "react";
 import { cn } from "@/lib/utils";
@@ -230,7 +230,7 @@ export function DrawerPopup({
               className="absolute end-2 top-2 z-1"
               render={<Button size="icon" variant="ghost" />}
             >
-              <XIcon />
+              <X />
             </DrawerPrimitive.Close>
           )}
           {showBar && <DrawerBar />}
@@ -521,7 +521,7 @@ export function DrawerMenuTrigger({
       {...props}
     >
       {children}
-      <ChevronRightIcon className="ms-auto -me-0.5 opacity-80 rtl:rotate-180" />
+      <CaretRight className="ms-auto -me-0.5 opacity-80 rtl:rotate-180" />
     </DrawerTrigger>
   );
 }

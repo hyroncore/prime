@@ -44,9 +44,6 @@ type RequisitionSortKey =
 interface AppState {
   loading: boolean
   error: string | null
-  sidebarOpen: boolean
-  setSidebarOpen: (open: boolean) => void
-  toggleSidebar: () => void
 
   kpiStats: RequisitionStatsDto | null
   stats: DashboardStatsDto | null
@@ -141,10 +138,6 @@ let plantRequest: Promise<void> | null = null
 export const useAppStore = create<AppState>((set, get) => ({
   loading: false,
   error: null,
-  sidebarOpen: false,
-  setSidebarOpen: (sidebarOpen) => set({ sidebarOpen }),
-  toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
-
   kpiStats: null,
   stats: null,
   userStats: null,

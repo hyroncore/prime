@@ -5,6 +5,7 @@ import { Header } from '@/components/layout/Header'
 import { PlantFormDialog } from '@/components/PlantFormDialog'
 import { RequisitionDrawer } from '@/components/RequisitionDrawer'
 import { Sidebar } from '@/components/Sidebar'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toaster'
 import { LoginPage } from '@/pages/LoginPage'
 import { useAppStore } from '@/store/useAppStore'
@@ -123,9 +124,9 @@ export default function App() {
     <div dir="rtl" className="min-h-screen bg-background text-foreground print:bg-white print:text-black">
       <ThemeEngine />
       <AuthGate>
-        <div className="flex min-h-screen">
+        <SidebarProvider>
           <Sidebar />
-          <div className="min-w-0 flex-1">
+          <SidebarInset className="min-w-0">
             <Header />
             <main className="px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 print:px-0 print:py-0">
               <Routes>
@@ -185,8 +186,8 @@ export default function App() {
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
               </Routes>
             </main>
-          </div>
-        </div>
+          </SidebarInset>
+        </SidebarProvider>
 
         <ClientFormDialog />
         <PlantFormDialog />
