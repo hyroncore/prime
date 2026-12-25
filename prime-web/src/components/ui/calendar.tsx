@@ -2,10 +2,7 @@
 
 import { type DateLib, DayPicker } from "@daypicker/react";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  ChevronsUpDownIcon,
-} from "lucide-react";
+  CaretLeftIcon, CaretRightIcon, CaretUpDownIcon } from "@phosphor-icons/react";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
@@ -98,8 +95,9 @@ export function Calendar({
     }): React.ReactElement => {
       if (orientation === "left") {
         return (
-          <ChevronLeftIcon
-            className={cn(className, "rtl:rotate-180")}
+          <CaretLeftIcon
+            className={className}
+            mirrored
             {...props}
             aria-hidden="true"
           />
@@ -108,8 +106,9 @@ export function Calendar({
 
       if (orientation === "right") {
         return (
-          <ChevronRightIcon
-            className={cn(className, "rtl:rotate-180")}
+          <CaretRightIcon
+            className={className}
+            mirrored
             {...props}
             aria-hidden="true"
           />
@@ -117,7 +116,7 @@ export function Calendar({
       }
 
       return (
-        <ChevronsUpDownIcon
+        <CaretUpDownIcon
           className={className}
           {...props}
           aria-hidden="true"
