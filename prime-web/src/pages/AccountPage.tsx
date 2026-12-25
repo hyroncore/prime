@@ -1,5 +1,13 @@
 import { useState } from 'react'
-import { Bell, LogOut, Mail, Calendar, Key, Eye, EyeOff } from 'lucide-react'
+import {
+  BellIcon,
+  CalendarBlankIcon,
+  EnvelopeSimpleIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  KeyIcon,
+  SignOutIcon,
+} from '@phosphor-icons/react'
 import { Button } from '@/components/ui-legacy/button'
 import { Label } from '@/components/ui-legacy/label'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui-legacy/card'
@@ -83,11 +91,11 @@ export function AccountPage() {
                   <p className="text-muted-foreground mt-1 text-sm truncate">@{user?.username}</p>
                   <div className="flex items-center gap-4 mt-4 text-sm text-muted-foreground flex-wrap">
                     <div className="flex items-center gap-1.5">
-                      <Mail className="h-4 w-4" />
+                      <EnvelopeSimpleIcon className="h-4 w-4" />
                       <span>لم يتم تعيين بريد إلكتروني</span>
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4" />
+                      <CalendarBlankIcon className="h-4 w-4" />
                       <span>انضم في {user?.createdAt ? format(new Date(user.createdAt), 'dd MMMM yyyy', { locale: ar }) : 'غير معروف'}</span>
                     </div>
                   </div>
@@ -100,7 +108,7 @@ export function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Key className="h-5 w-5" />
+                <KeyIcon className="h-5 w-5" />
                 الأمان وكلمة المرور
               </CardTitle>
             </CardHeader>
@@ -124,7 +132,7 @@ export function AccountPage() {
                           onClick={() => setShowCurrentPassword(!showCurrentPassword)}
                           className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         >
-                          {showCurrentPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showCurrentPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
                         </button>
                       </div>
                     </div>
@@ -143,7 +151,7 @@ export function AccountPage() {
                           onClick={() => setShowNewPassword(!showNewPassword)}
                           className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         >
-                          {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showNewPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
                         </button>
                       </div>
                     </div>
@@ -162,7 +170,7 @@ export function AccountPage() {
                           onClick={() => setShowConfirmPassword(!showConfirmPassword)}
                           className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                         >
-                          {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                          {showConfirmPassword ? <EyeSlashIcon className="h-4 w-4" /> : <EyeIcon className="h-4 w-4" />}
                         </button>
                       </div>
                     </div>
@@ -198,14 +206,14 @@ export function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <LogOut className="h-5 w-5 text-red-600" />
+                <SignOutIcon className="h-5 w-5 text-red-600" />
                 إجراءات الحساب
               </CardTitle>
             </CardHeader>
             <CardContent>
               <div className="flex gap-2">
                 <Button variant="destructive" onClick={handleLogoutClick} className="flex-1">
-                  <LogOut className="h-4 w-4 mr-2" />
+                  <SignOutIcon className="h-4 w-4 mr-2" />
                   تسجيل الخروج
                 </Button>
               </div>
@@ -222,7 +230,7 @@ export function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <Bell className="h-5 w-5" />
+                <BellIcon className="h-5 w-5" />
                 ملخص الحساب
               </CardTitle>
             </CardHeader>
@@ -255,13 +263,13 @@ export function AccountPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
-                <LogOut className="h-5 w-5 text-red-600" />
+                <SignOutIcon className="h-5 w-5 text-red-600" />
                 إجراءات سريعة
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-2">
               <Button variant="outline" className="w-full justify-start" onClick={handleLogoutClick}>
-                <LogOut className="h-4 w-4 mr-2" />
+                <SignOutIcon className="h-4 w-4 mr-2" />
                 تسجيل الخروج
               </Button>
             </CardContent>

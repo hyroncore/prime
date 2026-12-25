@@ -1,5 +1,6 @@
-import { Moon, Sun, Bell, LogOut, User } from 'lucide-react'
+import { BellIcon, MoonIcon, SignOutIcon, SunIcon, UserIcon } from '@phosphor-icons/react'
 import { NotificationsPopover } from '@/components/NotificationsPopover'
+import { SidebarTrigger, useSidebar } from '@/components/ui/sidebar'
 import { Avatar, AvatarFallback } from '@/components/ui-legacy/avatar'
 import {
   DropdownMenu,
@@ -25,8 +26,11 @@ export function Header() {
   const setTheme = useSettingsStore((s) => s.setTheme)
   const user = useAuthStore((s) => s.user)
   const logout = useAuthStore((s) => s.logout)
+  const { state, isMobile, openMobile } = useSidebar()
 
   const isDark = themeIsDark(theme)
+  const sidebarExpanded = isMobile ? openMobile : state === 'expanded'
+  const sidebarLabel = sidebarExpanded ? 'طي القائمة الجانبية' : 'فتح القائمة الجانبية'
 
   // Company switcher state
   const [companies, setCompanies] = useState<CompanyDto[]>([])
@@ -124,14 +128,14 @@ export function Header() {
                 {user.role === 'Admin' ? 'مسؤول النظام' : 'مستخدم'}
               </p>
             </div>
-            <User className="h-4 w-4 text-muted-foreground hidden sm:block" />
+            <UserIcon className="h-4 w-4 text-muted-foreground hidden sm:block" />
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56 p-1">
           <DropdownMenuLabel className="px-3 py-2">
             <div className="flex items-center gap-2">
               <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-                <User className="h-4 w-4 text-primary" />
+                <UserIcon className="h-4 w-4 text-primary" />
               </div>
               <div>
                 <p className="text-sm font-semibold">{user.displayName}</p>
@@ -152,7 +156,7 @@ export function Header() {
             onClick={handleLogout}
             className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/20"
           >
-            <LogOut className="h-4 w-4" />
+            <SignOutIcon className="h-4 w-4" />
             خروج
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -164,9 +168,10 @@ export function Header() {
     <header className="sticky top-0 z-40 flex items-center justify-between gap-4 border-b border-border bg-background/95 px-6 py-3 backdrop-blur-sm print:hidden">
       {/* System name - left side */}
       <div className="flex items-center gap-3">
+        <SidebarTrigger aria-label={sidebarLabel} title={sidebarLabel} />
         <div className="flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10">
-            <Bell className="h-4 w-4 text-primary" />
+            <BellIcon className="h-4 w-4 text-primary" />
           </div>
           <div>
             <p className="text-sm font-bold text-foreground">نظام تتبع طلبات الشراء</p>
@@ -186,7 +191,7 @@ export function Header() {
           aria-label={isDark ? 'الوضع الفاتح' : 'الوضع الداكن'}
           className="flex h-10 w-10 items-center justify-center rounded-xl bg-muted/30 text-muted-foreground transition-all hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
-          {isDark ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+          {isDark ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
         </button>
 
         {/* User Menu */}

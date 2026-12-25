@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Bell, CheckCheck } from 'lucide-react'
+import { BellIcon, ChecksIcon } from '@phosphor-icons/react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui-legacy/popover'
 import { formatRelativeTime, NOTIFICATION_META } from '@/lib/format'
 import type { NotificationDto } from '@/lib/types'
@@ -26,7 +26,7 @@ export function NotificationsPopover() {
           aria-label="الإشعارات"
           className="relative flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-muted/30 transition-colors hover:bg-muted/70"
         >
-          <Bell className="h-4 w-4" />
+          <BellIcon className="h-4 w-4" />
           {unread > 0 && (
             <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-black text-white tabular-nums">
               {unread > 99 ? '99+' : unread}
@@ -42,7 +42,7 @@ export function NotificationsPopover() {
               onClick={() => void markAllRead()}
               className="flex items-center gap-1.5 text-[11px] font-bold text-primary transition-colors hover:underline"
             >
-              <CheckCheck className="h-3.5 w-3.5" />
+              <ChecksIcon className="h-3.5 w-3.5" />
               تحديد الكل كمقروء
             </button>
           )}
