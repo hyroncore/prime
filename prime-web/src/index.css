@@ -1,35 +1,11 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 @plugin "tailwindcss-animate";
 @config "../tailwind.config.js";
 @custom-variant dark (&:is(.dark *));
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Light.woff2') format('woff2');
-  font-weight: 300;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'Dubai';
-  src: url('/fonts/Dubai-Bold.woff2') format('woff2');
-  font-weight: 600 900;
-  font-display: swap;
-}
 
 @font-face {
   font-family: "Inter Digits";
@@ -103,7 +79,7 @@
   --animate-toast-error-even: toast-error-even 0.28s cubic-bezier(0.5, 1, 0.89, 1);
   --font-heading: var(--font-sans);
   --font-mono: "Inter Digits", ui-monospace, monospace;
-  --font-sans: "Inter Digits", "Dubai", sans-serif;
+  --font-sans: "Inter Digits", "IBM Plex Sans Arabic", sans-serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
   --color-sidebar-primary: var(--sidebar-primary);

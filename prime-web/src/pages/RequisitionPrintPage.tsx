@@ -6,8 +6,6 @@ import { api } from '@/lib/api'
 import { formatDate, formatDateTime } from '@/lib/format'
 import type { RequisitionDto } from '@/lib/types'
 
-const DOC_FONT = '"Cascadia Code"'
-
 export function RequisitionPrintPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
@@ -30,7 +28,7 @@ export function RequisitionPrintPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <p className="text-sm font-black">{error}</p>
+        <p className="text-sm font-bold">{error}</p>
         <Button
           onClick={() => navigate('/requisitions')}
           className="mt-5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
@@ -66,11 +64,7 @@ export function RequisitionPrintPage() {
   ]
 
   return (
-    <div
-      dir="rtl"
-      className="mx-auto w-full max-w-2xl print:px-10 print:pt-10 print:pb-16"
-      style={{ fontFamily: DOC_FONT }}
-    >
+    <div dir="rtl" className="mx-auto w-full max-w-2xl font-sans print:px-10 print:pt-10 print:pb-16">
       <div className="mb-8 flex items-center justify-between print:hidden">
         <p className="text-xs text-muted-foreground">
           معاينة المختصر — ستفتح نافذة الطباعة عند الضغط على طباعة

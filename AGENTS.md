@@ -96,7 +96,7 @@ Small single-layer fixes need no plan.
 
 - The UI is moving to coss ui (Base UI, Tailwind v4). Follow `DESIGN_UI_GUIDELINES.md`.
 - Icons: Phosphor only (`@phosphor-icons/react`). Replace `lucide-react` imports in added coss files.
-- Fonts: Dubai for text, Inter for digits.
+- Fonts: IBM Plex Sans Arabic for text, Inter for digits. Keep `"Inter Digits"` first in `--font-sans`. IBM Plex Sans Arabic has no weight above 700: use `font-bold`, not `font-black`/`font-extrabold`, in migrated screens.
 - Status badges keep the previous Prime look.
 - Until a screen is migrated, keep it working as is. Do not mix old and new primitives in one screen.
 - Dependency changes required by this migration are approved; list them in your summary.
