@@ -1,5 +1,5 @@
-import { Button } from '@/components/ui/button';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui-legacy/button';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui-legacy/table';
 import { StatusBadge } from '@/components/StatusBadge';
 import { formatDateShort, getUrgencyMeta } from '@/lib/format';
 import { useAppStore } from '@/store/useAppStore';

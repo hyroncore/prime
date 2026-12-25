@@ -1,9 +1,9 @@
 import { useSearchParams } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Calendar } from '@/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Button } from '@/components/ui-legacy/button';
+import { Input } from '@/components/ui-legacy/input';
+import { Calendar } from '@/components/ui-legacy/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui-legacy/popover';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui-legacy/select';
 import { formatDate, toDateKey } from '@/lib/format';
 import { useAppStore } from '@/store/useAppStore';
 import type { WorkflowFilters } from './workflowTypes';

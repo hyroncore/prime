@@ -8,7 +8,7 @@ import { WorkflowEmptyState } from '@/components/workflow/WorkflowEmptyState';
 import { WorkflowPagination } from '@/components/workflow/WorkflowPagination';
 import { WorkflowActionType } from '@/components/workflow/workflowTypes';
 import { useToast } from '@/hooks/use-toast';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui-legacy/button';
 
 export function WorkflowPage() {
   const {

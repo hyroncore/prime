@@ -1,4 +1,4 @@
-import { Badge } from '@/components/ui/badge'
+import { Badge } from '@/components/ui-legacy/badge'
 import { STATUS_META } from '@/lib/format'
 import type { RequisitionStatus } from '@/lib/types'
 

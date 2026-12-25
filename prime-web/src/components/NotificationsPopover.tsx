@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Bell, CheckCheck } from 'lucide-react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui-legacy/popover'
 import { formatRelativeTime, NOTIFICATION_META } from '@/lib/format'
 import type { NotificationDto } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'

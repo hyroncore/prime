@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
-import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Textarea } from '@/components/ui-legacy/textarea';
+import { Button } from '@/components/ui-legacy/button';
+import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui-legacy/alert-dialog';
 import { WorkflowActionType, ACTION_LABELS } from './workflowTypes';
 
 interface WorkflowActionDialogProps {

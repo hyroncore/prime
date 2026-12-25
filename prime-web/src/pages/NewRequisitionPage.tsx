@@ -2,8 +2,8 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { ar } from 'date-fns/locale'
-import { Button } from '@/components/ui/button'
-import { Calendar } from '@/components/ui/calendar'
+import { Button } from '@/components/ui-legacy/button'
+import { Calendar } from '@/components/ui-legacy/calendar'
 import {
   Form,
   FormControl,
@@ -12,18 +12,18 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
-} from '@/components/ui/form'
-import { Input } from '@/components/ui/input'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+} from '@/components/ui-legacy/form'
+import { Input } from '@/components/ui-legacy/input'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui-legacy/popover'
 import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-} from '@/components/ui/select'
-import { Separator } from '@/components/ui/separator'
-import { Textarea } from '@/components/ui/textarea'
+} from '@/components/ui-legacy/select'
+import { Separator } from '@/components/ui-legacy/separator'
+import { Textarea } from '@/components/ui-legacy/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
 import { useFileDropzone } from '@/hooks/useFileDropzone'

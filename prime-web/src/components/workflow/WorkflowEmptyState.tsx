@@ -1,4 +1,4 @@
-import { Button } from '@/components/ui/button';
+import { Button } from '@/components/ui-legacy/button';
 import { TabKey, EMPTY_MESSAGES } from './workflowTypes';
 
 interface WorkflowEmptyStateProps {

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { Separator } from '@/components/ui/separator'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
+import { Button } from '@/components/ui-legacy/button'
+import { Separator } from '@/components/ui-legacy/separator'
+import { Skeleton } from '@/components/ui-legacy/skeleton'
+import { Textarea } from '@/components/ui-legacy/textarea'
 import { StatusBadge } from '@/components/StatusBadge'
 import {
   AlertDialog,
@@ -12,7 +12,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+} from '@/components/ui-legacy/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
 import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'

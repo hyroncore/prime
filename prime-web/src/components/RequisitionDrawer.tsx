@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom'
-import { Separator } from '@/components/ui/separator'
-import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
+import { Separator } from '@/components/ui-legacy/separator'
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui-legacy/sheet'
 import { StatusBadge } from '@/components/StatusBadge'
 import { api } from '@/lib/api'
 import {

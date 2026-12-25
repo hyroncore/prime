@@ -3,7 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
-import { DirectionProvider } from './components/ui/direction'
+import { DirectionProvider } from './components/ui-legacy/direction'
 import { applyTheme, SETTINGS_STORAGE_KEY, type ThemePreference } from './store/useSettingsStore'
 import './index.css'
 

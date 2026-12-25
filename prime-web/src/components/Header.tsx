@@ -1,6 +1,6 @@
 import { Moon, Sun, Bell, LogOut, User } from 'lucide-react'
 import { NotificationsPopover } from '@/components/NotificationsPopover'
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Avatar, AvatarFallback } from '@/components/ui-legacy/avatar'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,7 +8,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu'
+} from '@/components/ui-legacy/dropdown-menu'
 import { useAuthStore } from '@/store/useAuthStore'
 import { applyTheme, themeIsDark, useSettingsStore } from '@/store/useSettingsStore'
 import { api } from '@/lib/api'
