@@ -47,69 +47,6 @@
 }
 
 @layer base {
-  :root {
-    --background: 210 40% 98%;
-    --foreground: 213 32% 14%;
-
-    --card: 0 0% 100%;
-    --card-foreground: 213 32% 14%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 213 32% 14%;
-
-    --primary: 212 29% 36%;
-    --primary-foreground: 0 0% 100%;
-
-    --secondary: 210 30% 94%;
-    --secondary-foreground: 212 29% 36%;
-
-    --muted: 210 25% 95%;
-    --muted-foreground: 213 15% 45%;
-
-    --accent: 210 25% 94%;
-    --accent-foreground: 212 29% 36%;
-
-    --destructive: 0 72% 51%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 212 18% 86%;
-    --border-hover: 212 22% 78%;
-    --input: 212 18% 86%;
-    --ring: 212 29% 36%;
-
-    --radius: 0.5rem;
-  }
-
-  .dark {
-    --background: 213 32% 10%;
-    --foreground: 210 25% 96%;
-
-    --card: 213 30% 13%;
-    --card-foreground: 210 25% 96%;
-
-    --popover: 213 30% 13%;
-    --popover-foreground: 210 25% 96%;
-
-    --primary: 212 35% 62%;
-    --primary-foreground: 213 32% 10%;
-
-    --secondary: 213 25% 20%;
-    --secondary-foreground: 210 25% 96%;
-
-    --muted: 213 25% 20%;
-    --muted-foreground: 212 15% 65%;
-
-    --accent: 213 25% 20%;
-    --accent-foreground: 210 25% 96%;
-
-    --destructive: 0 62% 45%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 213 22% 24%;
-    --border-hover: 213 22% 34%;
-    --input: 213 22% 24%;
-    --ring: 212 35% 62%;
-  }
   * {
     @apply border-border outline-ring/50;
   }
