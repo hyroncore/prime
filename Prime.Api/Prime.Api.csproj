@@ -4,6 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>prime-api-7f3c1a94-2b6e-4d58-9c07-e1a4b8d5f260</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

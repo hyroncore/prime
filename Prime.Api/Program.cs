@@ -45,7 +45,13 @@ builder.Services.AddControllers()
 builder.Services.AddHealthChecks();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var jwtKey = jwtSection["Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured");
+var jwtKey = jwtSection["Key"];
+if (string.IsNullOrWhiteSpace(jwtKey))
+{
+    throw new InvalidOperationException(
+        "Jwt:Key is not configured. Set it with 'dotnet user-secrets set \"Jwt:Key\" \"<value>\"' for local " +
+        "development, or provide the Jwt__Key environment variable in production. There is no default key.");
+}
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
