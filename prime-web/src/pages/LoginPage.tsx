@@ -1,5 +1,23 @@
 import { useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon, WarningCircleIcon } from '@phosphor-icons/react'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardPanel,
+  CardTitle,
+} from '@/components/ui/card'
+import { Field, FieldLabel } from '@/components/ui/field'
+import { Form } from '@/components/ui/form'
+import { Input } from '@/components/ui/input'
+import {
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+} from '@/components/ui/input-group'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
 
@@ -22,11 +40,7 @@ export function LoginPage() {
     setError(null)
     try {
       await login(username.trim(), password)
-      toast({
-        title: 'تم تسجيل الدخول بنجاح',
-        className:
-          'border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/60 dark:text-green-300',
-      })
+      toast({ title: 'تم تسجيل الدخول بنجاح' })
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول')
     } finally {
@@ -35,75 +49,71 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 px-4">
-      <div className="w-full max-w-sm rounded-xl border border-border bg-background p-8 shadow-sm">
-        <div className="mb-8 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <span className="text-xl font-black text-primary-foreground">P</span>
-          </div>
-          <h1 className="text-xl font-black tracking-tight text-primary">Prime</h1>
-          <p className="mt-1 text-xs font-semibold text-muted-foreground">
-            نظام تتبع طلبات الشراء — تسجيل الدخول
-          </p>
-        </div>
+    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
+      <Card
+        className="w-full max-w-sm"
+        render={<Form onSubmit={handleSubmit} />}
+      >
+        <CardHeader>
+          <CardTitle>Prime</CardTitle>
+          <CardDescription>نظام تتبع طلبات الشراء — تسجيل الدخول</CardDescription>
+        </CardHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="login-username" className="mb-1.5 block text-xs font-bold">
-              اسم المستخدم
-            </label>
-            <input
-              id="login-username"
+        <CardPanel className="flex flex-col gap-4">
+          <Field>
+            <FieldLabel>اسم المستخدم</FieldLabel>
+            <Input
               dir="ltr"
               autoComplete="username"
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="username"
-              className="h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-semibold transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
             />
-          </div>
+          </Field>
 
-          <div>
-            <label htmlFor="login-password" className="mb-1.5 block text-xs font-bold">
-              كلمة المرور
-            </label>
-            <div className="relative">
-              <input
-                id="login-password"
-                dir="ltr"
+          <Field>
+            <FieldLabel>كلمة المرور</FieldLabel>
+            <InputGroup dir="ltr">
+              <InputGroupInput
                 type={showPassword ? 'text' : 'password'}
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="h-10 w-full rounded-lg border border-border bg-background pr-10 pl-3 text-sm font-semibold transition-colors focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground transition-colors hover:text-foreground"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
+              <InputGroupAddon align="inline-end">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
+                >
+                  {showPassword ? <EyeSlashIcon /> : <EyeIcon />}
+                </Button>
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
 
           {error && (
-            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-400">
-              {error}
-            </p>
+            <Alert variant="error">
+              <WarningCircleIcon />
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
           )}
+        </CardPanel>
 
-          <button
+        <CardFooter>
+          <Button
             type="submit"
+            className="w-full"
+            loading={busy}
             disabled={busy}
-            className="w-full rounded-lg bg-primary py-2.5 text-sm font-black text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {busy ? 'جارٍ تسجيل الدخول...' : 'دخول'}
-          </button>
-        </form>
-      </div>
+          </Button>
+        </CardFooter>
+      </Card>
     </div>
   )
 }
