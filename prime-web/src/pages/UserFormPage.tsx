@@ -269,7 +269,7 @@ export function UserFormPage() {
                         {USER_EDIT_FORM_TEXT.active}
                       </FormLabel>
                       <FormControl>
-                        <div className="flex min-h-11 items-center justify-between gap-4">
+                        <div className="flex min-h-9 items-center justify-between gap-4 sm:min-h-8">
                           <div className="space-y-1">
                             <p className="text-sm font-semibold">
                               {field.value
