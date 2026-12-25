@@ -373,7 +373,7 @@ export function AdminDashboardPage() {
               onClick={() => void handleExportBackup()}
               disabled={exportingBackup}
               aria-busy={exportingBackup}
-              className="min-h-11 w-full sm:w-auto sm:min-w-48"
+              className="w-full sm:w-auto sm:min-w-48"
             >
               {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'إنشاء وتنزيل نسخة'}
             </Button>

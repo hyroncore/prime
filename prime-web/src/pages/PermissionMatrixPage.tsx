@@ -194,7 +194,7 @@ export function PermissionMatrixPage() {
                               <span className="font-medium text-sm">
                                 {perm.key}
                               </span>
-                              <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
+                              <p className="text-xs text-muted-foreground truncate">{perm.description}</p>
                             </div>
                           </label>
                         )
@@ -348,7 +348,7 @@ function UserPermissionEditor() {
                       <span className="font-medium text-sm">
                         {perm.key}
                       </span>
-                      <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
+                      <p className="text-xs text-muted-foreground truncate">{perm.description}</p>
                     </div>
                   </label>
                 )

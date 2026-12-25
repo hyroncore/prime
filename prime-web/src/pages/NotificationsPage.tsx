@@ -94,7 +94,7 @@ export function NotificationsPage() {
           variant="outline"
           onClick={() => void markAllRead()}
           disabled={busy || unreadCount === 0}
-          className="min-h-11"
+          
         >
           تحديد الكل كمقروء
         </Button>

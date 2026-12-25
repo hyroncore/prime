@@ -60,7 +60,7 @@ export function WorkflowPage() {
           onClick={() => void refresh()}
           disabled={loading}
           aria-busy={loading}
-          className="h-11 min-w-24 font-semibold"
+          className="min-w-24 font-semibold"
         >
           {loading ? 'جارٍ التحديث…' : 'تحديث'}
         </Button>
@@ -75,7 +75,7 @@ export function WorkflowPage() {
               variant="ghost"
               onClick={() => void refresh()}
               disabled={loading}
-              className="h-11 font-semibold"
+              className="font-semibold"
             >
               إعادة المحاولة
             </Button>

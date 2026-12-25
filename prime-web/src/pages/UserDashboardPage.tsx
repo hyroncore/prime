@@ -45,7 +45,7 @@ function DashboardSkeleton() {
           <Skeleton className="h-8 w-52 rounded-lg" />
           <Skeleton className="h-4 w-64 rounded-lg" />
         </div>
-        <Skeleton className="h-11 w-36 rounded-lg" />
+        <Skeleton className="h-9 sm:h-8 w-36 rounded-lg" />
       </header>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-busy="true">
         {Array.from({ length: 5 }, (_, index) => (
@@ -211,7 +211,7 @@ export function UserDashboardPage() {
           </p>
         </div>
         {user?.role === 'User' && canCreateRequest && (
-          <Button type="button" onClick={() => navigate('/requisitions/new')} className="min-h-11 w-full sm:w-auto">
+          <Button type="button" onClick={() => navigate('/requisitions/new')} className="w-full sm:w-auto">
             إنشاء طلب جديد
           </Button>
         )}
@@ -263,7 +263,7 @@ export function UserDashboardPage() {
                 تظهر هنا الطلبات التي تحتاج إلى عمل منك، ولا تشمل ما ينتظر العميل أو المدير.
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} className="min-h-10">
+            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} >
               عرض الكل
             </Button>
           </CardHeader>
@@ -317,7 +317,7 @@ export function UserDashboardPage() {
               <CardTitle id="my-requests-overview-title" className="text-base">ملخص طلباتي</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">الأحدث تحديثاً من بين طلباتك</p>
             </div>
-            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} className="min-h-10">
+            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} >
               جميع الطلبات
             </Button>
           </CardHeader>
@@ -416,7 +416,7 @@ export function UserDashboardPage() {
                   {notificationUnread > 0 ? `${numberFormatter.format(notificationUnread)} إشعار غير مقروء` : 'لا توجد إشعارات غير مقروءة'}
                 </p>
               </div>
-              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} className="min-h-10">
+              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} >
                 كل الإشعارات
               </Button>
             </CardHeader>

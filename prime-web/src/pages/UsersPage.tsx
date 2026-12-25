@@ -197,7 +197,7 @@ export function UsersPage() {
             <Skeleton className="mb-2 h-8 w-48 rounded-lg" />
             <Skeleton className="h-4 w-64 rounded-lg" />
           </div>
-          <Skeleton className="h-11 w-32 rounded-lg" />
+          <Skeleton className="h-9 sm:h-8 w-32 rounded-lg" />
         </header>
         <section
           aria-label="ملخص المستخدمين"
@@ -214,11 +214,11 @@ export function UsersPage() {
           <Card className="overflow-hidden shadow-none">
             <CardContent className="space-y-3 p-5">
               <Skeleton className="h-4 w-36 rounded" />
-              <Skeleton className="h-11 w-full rounded-lg" />
+              <Skeleton className="h-9 sm:h-8 w-full rounded-lg" />
             </CardContent>
             <div className="space-y-3 border-t border-border/70 p-5">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-11 w-full rounded-lg" />
+                <Skeleton key={i} className="h-9 sm:h-8 w-full rounded-lg" />
               ))}
             </div>
           </Card>
@@ -239,7 +239,7 @@ export function UsersPage() {
         <Button
           type="button"
           onClick={() => navigate('/users/new')}
-          className="min-h-11 w-full sm:w-auto"
+          className="w-full sm:w-auto"
         >
           إضافة مستخدم
         </Button>
@@ -300,7 +300,7 @@ export function UsersPage() {
                   setPage(1)
                 }}
                 placeholder="ابحث بالاسم أو اسم المستخدم أو الدور..."
-                className="min-h-11 w-full text-sm"
+                className="w-full text-sm"
               />
             </div>
             <p className="text-xs text-muted-foreground sm:pb-3">
@@ -345,11 +345,11 @@ export function UsersPage() {
                       <button
                         type="button"
                         onClick={() => handleSort(col.key)}
-                        className="inline-flex min-h-11 items-center gap-2 text-start text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-2 text-start text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {col.label}
                         {sortKey === col.key && sortDir && (
-                          <span className="text-[10px] font-medium">
+                          <span className="text-xs font-medium">
                             {sortDir === 'asc' ? 'تصاعدي' : 'تنازلي'}
                           </span>
                         )}
@@ -405,7 +405,7 @@ export function UsersPage() {
                           <DropdownMenuTrigger asChild>
                             <button
                               aria-label={`إجراءات المستخدم ${user.username}`}
-                              className="min-h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+                              className="rounded-md px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
                             >
                               إجراءات
                             </button>
@@ -455,7 +455,7 @@ export function UsersPage() {
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="min-h-11 px-3 text-sm"
+                  className="px-3 text-sm"
                 >
                   السابق
                 </Button>
@@ -467,7 +467,7 @@ export function UsersPage() {
                   variant="outline"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="min-h-11 px-3 text-sm"
+                  className="px-3 text-sm"
                 >
                   التالي
                 </Button>
@@ -513,7 +513,7 @@ export function UsersPage() {
                 placeholder="8 أحرف على الأقل"
                 aria-invalid={Boolean(resetError)}
                 aria-describedby={resetError ? 'reset-user-password-error' : undefined}
-                className="min-h-11 text-sm"
+                className="text-sm"
               />
             </div>
 
@@ -532,7 +532,7 @@ export function UsersPage() {
                 type="submit"
                 disabled={resetBusy}
                 aria-busy={resetBusy}
-                className="min-h-11 w-full min-[480px]:w-auto"
+                className="w-full min-[480px]:w-auto"
               >
                 {resetBusy ? 'جارٍ الحفظ...' : 'إعادة التعيين'}
               </Button>
@@ -541,7 +541,7 @@ export function UsersPage() {
                 variant="ghost"
                 onClick={() => setResetTarget(null)}
                 disabled={resetBusy}
-                className="min-h-11 w-full min-[480px]:w-auto"
+                className="w-full min-[480px]:w-auto"
               >
                 إلغاء
               </Button>
@@ -581,7 +581,7 @@ export function UsersPage() {
               onClick={() => void handleDelete()}
               disabled={deleteBusy}
               aria-busy={deleteBusy}
-              className="min-h-11 w-full sm:w-auto"
+              className="w-full sm:w-auto"
             >
               {deleteBusy ? 'جارٍ الحذف...' : 'حذف المستخدم'}
             </Button>
@@ -589,7 +589,7 @@ export function UsersPage() {
               variant="outline"
               onClick={() => setDeleteTarget(null)}
               disabled={deleteBusy}
-              className="min-h-11 w-full sm:w-auto"
+              className="w-full sm:w-auto"
             >
               إلغاء
             </Button>

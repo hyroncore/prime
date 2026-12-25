@@ -27,7 +27,7 @@ export function Header() {
         aria-expanded={sidebarOpen}
         aria-controls="app-sidebar"
         title={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
-        className="min-h-10 shrink-0 rounded-lg px-3 lg:hidden"
+        className="shrink-0 rounded-lg px-3 lg:hidden"
       >
         {sidebarOpen ? 'إغلاق' : 'القائمة'}
       </Button>

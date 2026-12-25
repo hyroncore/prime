@@ -17,7 +17,7 @@ export function WorkflowEmptyState({ tab, hasFilters, onClearFilters }: Workflow
           : 'ستظهر الطلبات هنا عند انتقالها إلى هذه المرحلة.'}
       </p>
       {hasFilters && (
-        <Button type="button" variant="ghost" onClick={onClearFilters} className="h-11 text-xs font-semibold">
+        <Button type="button" variant="ghost" onClick={onClearFilters} className="text-xs font-semibold">
           مسح عوامل التصفية
         </Button>
       )}

@@ -192,7 +192,7 @@ export function RequisitionEditPage() {
           type="button"
           variant="ghost"
           onClick={() => navigate(`/requisitions/${requisitionId}`)}
-          className="min-h-11 px-2 text-xs font-bold text-muted-foreground"
+          className="px-2 text-xs font-bold text-muted-foreground"
         >
           رجوع
         </Button>
@@ -225,7 +225,7 @@ export function RequisitionEditPage() {
           className="space-y-8"
         >
           <section className="space-y-4">
-            <p className="text-[11px] font-bold text-muted-foreground tracking-wide">
+            <p className="text-xs font-bold text-muted-foreground tracking-wide">
               العميل والقسم
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -249,7 +249,7 @@ export function RequisitionEditPage() {
                             : String(value ?? '')
                         }}
                       >
-                        <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
+                        <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm">
                           <Select.Value placeholder="اختر المصنع" />
                         </Select.Trigger>
                         <Select.Portal>
@@ -295,7 +295,7 @@ export function RequisitionEditPage() {
                             : String(value ?? '')
                         }}
                       >
-                        <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
+                        <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm">
                           <Select.Value placeholder="اختر القسم" />
                         </Select.Trigger>
                         <Select.Portal>
@@ -325,7 +325,7 @@ export function RequisitionEditPage() {
           <Separator />
 
           <section className="space-y-4">
-            <p className="text-[11px] font-bold text-muted-foreground tracking-wide">
+            <p className="text-xs font-bold text-muted-foreground tracking-wide">
               تفاصيل الطلب
             </p>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -343,7 +343,7 @@ export function RequisitionEditPage() {
                         {...field}
                         placeholder="مثال: SL75-2026"
                         dir="ltr"
-                        className="h-11 text-sm text-left"
+                        className="text-sm text-left"
                       />
                     </FormControl>
                     <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
@@ -364,14 +364,14 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex  w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >
                             <span dir="ltr" className="text-start tabular-nums">
                               {toDateKey(field.value)}
                             </span>
-                            <span className="text-[10px] font-bold text-muted-foreground">▾</span>
+                            <span className="text-xs font-bold text-muted-foreground">▾</span>
                           </button>
                         </FormControl>
                       </PopoverTrigger>
@@ -407,7 +407,7 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex  w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >
@@ -418,7 +418,7 @@ export function RequisitionEditPage() {
                             ) : (
                               <span>اختر التاريخ</span>
                             )}
-                            <span className="text-[10px] font-bold text-muted-foreground">▾</span>
+                            <span className="text-xs font-bold text-muted-foreground">▾</span>
                           </button>
                         </FormControl>
                       </PopoverTrigger>
@@ -450,7 +450,7 @@ export function RequisitionEditPage() {
                       <Input
                         {...field}
                         placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
-                        className="h-11 text-sm"
+                        className="text-sm"
                       />
                     </FormControl>
                     <FormMessage />
@@ -489,7 +489,7 @@ export function RequisitionEditPage() {
               type="submit"
               disabled={submitting}
               aria-busy={submitting}
-              className="min-h-11 w-full text-xs font-bold sm:w-auto sm:px-10"
+              className="w-full text-xs font-bold sm:w-auto sm:px-10"
             >
               {submitting ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}
             </Button>
@@ -498,7 +498,7 @@ export function RequisitionEditPage() {
               variant="ghost"
               onClick={() => navigate(`/requisitions/${requisitionId}`)}
               disabled={submitting}
-              className="min-h-11 w-full text-xs font-bold sm:w-auto"
+              className="w-full text-xs font-bold sm:w-auto"
             >
               إلغاء
             </Button>

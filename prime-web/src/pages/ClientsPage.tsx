@@ -163,7 +163,7 @@ export function ClientsPage() {
             <Skeleton className="h-8 w-48 rounded-lg" />
             <Skeleton className="h-4 w-64 rounded-lg" />
           </div>
-          <Skeleton className="h-11 w-36 rounded-lg" />
+          <Skeleton className="h-9 sm:h-8 w-36 rounded-lg" />
         </header>
         <div className="grid gap-4 sm:grid-cols-3">
           {metrics.map((metric) => (
@@ -195,7 +195,7 @@ export function ClientsPage() {
         {canManagePlants && (
           <Button
             onClick={() => navigate('/clients/new')}
-            className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
+            className="bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
           >
             إضافة مصنع
           </Button>
@@ -246,7 +246,7 @@ export function ClientsPage() {
           value={searchTerm}
           onChange={(event) => setSearchTerm(event.target.value)}
           placeholder="ابحث باسم الشركة أو المصنع أو الكود..."
-          className="h-11 w-full text-sm sm:max-w-md"
+          className="w-full text-sm sm:max-w-md"
         />
         {clientFilter && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-s-2 border-primary ps-3">
@@ -257,7 +257,7 @@ export function ClientsPage() {
               type="button"
               variant="ghost"
               onClick={clearCompanyFilter}
-              className="min-h-10 px-2 text-xs font-semibold text-muted-foreground"
+              className="px-2 text-xs font-semibold text-muted-foreground"
             >
               إزالة التصفية
             </Button>
@@ -279,7 +279,7 @@ export function ClientsPage() {
                 type="button"
                 variant="outline"
                 onClick={openClientDialog}
-                className="min-h-10 text-xs font-semibold"
+                className="text-xs font-semibold"
               >
                 إضافة شركة
               </Button>
@@ -292,20 +292,20 @@ export function ClientsPage() {
             <Table className="min-w-[620px]">
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     الشركة
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     الكود
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-center text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-center text-xs font-bold tracking-wider text-muted-foreground">
                     المصانع
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     مسؤول التواصل
                   </TableHead>
                   {isAdmin && (
-                    <TableHead className="h-10 px-4 text-center text-[11px] font-bold tracking-wider text-muted-foreground">
+                    <TableHead className="h-10 px-4 text-center text-xs font-bold tracking-wider text-muted-foreground">
                       إجراءات
                     </TableHead>
                   )}
@@ -345,7 +345,7 @@ export function ClientsPage() {
                               type="button"
                               variant="ghost"
                               onClick={() => openClientEditDialog(company)}
-                              className="min-h-10 px-3 text-xs font-semibold"
+                              className="px-3 text-xs font-semibold"
                             >
                               تعديل
                             </Button>
@@ -356,7 +356,7 @@ export function ClientsPage() {
                                 setCompanyDeleteTarget(company.id)
                                 setCompanyDeleteError(null)
                               }}
-                              className="min-h-10 px-3 text-xs font-semibold text-destructive hover:text-destructive"
+                              className="px-3 text-xs font-semibold text-destructive hover:text-destructive"
                             >
                               حذف
                             </Button>
@@ -388,23 +388,23 @@ export function ClientsPage() {
               <caption className="sr-only">المصانع مرتبة حسب الشركة واسم المصنع والكود</caption>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     الشركة
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     المصنع
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-xs font-bold tracking-wider text-muted-foreground">
                     الكود
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-center text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-center text-xs font-bold tracking-wider text-muted-foreground">
                     طلبات مفتوحة
                   </TableHead>
-                  <TableHead className="h-10 px-4 text-center text-[11px] font-bold tracking-wider text-muted-foreground">
+                  <TableHead className="h-10 px-4 text-center text-xs font-bold tracking-wider text-muted-foreground">
                     إجمالي الطلبات
                   </TableHead>
                   {(canManagePlants || isAdmin) && (
-                    <TableHead className="h-10 px-4 text-center text-[11px] font-bold tracking-wider text-muted-foreground">
+                    <TableHead className="h-10 px-4 text-center text-xs font-bold tracking-wider text-muted-foreground">
                       إجراءات
                     </TableHead>
                   )}
@@ -428,7 +428,7 @@ export function ClientsPage() {
                       {!search && !clientFilter && canManagePlants && (
                         <Button
                           onClick={() => navigate('/clients/new')}
-                          className="mt-4 h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
+                          className="mt-4 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90"
                         >
                           إضافة مصنع
                         </Button>
@@ -461,7 +461,7 @@ export function ClientsPage() {
                                 type="button"
                                 variant="ghost"
                                 onClick={() => openPlantDialog(plant)}
-                                className="min-h-10 px-3 text-xs font-semibold"
+                                className="px-3 text-xs font-semibold"
                               >
                                 تعديل
                               </Button>
@@ -474,7 +474,7 @@ export function ClientsPage() {
                                   setDeleteTarget(plant.id)
                                   setDeleteError(null)
                                 }}
-                                className="min-h-10 px-3 text-xs font-semibold text-destructive hover:text-destructive"
+                                className="px-3 text-xs font-semibold text-destructive hover:text-destructive"
                               >
                                 حذف
                               </Button>
@@ -515,7 +515,7 @@ export function ClientsPage() {
               variant="destructive"
               disabled={deleting}
               onClick={() => void handleDeletePlant()}
-              className="min-h-11 w-full text-xs font-bold"
+              className="w-full text-xs font-bold"
             >
               {deleting ? 'جارٍ الحذف...' : 'حذف المصنع'}
             </Button>
@@ -524,7 +524,7 @@ export function ClientsPage() {
               variant="outline"
               disabled={deleting}
               onClick={() => setDeleteTarget(null)}
-              className="min-h-11 w-full text-xs font-semibold"
+              className="w-full text-xs font-semibold"
             >
               إلغاء
             </Button>
@@ -554,7 +554,7 @@ export function ClientsPage() {
               variant="destructive"
               disabled={deletingCompany}
               onClick={() => void handleDeleteCompany()}
-              className="min-h-11 w-full text-xs font-bold"
+              className="w-full text-xs font-bold"
             >
               {deletingCompany ? 'جارٍ الحذف...' : 'حذف الشركة'}
             </Button>
@@ -563,7 +563,7 @@ export function ClientsPage() {
               variant="outline"
               disabled={deletingCompany}
               onClick={() => setCompanyDeleteTarget(null)}
-              className="min-h-11 w-full text-xs font-semibold"
+              className="w-full text-xs font-semibold"
             >
               إلغاء
             </Button>
