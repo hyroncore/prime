@@ -60,7 +60,7 @@ export function NotificationsMenu({ open, onOpenChange }: NotificationsMenuProps
               : HEADER_TEXT.notifications
           }
           title={HEADER_TEXT.notifications}
-          className="shrink-0 gap-2 rounded-lg px-2.5 sm:px-3"
+          className="min-h-10 shrink-0 gap-2 rounded-lg px-2.5 sm:px-3"
         >
           {unreadCount > 0 && (
             <span
@@ -85,7 +85,7 @@ export function NotificationsMenu({ open, onOpenChange }: NotificationsMenuProps
             variant="ghost"
             onClick={() => void markAllRead()}
             disabled={unreadCount === 0}
-            className="px-2 text-xs"
+            className="min-h-10 px-2 text-xs"
           >
             {HEADER_TEXT.markAllRead}
           </Button>

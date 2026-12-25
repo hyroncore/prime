@@ -147,7 +147,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           autoCapitalize="none"
                           spellCheck={false}
                           placeholder={USER_FORM_TEXT.usernamePlaceholder}
-                          className="text-sm"
+                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.usernameHint}</FormDescription>
@@ -168,7 +168,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           dir="auto"
                           autoComplete="name"
                           placeholder={USER_FORM_TEXT.displayNamePlaceholder}
-                          className="text-sm"
+                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.displayNameHint}</FormDescription>
@@ -191,7 +191,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             placeholder={USER_FORM_TEXT.passwordPlaceholder}
-                            className="pe-24 text-sm"
+                            className="h-11 pe-24 text-sm"
                           />
                         </FormControl>
                         <button
@@ -366,7 +366,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                 variant="ghost"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="w-full sm:w-auto"
+                className="min-h-11 w-full sm:w-auto"
               >
                 {USER_FORM_TEXT.cancel}
               </Button>
@@ -374,7 +374,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                 type="submit"
                 disabled={isSubmitting}
                 aria-busy={isSubmitting}
-                className="w-full sm:min-w-36 sm:w-auto"
+                className="min-h-11 w-full sm:min-w-36 sm:w-auto"
               >
                 {isSubmitting ? USER_FORM_TEXT.saving : USER_FORM_TEXT.save}
               </Button>

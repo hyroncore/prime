@@ -23,11 +23,11 @@ export function WorkflowTabs({ activeTab, onChange, counts }: WorkflowTabsProps)
           <TabsTrigger
             key={tab.key}
             value={tab.key}
-            className="gap-2 whitespace-normal px-2 text-xs font-semibold sm:text-sm"
+            className="min-h-11 gap-2 whitespace-normal px-2 text-xs font-semibold sm:text-sm"
           >
             <span>{tab.label}</span>
             {counts && (
-              <span className="min-w-6 rounded-full bg-muted px-1.5 py-0.5 text-xs font-bold tabular-nums text-muted-foreground">
+              <span className="min-w-6 rounded-full bg-muted px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-muted-foreground">
                 {counts[tab.key]}
               </span>
             )}

@@ -87,7 +87,7 @@ function DashboardSkeleton() {
           <Skeleton className="h-8 w-48 rounded-lg" />
           <Skeleton className="h-4 w-64 rounded-lg" />
         </div>
-        <Skeleton className="h-9 sm:h-8 w-36 rounded-lg" />
+        <Skeleton className="h-11 w-36 rounded-lg" />
       </header>
       <section aria-label="ملخص طلبات الفريق" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
@@ -178,7 +178,7 @@ export function ManagerDashboardPage() {
               onClick={() => void loadDashboard()}
               disabled={loading}
               aria-busy={loading}
-              
+              className="h-11"
             >
               {loading ? 'جارٍ التحديث…' : 'إعادة المحاولة'}
             </Button>
@@ -219,7 +219,7 @@ export function ManagerDashboardPage() {
         <Button
           type="button"
           onClick={() => navigate('/requisitions')}
-          className="bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+          className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
         >
           عرض جميع الطلبات
         </Button>
@@ -237,7 +237,7 @@ export function ManagerDashboardPage() {
               onClick={() => void loadDashboard()}
               disabled={loading}
               aria-busy={loading}
-              
+              className="h-11"
             >
               {loading ? 'جارٍ التحديث…' : 'إعادة المحاولة'}
             </Button>
@@ -296,7 +296,7 @@ export function ManagerDashboardPage() {
                 <div className="border-t border-border p-3">
                   <Button
                     variant="ghost"
-                    className="w-full"
+                    className="h-11 w-full"
                     render={<Link to="/requisitions" />}
                   >
                     عرض جميع الطلبات

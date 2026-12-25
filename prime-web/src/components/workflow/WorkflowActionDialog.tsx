@@ -102,7 +102,7 @@ export function WorkflowActionDialog({
               disabled={busy}
               aria-busy={busy}
               variant={variant}
-              className="w-full sm:w-auto"
+              className="h-11 w-full sm:w-auto"
             >
               {busy ? 'جارٍ الحفظ…' : label}
             </Button>
@@ -111,7 +111,7 @@ export function WorkflowActionDialog({
               variant="ghost"
               onClick={onClose}
               disabled={busy}
-              className="w-full sm:w-auto"
+              className="h-11 w-full sm:w-auto"
             >
               إلغاء
             </Button>

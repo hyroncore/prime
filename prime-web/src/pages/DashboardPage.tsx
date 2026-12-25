@@ -127,7 +127,7 @@ export function DashboardPage() {
                 key={i}
                 className="lg:border-e lg:border-border lg:px-8 lg:first:ps-0 lg:last:border-e-0"
               >
-                <p className="text-xs font-bold text-muted-foreground tracking-wide">
+                <p className="text-[11px] font-bold text-muted-foreground tracking-wide">
                   {stat.title}
                 </p>
                 <p
@@ -138,7 +138,7 @@ export function DashboardPage() {
                 >
                   {stat.value}
                 </p>
-                <p className="mt-1 text-xs text-muted-foreground font-medium">
+                <p className="mt-1 text-[11px] text-muted-foreground font-medium">
                   {stat.subtitle}
                 </p>
               </div>
@@ -146,7 +146,7 @@ export function DashboardPage() {
           </div>
 
           <div>
-            <p className="mb-2 text-xs font-bold text-muted-foreground tracking-wide">
+            <p className="mb-2 text-[11px] font-bold text-muted-foreground tracking-wide">
               توزيع الحالات
             </p>
             <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
@@ -172,10 +172,10 @@ export function DashboardPage() {
                     <span
                       className="inline-block h-2 w-2 rounded-full bg-primary"
                     />
-                    <span className="text-xs text-muted-foreground font-medium">
+                    <span className="text-[11px] text-muted-foreground font-medium">
                       {WORKFLOW_STATUS_META[status].label}
                     </span>
-                    <span className="text-xs font-bold tabular-nums">{count}</span>
+                    <span className="text-[11px] font-bold tabular-nums">{count}</span>
                   </div>
                 )
               })}
@@ -185,10 +185,10 @@ export function DashboardPage() {
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-10">
             <div className="xl:col-span-7">
               <div className="mb-3 flex items-baseline justify-between">
-                <p className="text-xs font-bold text-muted-foreground tracking-wide">
+                <p className="text-[11px] font-bold text-muted-foreground tracking-wide">
                   الطلبات المتأخرة
                 </p>
-                <span className="text-xs text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground">
                   مرتبة حسب تاريخ الاستحقاق
                 </span>
               </div>
@@ -211,7 +211,7 @@ export function DashboardPage() {
                         </span>
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-semibold">{req.title}</p>
-                          <p className="truncate text-xs text-muted-foreground font-medium">
+                          <p className="truncate text-[11px] text-muted-foreground font-medium">
                             {req.clientName} · {req.plantName}
                           </p>
                         </div>
@@ -227,7 +227,7 @@ export function DashboardPage() {
                             {formatDateShort(req.dueDate)}
                           </p>
                           <p
-                            className={`text-xs font-bold ${
+                            className={`text-[11px] font-bold ${
                               overdue
                                 ? 'text-red-700 dark:text-red-400'
                                 : 'text-muted-foreground'
@@ -249,7 +249,7 @@ export function DashboardPage() {
 
             <div className="xl:col-span-5 space-y-10">
               <div>
-                <p className="mb-4 text-xs font-bold text-muted-foreground tracking-wide">
+                <p className="mb-4 text-[11px] font-bold text-muted-foreground tracking-wide">
                   الطلبات حسب القسم
                 </p>
                 {stats?.sectorBreakdown && stats.sectorBreakdown.length > 0 ? (
@@ -263,7 +263,7 @@ export function DashboardPage() {
                               <span className="text-primary">{sector.sectorCode}</span> ·{' '}
                               {sector.sectorName}
                             </p>
-                            <p className="text-xs text-muted-foreground font-bold tabular-nums">
+                            <p className="text-[11px] text-muted-foreground font-bold tabular-nums">
                               {sector.total} طلب · {pct}%
                             </p>
                           </div>
@@ -283,7 +283,7 @@ export function DashboardPage() {
               </div>
 
               <div>
-                <p className="mb-2 text-xs font-bold text-muted-foreground tracking-wide">
+                <p className="mb-2 text-[11px] font-bold text-muted-foreground tracking-wide">
                   الطلبات حسب العميل
                 </p>
                 {stats?.clientBreakdown && stats.clientBreakdown.length > 0 ? (
@@ -296,7 +296,7 @@ export function DashboardPage() {
                         <p className="truncate text-sm font-bold">{client.clientName}</p>
                         <div className="text-center shrink-0">
                           <p className="text-base font-bold tabular-nums">{client.total}</p>
-                          <p className="text-xs text-muted-foreground font-bold tracking-wide">
+                          <p className="text-[10px] text-muted-foreground font-bold tracking-wide">
                             إجمالي
                           </p>
                         </div>

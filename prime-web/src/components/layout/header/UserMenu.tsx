@@ -42,7 +42,7 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
           type="button"
           aria-label={HEADER_TEXT.userMenu}
           title={HEADER_TEXT.userMenu}
-          className="flex min-w-10 max-w-56 shrink-0 items-center gap-2 rounded-lg border border-border/70 bg-muted/40 py-1 ps-1 pe-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="flex min-h-10 min-w-10 max-w-56 shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/40 py-1 ps-1 pe-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <Avatar className="size-8">
             <AvatarFallback className="text-sm font-semibold">
@@ -64,14 +64,14 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
+        <DropdownMenuItem asChild className="min-h-10">
           <Link to="/account">{HEADER_TEXT.account}</Link>
         </DropdownMenuItem>
         <ThemeToggle />
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={handleLogout}
-          className="text-destructive focus:bg-destructive/10 focus:text-destructive"
+          className="min-h-10 text-destructive focus:bg-destructive/10 focus:text-destructive"
         >
           {HEADER_TEXT.logout}
         </DropdownMenuItem>
