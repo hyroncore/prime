@@ -57,10 +57,10 @@ export function Sidebar() {
       >
         <div className="flex items-center gap-3 px-5 pb-6 pt-7">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary">
-            <span className="text-base font-black text-primary-foreground">P</span>
+            <span className="text-base font-bold text-primary-foreground">P</span>
           </div>
           <div className="min-w-0">
-            <p className="text-lg font-black tracking-tight text-primary">Prime</p>
+            <p className="text-lg font-bold tracking-tight text-primary">Prime</p>
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
               نظام إدارة طلبات الشراء
             </p>

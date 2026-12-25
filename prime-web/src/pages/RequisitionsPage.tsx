@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, MoreHorizontal, SlidersHorizontal } from 'lucide-react'
+import { CaretDownIcon, DotsThreeIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@base-ui/react/input'
@@ -356,14 +356,14 @@ export function RequisitionsPage() {
             onClick={() => setFiltersExpanded((expanded) => !expanded)}
             className="min-h-11"
           >
-            <SlidersHorizontal aria-hidden="true" />
+            <SlidersHorizontalIcon aria-hidden="true" />
             {filtersExpanded ? 'إخفاء البحث والتصفية' : 'إظهار البحث والتصفية'}
             {hasActiveFilters && (
               <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
                 مطبق
               </span>
             )}
-            <ChevronDown
+            <CaretDownIcon
               aria-hidden="true"
               className={`transition-transform ${filtersExpanded ? 'rotate-180' : ''}`}
             />
@@ -773,7 +773,7 @@ export function RequisitionsPage() {
                                 aria-label={`إجراءات الطلب ${row.identifier}`}
                                 title="إجراءات"
                               >
-                                <MoreHorizontal aria-hidden="true" />
+                                <DotsThreeIcon aria-hidden="true" />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start">

@@ -166,7 +166,7 @@ export function RequisitionEditPage() {
           رجوع إلى قائمة الطلبات ←
         </button>
         <div className="py-16 text-center">
-          <p className="text-sm font-black">{loadError}</p>
+          <p className="text-sm font-bold">{loadError}</p>
           <p className="mt-1 text-xs text-muted-foreground">
             قد يكون الطلب محذوفاً أو أن الرابط غير صحيح
           </p>
@@ -371,7 +371,7 @@ export function RequisitionEditPage() {
                             <span dir="ltr" className="text-start tabular-nums">
                               {toDateKey(field.value)}
                             </span>
-                            <span className="text-[10px] font-black text-muted-foreground">▾</span>
+                            <span className="text-[10px] font-bold text-muted-foreground">▾</span>
                           </button>
                         </FormControl>
                       </PopoverTrigger>
@@ -418,7 +418,7 @@ export function RequisitionEditPage() {
                             ) : (
                               <span>اختر التاريخ</span>
                             )}
-                            <span className="text-[10px] font-black text-muted-foreground">▾</span>
+                            <span className="text-[10px] font-bold text-muted-foreground">▾</span>
                           </button>
                         </FormControl>
                       </PopoverTrigger>

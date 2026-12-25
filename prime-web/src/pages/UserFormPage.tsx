@@ -160,7 +160,7 @@ export function UserFormPage() {
           >
             <Card className="shadow-none">
               <CardHeader className="space-y-1 p-5">
-                <CardTitle className="text-sm font-black">{USER_EDIT_FORM_TEXT.identitySection}</CardTitle>
+                <CardTitle className="text-sm font-bold">{USER_EDIT_FORM_TEXT.identitySection}</CardTitle>
                 <CardDescription className="text-xs">{USER_EDIT_FORM_TEXT.identityDescription}</CardDescription>
               </CardHeader>
               <CardContent className="p-5 pt-0">
@@ -182,7 +182,7 @@ export function UserFormPage() {
 
             <Card className="shadow-none">
               <CardHeader className="space-y-1 p-5">
-                <CardTitle className="text-sm font-black">{USER_EDIT_FORM_TEXT.accessSection}</CardTitle>
+                <CardTitle className="text-sm font-bold">{USER_EDIT_FORM_TEXT.accessSection}</CardTitle>
                 <CardDescription className="text-xs">{USER_EDIT_FORM_TEXT.accessDescription}</CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 p-5 pt-0">

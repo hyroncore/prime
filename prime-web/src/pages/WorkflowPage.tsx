@@ -97,7 +97,7 @@ export function WorkflowPage() {
       </section>
 
       <section aria-labelledby="workflow-filters-heading" className="space-y-3">
-        <h2 id="workflow-filters-heading" className="text-sm font-black">
+        <h2 id="workflow-filters-heading" className="text-sm font-bold">
           تصفية الطلبات
         </h2>
         <WorkflowFilters
@@ -108,7 +108,7 @@ export function WorkflowPage() {
       </section>
 
       <section aria-labelledby="workflow-requests-heading" className="space-y-3">
-        <h2 id="workflow-requests-heading" className="text-sm font-black">
+        <h2 id="workflow-requests-heading" className="text-sm font-bold">
           {activeTab === 'review' ? 'طلبات المراجعة' : 'أرشيف الطلبات'}
         </h2>
         <Card className="overflow-hidden shadow-none">

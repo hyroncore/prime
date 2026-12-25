@@ -32,7 +32,7 @@ export function RequisitionDrawer() {
             <div className="min-w-0">
               <SheetTitle
                 dir="ltr"
-                className="text-right font-mono text-2xl font-black tracking-tight"
+                className="text-right font-mono text-2xl font-bold tracking-tight"
               >
                 {requisition.identifier}
               </SheetTitle>

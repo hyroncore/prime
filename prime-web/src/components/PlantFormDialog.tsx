@@ -128,7 +128,7 @@ export function PlantFormDialog() {
       <Dialog open={open} onOpenChange={(o) => !o && close()}>
         <DialogContent ref={contentRef} className="max-w-sm" dir="rtl">
           <DialogHeader>
-            <DialogTitle className="text-sm font-black">تعديل العميل</DialogTitle>
+            <DialogTitle className="text-sm font-bold">تعديل العميل</DialogTitle>
             <DialogDescription className="text-xs">
               قم بتحديث بيانات العميل أو تغيير الجهة المرتبطة
             </DialogDescription>
@@ -254,7 +254,7 @@ export function PlantFormDialog() {
     <Dialog open={showClientDialog} onOpenChange={(o) => !o && setShowClientDialog(false)}>
       <DialogContent className="max-w-md" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-sm font-black">إضافة شركة جديدة</DialogTitle>
+          <DialogTitle className="text-sm font-bold">إضافة شركة جديدة</DialogTitle>
           <DialogDescription className="text-xs">
             أضف شركة لتكون الجهة الأم لهذا المصنع.
           </DialogDescription>

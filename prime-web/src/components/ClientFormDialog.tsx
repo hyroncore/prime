@@ -83,7 +83,7 @@ export function ClientFormDialog() {
     <Dialog open={open} onOpenChange={(o) => !o && close()}>
       <DialogContent ref={contentRef} className="max-w-sm" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-sm font-black">
+          <DialogTitle className="text-sm font-bold">
             {editingClient ? 'تعديل الشركة' : 'إضافة شركة جديدة'}
           </DialogTitle>
           <DialogDescription className="text-xs">

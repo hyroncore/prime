@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Eye, EyeOff } from 'lucide-react'
+import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
 import { Input } from '@base-ui/react/input'
@@ -40,9 +40,9 @@ export function LoginPage() {
       <div className="w-full max-w-sm rounded-xl border border-border bg-background p-8 shadow-sm">
         <div className="mb-8 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary">
-            <span className="text-xl font-black text-primary-foreground">P</span>
+            <span className="text-xl font-bold text-primary-foreground">P</span>
           </div>
-          <h1 className="text-xl font-black tracking-tight text-primary">Prime</h1>
+          <h1 className="text-xl font-bold tracking-tight text-primary">Prime</h1>
           <p className="mt-1 text-xs font-semibold text-muted-foreground">
             نظام تتبع طلبات الشراء — تسجيل الدخول
           </p>
@@ -87,7 +87,7 @@ export function LoginPage() {
                 aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
                 className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground transition-colors hover:text-foreground"
               >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                {showPassword ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
               </button>
             </div>
           </div>
@@ -101,7 +101,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-primary py-2.5 text-sm font-black text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {busy ? 'جارٍ تسجيل الدخول...' : 'دخول'}
           </button>

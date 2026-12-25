@@ -28,7 +28,7 @@ export function RequisitionPrintPage() {
   if (error) {
     return (
       <div className="mx-auto max-w-md py-20 text-center">
-        <p className="text-sm font-black">{error}</p>
+        <p className="text-sm font-bold">{error}</p>
         <Button
           onClick={() => navigate('/requisitions')}
           className="mt-5 bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"

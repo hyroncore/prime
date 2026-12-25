@@ -42,7 +42,7 @@ export function AccountPage() {
 
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-black">معلومات الحساب</CardTitle>
+          <CardTitle className="text-sm font-bold">معلومات الحساب</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5">
           <div className="flex flex-wrap items-center gap-3">
@@ -87,7 +87,7 @@ export function AccountPage() {
 
       <Card>
         <CardHeader className="pb-4">
-          <CardTitle className="text-sm font-black">الأمان</CardTitle>
+          <CardTitle className="text-sm font-bold">الأمان</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">

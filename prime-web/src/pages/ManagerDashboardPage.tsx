@@ -251,7 +251,7 @@ export function ManagerDashboardPage() {
             <p className="mb-2 text-xs font-bold tracking-wide text-muted-foreground">
               {metric.title}
             </p>
-            <p className="text-2xl font-black tabular-nums">
+            <p className="text-2xl font-bold tabular-nums">
               {metric.value}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">{metric.description}</p>
@@ -261,7 +261,7 @@ export function ManagerDashboardPage() {
 
       <section aria-labelledby="pending-review-heading" className="space-y-3">
         <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="pending-review-heading" className="text-sm font-black">
+          <h2 id="pending-review-heading" className="text-sm font-bold">
             طلبات بانتظار المراجعة
             <span className="ms-2 text-xs font-semibold text-muted-foreground">
               ({numberFormatter.format(reviewRequests.length)})
@@ -313,7 +313,7 @@ export function ManagerDashboardPage() {
       </section>
 
       <section aria-labelledby="team-performance-heading" className="space-y-3">
-        <h2 id="team-performance-heading" className="text-sm font-black">أداء أعضاء الفريق</h2>
+        <h2 id="team-performance-heading" className="text-sm font-bold">أداء أعضاء الفريق</h2>
         <Card className="overflow-hidden shadow-none">
           {managerStats.teamPerformance.length > 0 ? (
             <Table className="min-w-[560px]">

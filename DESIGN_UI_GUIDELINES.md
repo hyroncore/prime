@@ -46,7 +46,7 @@ Use a consistent page title and optional short subtitle. Place the page’s prim
 <div dir="rtl" className="space-y-6">
   <header className="flex flex-wrap items-center justify-between gap-4">
     <div>
-      <h1 className="text-2xl font-black tracking-tight">عنوان الصفحة</h1>
+      <h1 className="text-2xl font-bold tracking-tight">عنوان الصفحة</h1>
       <p className="mt-0.5 text-sm text-muted-foreground">وصف مختصر عند الحاجة</p>
     </div>
     <Button className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold">
@@ -72,13 +72,13 @@ Use the Account page as the reference for profile, security, and preference scre
 ```jsx
 <div dir="rtl" className="mx-auto max-w-3xl space-y-6">
   <header>
-    <h1 className="text-2xl font-black tracking-tight">الحساب</h1>
+    <h1 className="text-2xl font-bold tracking-tight">الحساب</h1>
     <p className="mt-0.5 text-sm text-muted-foreground">عرض معلومات حسابك وإدارة كلمة المرور</p>
   </header>
 
   <Card>
     <CardHeader className="pb-4">
-      <CardTitle className="text-sm font-black">معلومات الحساب</CardTitle>
+      <CardTitle className="text-sm font-bold">معلومات الحساب</CardTitle>
     </CardHeader>
     <CardContent className="space-y-5">
       <div className="flex flex-wrap items-center gap-3">
@@ -105,7 +105,7 @@ Use metric cards when they help users scan a small set of important totals. Keep
   {stats.map((stat) => (
     <Card key={stat.title} className="p-5">
       <p className="mb-2 text-xs font-bold tracking-wide text-muted-foreground">{stat.title}</p>
-      <p className="text-2xl font-black">{stat.value}</p>
+      <p className="text-2xl font-bold">{stat.value}</p>
       <p className="mt-0.5 text-[11px] font-medium text-muted-foreground">{stat.subtitle}</p>
     </Card>
   ))}
@@ -247,7 +247,7 @@ Use shared Radix/shadcn primitives for overlays; do not recreate focus managemen
 <Sheet open={open} onOpenChange={setOpen}>
   <SheetContent side="right" dir="rtl" className="w-full overflow-y-auto sm:max-w-lg">
     <SheetHeader className="mb-6">
-      <SheetTitle className="text-base font-black">تفاصيل العنصر</SheetTitle>
+      <SheetTitle className="text-base font-bold">تفاصيل العنصر</SheetTitle>
     </SheetHeader>
     <div className="space-y-6 px-6 py-5">
       {/* Related details grouped by section */}
@@ -260,12 +260,12 @@ Use shared Radix/shadcn primitives for overlays; do not recreate focus managemen
 
 | Context | Typical classes |
 |---|---|
-| Page title | `text-2xl font-black tracking-tight` |
+| Page title | `text-2xl font-bold tracking-tight` |
 | Page subtitle | `mt-0.5 text-sm text-muted-foreground` |
-| Section/card title | `text-sm font-black` |
+| Section/card title | `text-sm font-bold` |
 | Field label / metric label | `text-xs font-bold text-muted-foreground` |
 | Main value | `text-sm font-semibold` |
-| KPI value | `text-2xl font-black` |
+| KPI value | `text-2xl font-bold` |
 | Table header | `text-[11px] font-bold tracking-wider text-muted-foreground` |
 | Helper text | `text-xs text-muted-foreground` |
 | Primary button | `text-xs font-bold` |

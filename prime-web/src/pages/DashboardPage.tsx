@@ -107,7 +107,7 @@ export function DashboardPage() {
 
       {total === 0 ? (
         <Card className="flex flex-col items-center justify-center gap-4 p-16 text-center">
-          <p className="text-base font-black">لا توجد طلبات شراء بعد</p>
+          <p className="text-base font-bold">لا توجد طلبات شراء بعد</p>
           <p className="text-sm text-muted-foreground max-w-sm">
             بمجرد إنشاء طلب الشراء الأول، ستظهر هنا المؤشرات والمواعيد العاجلة وتوزيع الطلبات حسب
             القسم والعميل
@@ -132,7 +132,7 @@ export function DashboardPage() {
                 </p>
                 <p
                   className={
-                    'mt-2 text-4xl font-black tabular-nums tracking-tight' +
+                    'mt-2 text-4xl font-bold tabular-nums tracking-tight' +
                     (stat.accent ? ' text-red-700 dark:text-red-400' : '')
                   }
                 >
@@ -175,7 +175,7 @@ export function DashboardPage() {
                     <span className="text-[11px] text-muted-foreground font-medium">
                       {WORKFLOW_STATUS_META[status].label}
                     </span>
-                    <span className="text-[11px] font-black tabular-nums">{count}</span>
+                    <span className="text-[11px] font-bold tabular-nums">{count}</span>
                   </div>
                 )
               })}
@@ -295,7 +295,7 @@ export function DashboardPage() {
                       >
                         <p className="truncate text-sm font-bold">{client.clientName}</p>
                         <div className="text-center shrink-0">
-                          <p className="text-base font-black tabular-nums">{client.total}</p>
+                          <p className="text-base font-bold tabular-nums">{client.total}</p>
                           <p className="text-[10px] text-muted-foreground font-bold tracking-wide">
                             إجمالي
                           </p>

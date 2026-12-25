@@ -76,7 +76,7 @@ export function ChangePasswordDialog({
     >
       <DialogContent className="max-w-sm" dir="rtl">
         <DialogHeader>
-          <DialogTitle className="text-sm font-black">تغيير كلمة المرور</DialogTitle>
+          <DialogTitle className="text-sm font-bold">تغيير كلمة المرور</DialogTitle>
           <DialogDescription className="text-xs">
             قم بتحديث كلمة مرور حسابك الحالي
           </DialogDescription>

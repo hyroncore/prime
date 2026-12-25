@@ -231,7 +231,7 @@ export function ClientsPage() {
         {metrics.map((metric) => (
           <Card key={metric.label} className="p-5">
             <p className="text-xs font-bold text-muted-foreground">{metric.label}</p>
-            <p className="mt-2 text-2xl font-black tabular-nums tracking-tight">{metric.value}</p>
+            <p className="mt-2 text-2xl font-bold tabular-nums tracking-tight">{metric.value}</p>
           </Card>
         ))}
       </section>
@@ -267,7 +267,7 @@ export function ClientsPage() {
 
       <section aria-labelledby="companies-heading" className="space-y-3">
         <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="companies-heading" className="text-sm font-black">
+          <h2 id="companies-heading" className="text-sm font-bold">
             الشركات
           </h2>
           <div className="flex items-center gap-3">
@@ -374,7 +374,7 @@ export function ClientsPage() {
 
       <section aria-labelledby="plants-heading" className="space-y-3">
         <header className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="plants-heading" className="text-sm font-black">
+          <h2 id="plants-heading" className="text-sm font-bold">
             المصانع
           </h2>
           <span className="text-xs tabular-nums text-muted-foreground">
@@ -499,7 +499,7 @@ export function ClientsPage() {
       <AlertDialog open={deleteTarget != null} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <AlertDialogContent dir="rtl" className="max-w-sm">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm font-black">حذف المصنع</AlertDialogTitle>
+            <AlertDialogTitle className="text-sm font-bold">حذف المصنع</AlertDialogTitle>
             <AlertDialogDescription className="text-sm">
               هل تريد حذف المصنع «{selectedPlant?.plantName ?? ''}»؟ لا يمكن حذفه إذا كانت لديه
               طلبات شراء مسجلة.
@@ -538,7 +538,7 @@ export function ClientsPage() {
       >
         <AlertDialogContent dir="rtl" className="max-w-sm">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-sm font-black">حذف الشركة</AlertDialogTitle>
+            <AlertDialogTitle className="text-sm font-bold">حذف الشركة</AlertDialogTitle>
             <AlertDialogDescription className="text-sm">
               هل تريد حذف الشركة «{selectedCompany?.name ?? ''}»؟ لا يمكن حذفها ما دامت مرتبطة
               بمصانع.

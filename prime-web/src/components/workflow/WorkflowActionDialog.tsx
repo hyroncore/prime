@@ -59,7 +59,7 @@ export function WorkflowActionDialog({
     >
       <AlertDialogContent dir="rtl" className="max-w-md">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-base font-black">{label} الطلب</AlertDialogTitle>
+          <AlertDialogTitle className="text-base font-bold">{label} الطلب</AlertDialogTitle>
           <AlertDialogDescription className="text-sm">
             أضف ملاحظة قصيرة لتوضيح الإجراء وحفظها في سجل الطلب.
           </AlertDialogDescription>
