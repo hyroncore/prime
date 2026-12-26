@@ -77,17 +77,17 @@ export function ClientForm() {
   }
 
   return (
-    <div className="mx-auto max-w-[520px] space-y-6">
+    <div className="page mx-auto w-full max-w-[520px]">
       <header className="space-y-3">
         <Link
           to="/clients"
-          className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex items-center rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {CLIENT_FORM_TEXT.back}
         </Link>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">{CLIENT_FORM_TEXT.title}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">{CLIENT_FORM_TEXT.subtitle}</p>
+          <h1 className="page-title">{CLIENT_FORM_TEXT.title}</h1>
+          <p className="page-subtitle">{CLIENT_FORM_TEXT.subtitle}</p>
         </div>
       </header>
 
@@ -120,7 +120,7 @@ export function ClientForm() {
                     <Select.Trigger
                       onBlur={field.onBlur}
                       data-slot="base-select-trigger"
-                      className="h-11 w-full focus-visible:ring-2 focus-visible:ring-primary/40"
+                      className="w-full focus-visible:ring-2 focus-visible:ring-primary/40"
                     >
                       <Select.Value placeholder={CLIENT_FORM_TEXT.linkedClientPlaceholder} />
                     </Select.Trigger>
@@ -169,7 +169,7 @@ export function ClientForm() {
                     {...field}
                     autoComplete="organization"
                     placeholder={CLIENT_FORM_TEXT.namePlaceholder}
-                    className="h-11 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </FormControl>
                 <FormMessage role="alert" className="text-xs" />
@@ -191,7 +191,7 @@ export function ClientForm() {
                     dir="ltr"
                     autoCapitalize="characters"
                     placeholder={CLIENT_FORM_TEXT.shortCodePlaceholder}
-                    className="h-11 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
+                    className="focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </FormControl>
                 <FormMessage role="alert" className="text-xs" />
@@ -204,7 +204,7 @@ export function ClientForm() {
               type="submit"
               disabled={isSubmitting || clients.length === 0}
               aria-busy={isSubmitting}
-              className="h-11 w-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90 min-[480px]:w-auto min-[480px]:min-w-36"
+              className="w-full bg-primary font-bold text-primary-foreground hover:bg-primary/90 min-[480px]:w-auto min-[480px]:min-w-36"
             >
               {isSubmitting ? CLIENT_FORM_TEXT.saving : CLIENT_FORM_TEXT.save}
             </Button>
@@ -213,7 +213,7 @@ export function ClientForm() {
               variant="ghost"
               onClick={() => navigate('/clients')}
               disabled={isSubmitting}
-              className="h-11 w-full text-sm font-semibold min-[480px]:w-auto"
+              className="w-full font-semibold min-[480px]:w-auto"
             >
               {CLIENT_FORM_TEXT.cancel}
             </Button>

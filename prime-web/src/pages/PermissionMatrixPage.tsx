@@ -42,8 +42,8 @@ export function PermissionMatrixPage() {
 
   if (loading && !matrix) {
     return (
-      <div className="space-y-6">
-        <div className="flex items-center justify-between">
+      <div className="page mx-auto w-full">
+        <div className="page-header">
           <div>
             <Skeleton className="h-8 w-64 rounded-lg mb-2" />
             <Skeleton className="h-4 w-96 rounded-lg" />
@@ -126,15 +126,15 @@ export function PermissionMatrixPage() {
   const categories = [...new Set(matrix.permissions.map(p => p.category))].sort()
 
   return (
-    <div dir="rtl" className="space-y-6">
-      <div className="flex items-center justify-between">
+    <div dir="rtl" className="page mx-auto w-full">
+      <header className="page-header">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">مصفوفة الصلاحيات</h1>
-          <p className="text-sm text-muted-foreground mt-0.5">
+          <h1 className="page-title">مصفوفة الصلاحيات</h1>
+          <p className="page-subtitle">
             إدارة صلاحيات الأدوار والمستخدمين — تغييرات فورية عند الحفظ
           </p>
         </div>
-      </div>
+      </header>
 
       <Card>
         <Tabs value={activeRoleTab} onValueChange={(v: string) => setActiveRoleTab(v as Role)} className="w-full">
@@ -154,7 +154,7 @@ export function PermissionMatrixPage() {
                   <Button
                     onClick={() => saveRolePermissions(role)}
                     disabled={loading}
-                    className="bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
+                    className="bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
                   >
                     حفظ التغييرات
                   </Button>
@@ -194,7 +194,7 @@ export function PermissionMatrixPage() {
                               <span className="font-medium text-sm">
                                 {perm.key}
                               </span>
-                              <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
+                              <p className="text-xs text-muted-foreground truncate">{perm.description}</p>
                             </div>
                           </label>
                         )
@@ -248,7 +248,7 @@ function UserPermissionEditor() {
     setPendingChanges(prev => ({ ...prev, [permissionId]: newValue }))
   }
 
-  
+
 
   const saveUserPermissions = async () => {
     if (!userId || Object.keys(pendingChanges).length === 0) return
@@ -279,7 +279,7 @@ function UserPermissionEditor() {
             type="number"
             value={userId}
             onChange={e => setUserId(Number(e.target.value) || '')}
-            className="h-10 w-32"
+            className="w-32"
           />
         </div>
         <Button onClick={fetchUserPermissions} disabled={loading || !userId}>
@@ -302,7 +302,7 @@ function UserPermissionEditor() {
             type="number"
             value={userId}
             onChange={e => setUserId(Number(e.target.value) || '')}
-            className="h-10 w-32"
+            className="w-32"
           />
         </div>
         <Button onClick={fetchUserPermissions} disabled={loading || !userId}>
@@ -348,7 +348,7 @@ function UserPermissionEditor() {
                       <span className="font-medium text-sm">
                         {perm.key}
                       </span>
-                      <p className="text-[11px] text-muted-foreground truncate">{perm.description}</p>
+                      <p className="text-xs text-muted-foreground truncate">{perm.description}</p>
                     </div>
                   </label>
                 )

@@ -2,6 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateShort, formatRelativeTime, getUrgencyMeta, toDateKey, WORKFLOW_STATUS_META, AUDIT_ACTION_META } from '@/lib/format'
 import { api } from '@/lib/api'
@@ -39,13 +48,13 @@ function nextActionForRequest(
 
 function DashboardSkeleton() {
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
+    <div dir="rtl" className="page mx-auto w-full">
+      <header className="page-header">
         <div className="space-y-2">
           <Skeleton className="h-8 w-52 rounded-lg" />
           <Skeleton className="h-4 w-64 rounded-lg" />
         </div>
-        <Skeleton className="h-11 w-36 rounded-lg" />
+        <Skeleton className="h-9 sm:h-8 w-36 rounded-lg" />
       </header>
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-busy="true">
         {Array.from({ length: 5 }, (_, index) => (
@@ -129,10 +138,10 @@ export function UserDashboardPage() {
   if (loading && !userStats) return <DashboardSkeleton />
   if (!userStats) {
     return (
-      <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-5">
+      <div dir="rtl" className="page mx-auto w-full">
         <header>
-          <h1 className="text-2xl font-semibold tracking-tight">لوحة التحكم</h1>
-          <p className="mt-1 text-sm text-muted-foreground">ملخص المهام والطلبات المسندة إليك</p>
+          <h1 className="page-title">لوحة التحكم</h1>
+          <p className="page-subtitle">ملخص المهام والطلبات المسندة إليك</p>
         </header>
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
@@ -201,17 +210,17 @@ export function UserDashboardPage() {
   const currentDate = new Intl.DateTimeFormat('ar', { dateStyle: 'full' }).format(new Date())
 
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div dir="rtl" className="page mx-auto w-full">
+      <header className="page-header flex-col items-start sm:flex-row sm:items-center">
         <div>
-          <p className="text-sm font-medium text-muted-foreground">{currentDate}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">مرحباً، {displayName}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="page-eyebrow">{currentDate}</p>
+          <h1 className="page-title">مرحباً، {displayName}</h1>
+          <p className="page-subtitle">
             إليك أولوياتك وملخص الطلبات المسندة إليك.
           </p>
         </div>
         {user?.role === 'User' && canCreateRequest && (
-          <Button type="button" onClick={() => navigate('/requisitions/new')} className="min-h-11 w-full sm:w-auto">
+          <Button type="button" onClick={() => navigate('/requisitions/new')} className="w-full sm:w-auto">
             إنشاء طلب جديد
           </Button>
         )}
@@ -263,7 +272,7 @@ export function UserDashboardPage() {
                 تظهر هنا الطلبات التي تحتاج إلى عمل منك، ولا تشمل ما ينتظر العميل أو المدير.
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} className="min-h-10">
+            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} >
               عرض الكل
             </Button>
           </CardHeader>
@@ -280,7 +289,7 @@ export function UserDashboardPage() {
                       <button
                         type="button"
                         onClick={() => navigate(`/requisitions/${request.id}`)}
-                        className="grid min-h-20 w-full grid-cols-1 items-center gap-2 rounded-md px-3 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[8rem_minmax(0,1fr)_10rem_8rem]"
+                        className="grid w-full grid-cols-1 items-center gap-2 rounded-md px-3 py-(--table-cell-py) text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:grid-cols-[8rem_minmax(0,1fr)_10rem_8rem]"
                       >
                         <span dir="ltr" className="font-mono text-sm font-semibold text-primary">
                           {request.identifier}
@@ -317,7 +326,7 @@ export function UserDashboardPage() {
               <CardTitle id="my-requests-overview-title" className="text-base">ملخص طلباتي</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">الأحدث تحديثاً من بين طلباتك</p>
             </div>
-            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} className="min-h-10">
+            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} >
               جميع الطلبات
             </Button>
           </CardHeader>
@@ -326,42 +335,43 @@ export function UserDashboardPage() {
               لا توجد طلبات لعرضها.
             </CardContent>
           ) : (
-            <div className="overflow-x-auto border-t">
-              <table className="w-full min-w-[700px] text-sm">
-                <thead>
-                  <tr className="text-start text-xs text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">رقم الطلب</th>
-                    <th className="px-4 py-3 font-medium">العميل</th>
-                    <th className="px-4 py-3 font-medium">مرحلة سير العمل</th>
-                    <th className="px-4 py-3 font-medium">الإجراء التالي</th>
-                    <th className="px-4 py-3 font-medium">الاستحقاق</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <div className="border-t">
+              <Table>
+                <TableCaption className="sr-only">ملخص طلباتي</TableCaption>
+                <TableHeader>
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead scope="col">رقم الطلب</TableHead>
+                    <TableHead scope="col">العميل</TableHead>
+                    <TableHead scope="col" className="table-col-secondary">مرحلة سير العمل</TableHead>
+                    <TableHead scope="col" className="table-col-secondary">الإجراء التالي</TableHead>
+                    <TableHead scope="col" className="text-end">الاستحقاق</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {recentRequests.map((request) => (
-                    <tr key={request.id} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                    <TableRow key={request.id}>
+                      <TableCell className="table-cell-primary">
                         <button type="button" dir="ltr" onClick={() => navigate(`/requisitions/${request.id}`)} className="font-mono font-semibold text-primary hover:underline">
                           {request.identifier}
                         </button>
-                      </td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell>
                         <span className="block font-medium">{request.clientName}</span>
-                        <span className="mt-0.5 block max-w-48 truncate text-xs text-muted-foreground">{request.title}</span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                        <span className="mt-0.5 block max-w-48 truncate text-muted-foreground">{request.title}</span>
+                      </TableCell>
+                      <TableCell className="table-col-secondary text-muted-foreground">
                         {WORKFLOW_STATUS_META[request.workflowStatus].label}
-                      </td>
-                      <td className="max-w-72 px-4 py-3 text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="table-col-secondary max-w-72 text-muted-foreground">
                         {nextActionForRequest(request, actionById.get(request.id))}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      </TableCell>
+                      <TableCell className="table-numeric">
                         {formatDateShort(request.dueDate)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </Card>
@@ -385,7 +395,7 @@ export function UserDashboardPage() {
                         <button
                           type="button"
                           onClick={() => navigate(`/requisitions/${activity.requisitionId}`)}
-                          className="flex min-h-16 w-full items-start justify-between gap-4 rounded-md px-2 py-3 text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="flex w-full items-start justify-between gap-4 rounded-md px-2 py-(--table-cell-py) text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <span className="min-w-0">
                             <span className="block text-sm font-medium">{action}</span>
@@ -416,7 +426,7 @@ export function UserDashboardPage() {
                   {notificationUnread > 0 ? `${numberFormatter.format(notificationUnread)} إشعار غير مقروء` : 'لا توجد إشعارات غير مقروءة'}
                 </p>
               </div>
-              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} className="min-h-10">
+              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} >
                 كل الإشعارات
               </Button>
             </CardHeader>
@@ -435,7 +445,7 @@ export function UserDashboardPage() {
                             navigate(`/requisitions/${notification.requisitionId}`)
                           }
                         }}
-                        className="flex min-h-16 w-full items-start gap-3 px-2 py-3 text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="flex w-full items-start gap-3 px-2 py-(--table-cell-py) text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.readAt ? 'bg-muted-foreground/30' : 'bg-primary'}`} />
                         <span className="min-w-0 flex-1">

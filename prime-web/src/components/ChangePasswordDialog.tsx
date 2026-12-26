@@ -91,7 +91,6 @@ export function ChangePasswordDialog({
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -103,7 +102,6 @@ export function ChangePasswordDialog({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="8 أحرف على الأقل"
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -114,7 +112,6 @@ export function ChangePasswordDialog({
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="h-9 text-sm"
             />
           </div>
 
@@ -129,7 +126,7 @@ export function ChangePasswordDialog({
           <Button
             onClick={() => void handleSubmit()}
             disabled={busy}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
           >
             {busy ? 'جارٍ الحفظ...' : 'تغيير كلمة المرور'}
           </Button>
@@ -137,7 +134,7 @@ export function ChangePasswordDialog({
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={busy}
-            className="w-full text-xs font-semibold"
+            className="w-full font-semibold"
           >
             إلغاء
           </Button>

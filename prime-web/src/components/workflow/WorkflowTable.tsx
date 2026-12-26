@@ -34,12 +34,22 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
   const openDrawer = useAppStore((state) => state.openDrawer)
 
   return (
-    <Table className="min-w-[900px]" aria-busy={loading}>
+    <Table aria-busy={loading}>
       <TableCaption className="sr-only">طلبات سير العمل وإجراءاتها</TableCaption>
       <TableHeader>
         <TableRow className="hover:bg-transparent">
           {headers.map((header) => (
-            <TableHead key={header} scope="col">{header}</TableHead>
+            <TableHead
+              key={header}
+              scope="col"
+              className={
+                header === 'الموظف المسؤول' || header === 'سير العمل'
+                  ? 'table-col-secondary'
+                  : undefined
+              }
+            >
+              {header}
+            </TableHead>
           ))}
         </TableRow>
       </TableHeader>
@@ -48,7 +58,7 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
           {Array.from({ length: 5 }).map((_, index) => (
             <TableRow key={index}>
               {headers.map((header) => (
-                <TableCell key={header} className="py-4">
+                <TableCell key={header}>
                   <Skeleton className="h-4 w-24 rounded" />
                 </TableCell>
               ))}
@@ -59,47 +69,48 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
         <TableBody>
           {items.map((request) => (
             <TableRow key={request.id}>
-              <TableCell>
+              <TableCell className="table-cell-primary">
                 <Button
                   type="button"
                   variant="ghost"
+                  size="sm"
                   onClick={() => openDrawer(request.id)}
                   aria-label={`عرض تفاصيل الطلب ${request.identifier}`}
-                  className="h-10 px-2 font-mono text-sm font-bold text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                  className="font-mono font-bold text-primary focus-visible:ring-2 focus-visible:ring-primary"
                   dir="ltr"
                 >
                   {request.identifier}
                 </Button>
               </TableCell>
               <TableCell className="max-w-[360px]">
-                <p className="truncate text-sm font-semibold">{request.title}</p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                <p className="truncate font-semibold">{request.title}</p>
+                <p className="mt-0.5 truncate text-muted-foreground">
                   {request.clientName} · {request.plantName}
                 </p>
                 {request.reviewType && (
-                  <p className="mt-0.5 text-xs text-muted-foreground">
+                  <p className="mt-0.5 text-muted-foreground">
                     {REVIEW_TYPE_LABELS[request.reviewType] ?? request.reviewType}
                   </p>
                 )}
               </TableCell>
-              <TableCell>{request.assignedEmployeeName ?? '—'}</TableCell>
+              <TableCell className="table-col-secondary">{request.assignedEmployeeName ?? '—'}</TableCell>
               <TableCell><StatusBadge status={request.requestStatus} /></TableCell>
-              <TableCell>{WORKFLOW_STATUS_META[request.workflowStatus].label}</TableCell>
+              <TableCell className="table-col-secondary text-muted-foreground">{WORKFLOW_STATUS_META[request.workflowStatus].label}</TableCell>
               <TableCell>
                 {activeTab === 'review' && request.requestStatus === 'Active' ? (
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" className="h-10 text-xs" onClick={() => onAction(request.id, 'approve')}>
+                    <Button type="button" size="sm" onClick={() => onAction(request.id, 'approve')}>
                       موافقة
                     </Button>
-                    <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => onAction(request.id, 'changes-required')}>
+                    <Button type="button" size="sm" variant="outline" onClick={() => onAction(request.id, 'changes-required')}>
                       طلب تعديلات
                     </Button>
-                    <Button type="button" variant="destructive" className="h-10 text-xs" onClick={() => onAction(request.id, 'reject')}>
+                    <Button type="button" size="sm" variant="destructive" onClick={() => onAction(request.id, 'reject')}>
                       رفض
                     </Button>
                   </div>
                 ) : (
-                  <span className="text-xs text-muted-foreground">للاطلاع فقط</span>
+                  <span className="text-muted-foreground">للاطلاع فقط</span>
                 )}
               </TableCell>
             </TableRow>

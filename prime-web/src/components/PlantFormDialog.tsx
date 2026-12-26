@@ -141,7 +141,6 @@ export function PlantFormDialog() {
                 value={plantName}
                 onChange={(e) => setPlantName(e.target.value)}
                 placeholder="مثال: مصنع لبدة"
-                className="h-9 text-sm"
               />
             </div>
 
@@ -152,7 +151,6 @@ export function PlantFormDialog() {
                 onChange={(e) => setShortCode(e.target.value)}
                 placeholder="مثال: LB"
                 dir="ltr"
-                className="h-9 text-sm"
               />
             </div>
 
@@ -182,7 +180,7 @@ export function PlantFormDialog() {
                           : String(value ?? '')
                       }}
                     >
-                      <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm flex-1">
+                      <Select.Trigger data-slot="base-select-trigger" className="w-full flex-1">
                         <Select.Value placeholder="اختر الجهة" />
                       </Select.Trigger>
                       <Select.Portal>
@@ -212,7 +210,6 @@ export function PlantFormDialog() {
                         variant="outline"
                         size="icon"
                         onClick={() => setShowClientDialog(true)}
-                        className="h-9"
                         aria-label="إنشاء شركة جديدة"
                       >
                         <span className="text-lg">+</span>
@@ -234,7 +231,7 @@ export function PlantFormDialog() {
           <Button
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
           >
             {submitting ? 'جارٍ الحفظ...' : 'حفظ التعديلات'}
           </Button>
@@ -242,7 +239,7 @@ export function PlantFormDialog() {
             variant="outline"
             onClick={close}
             disabled={submitting}
-            className="w-full text-xs font-semibold"
+            className="w-full font-semibold"
           >
             إلغاء
           </Button>
@@ -267,7 +264,6 @@ export function PlantFormDialog() {
               value={newClientName}
               onChange={(e) => setNewClientName(e.target.value)}
               placeholder="مثال: الشركة الأهلية"
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -277,7 +273,6 @@ export function PlantFormDialog() {
               onChange={(e) => setNewClientCode(e.target.value)}
               placeholder="مثال: ACME"
               dir="ltr"
-              className="h-9 text-sm"
             />
           </div>
 
@@ -292,7 +287,7 @@ export function PlantFormDialog() {
           <Button
             onClick={handleCreateClient}
             disabled={creatingClient || !newClientName.trim() || !newClientCode.trim()}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
           >
             {creatingClient ? 'جارٍ الإنشاء...' : 'إنشاء الشركة'}
           </Button>
@@ -300,7 +295,7 @@ export function PlantFormDialog() {
             variant="outline"
             onClick={() => setShowClientDialog(false)}
             disabled={creatingClient}
-            className="w-full text-xs font-semibold"
+            className="w-full font-semibold"
           >
             إلغاء
           </Button>

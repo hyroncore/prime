@@ -33,8 +33,8 @@ export function Sidebar() {
     role === 'Admin' ? ADMIN_SECTIONS : role === 'Manager' ? MANAGER_SECTIONS : USER_SECTIONS
   const closeOnMobile = () => setSidebarOpen(false)
   const sidebarClassName = sidebarOpen
-    ? 'fixed inset-y-0 end-0 z-50 flex h-screen w-60'
-    : 'hidden lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-screen lg:w-60'
+    ? 'sidebar-drawer fixed inset-y-0 start-0 z-50 flex h-screen w-(--sidebar-drawer-w)'
+    : 'hidden lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-screen lg:w-(--sidebar-w)'
 
   return (
     <>
@@ -55,8 +55,8 @@ export function Sidebar() {
           'shrink-0 flex-col border-e border-border bg-background print:hidden lg:sticky'
         )}
       >
-        <div className="flex items-center gap-3 px-5 pb-6 pt-7">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary">
+        <div className="flex h-(--sidebar-brand-h) items-center gap-3 px-4">
+          <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary">
             <span className="text-base font-bold text-primary-foreground">P</span>
           </div>
           <div className="min-w-0">
@@ -67,7 +67,7 @@ export function Sidebar() {
           </div>
         </div>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
+        <nav className="flex-1 space-y-0.5 px-3 py-4">
           {sections.map((section) => (
             <NavLink
               key={section.to}
@@ -75,7 +75,7 @@ export function Sidebar() {
               onClick={closeOnMobile}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
+                  'flex min-h-(--sidebar-link-h) items-center gap-2.5 rounded-lg px-3 py-1.5 text-[length:var(--text-control-sm)] font-semibold transition-colors [&_svg]:size-4',
                   isActive
                     ? 'bg-primary text-primary-foreground'
                     : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'

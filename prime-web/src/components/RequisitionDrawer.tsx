@@ -32,7 +32,7 @@ export function RequisitionDrawer() {
             <div className="min-w-0">
               <SheetTitle
                 dir="ltr"
-                className="text-right font-mono text-2xl font-bold tracking-tight"
+                className="text-start font-mono text-2xl font-bold tracking-tight"
               >
                 {requisition.identifier}
               </SheetTitle>
@@ -43,7 +43,7 @@ export function RequisitionDrawer() {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => navigate(`/requisitions/${requisition.id}/print`)}
-                className="text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+                className="text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
               >
                 طباعة
               </button>
@@ -113,14 +113,14 @@ export function RequisitionDrawer() {
                       className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-muted/40"
                     >
                       <div className="min-w-0">
-                        <p dir="ltr" className="truncate text-left text-xs font-bold">
+                        <p dir="ltr" className="truncate text-start text-xs font-bold">
                           {attachment.fileName}
                         </p>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                           {formatBytes(attachment.sizeBytes)}
                         </p>
                       </div>
-                      <span className="shrink-0 text-[11px] font-bold text-primary">تحميل</span>
+                      <span className="shrink-0 text-xs font-bold text-primary">تحميل</span>
                     </a>
                   ))}
                 </div>
@@ -152,12 +152,12 @@ export function RequisitionDrawer() {
                       />
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-bold">{actionMeta.label}</span>
-                        <span className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="text-xs text-muted-foreground tabular-nums">
                           {formatDateTime(log.createdAt)}
                         </span>
                       </div>
                       {(log.statusFrom || log.statusTo) && (
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
+                        <p className="mt-0.5 text-xs text-muted-foreground">
                           {log.statusFrom && getWorkflowStatusLabel(log.statusFrom)}
                           {log.statusFrom && log.statusTo && ' ← '}
                           {log.statusTo && getWorkflowStatusLabel(log.statusTo)}
@@ -185,7 +185,7 @@ export function RequisitionDrawer() {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-[11px] font-bold text-muted-foreground tracking-wide">{label}</p>
+      <p className="text-xs font-bold text-muted-foreground tracking-wide">{label}</p>
       <p className="mt-0.5 text-sm font-bold">{value}</p>
     </div>
   )

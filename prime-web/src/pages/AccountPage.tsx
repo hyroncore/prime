@@ -32,13 +32,13 @@ export function AccountPage() {
   }
 
   return (
-    <div dir="rtl" className="mx-auto max-w-3xl space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">ملفي الشخصي</h1>
-        <p className="mt-0.5 text-sm text-muted-foreground">
+    <div dir="rtl" className="page mx-auto w-full max-w-3xl">
+      <header>
+        <h1 className="page-title">ملفي الشخصي</h1>
+        <p className="page-subtitle">
           عرض معلومات حسابك وإدارة كلمة المرور
         </p>
-      </div>
+      </header>
 
       <Card>
         <CardHeader className="pb-4">
@@ -100,7 +100,7 @@ export function AccountPage() {
             <Button
               variant="outline"
               onClick={() => setPasswordDialogOpen(true)}
-              className="text-xs font-semibold"
+              className="font-semibold"
             >
               تغيير كلمة المرور
             </Button>
@@ -112,7 +112,7 @@ export function AccountPage() {
         <Button
           variant="outline"
           onClick={handleLogout}
-          className="text-xs font-semibold text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+          className="font-semibold text-red-700 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
         >
           تسجيل الخروج
         </Button>

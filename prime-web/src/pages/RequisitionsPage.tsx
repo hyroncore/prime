@@ -298,11 +298,11 @@ export function RequisitionsPage() {
   const canCreateNewRequest = role !== 'User' || canCreateRequest
 
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div dir="rtl" className="page mx-auto w-full">
+      <header className="page-header">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{isEmployee ? 'طلباتي' : 'طلبات الشراء'}</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="page-title">{isEmployee ? 'طلباتي' : 'طلبات الشراء'}</h1>
+          <p className="page-subtitle">
             {isEmployee
               ? 'ابحث عن طلباتك المسندة إليك وتابع حالتها والإجراء التالي.'
               : 'متابعة طلبات الشراء وتحديث حالاتها'}
@@ -311,7 +311,7 @@ export function RequisitionsPage() {
         {canCreateNewRequest && (
           <Button
             onClick={() => navigate('/requisitions/new')}
-            className="min-h-11 w-full sm:w-auto"
+            className="w-full sm:w-auto"
           >
             طلب شراء جديد
           </Button>
@@ -354,7 +354,7 @@ export function RequisitionsPage() {
             aria-expanded={filtersExpanded}
             aria-controls="requisition-filters-panel"
             onClick={() => setFiltersExpanded((expanded) => !expanded)}
-            className="min-h-11"
+
           >
             <SlidersHorizontalIcon aria-hidden="true" />
             {filtersExpanded ? 'إخفاء البحث والتصفية' : 'إظهار البحث والتصفية'}
@@ -381,7 +381,7 @@ export function RequisitionsPage() {
               placeholder={isEmployee ? 'رقم الطلب أو العميل أو الموضوع' : 'المعرف أو المرجع الخارجي'}
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
-              className="min-h-11"
+
             />
           </div>
 
@@ -404,7 +404,7 @@ export function RequisitionsPage() {
                 <Select.Trigger
                   id="requisition-plant"
                   data-slot="base-select-trigger"
-                  className="min-h-11"
+
                 >
                   <Select.Value placeholder="كل المصانع" />
                 </Select.Trigger>
@@ -451,7 +451,7 @@ export function RequisitionsPage() {
                 <Select.Trigger
                   id="requisition-sector"
                   data-slot="base-select-trigger"
-                  className="min-h-11"
+
                 >
                   <Select.Value placeholder="كل الأقسام" />
                 </Select.Trigger>
@@ -489,7 +489,7 @@ export function RequisitionsPage() {
                   type="button"
                   variant="outline"
                   aria-labelledby="requisition-status-label"
-                  className="min-h-11 w-full justify-between font-normal"
+                  className="w-full justify-between font-normal"
                 >
                   <span>{statusLabel}</span>
                   <span aria-hidden="true" className="text-muted-foreground">▾</span>
@@ -521,7 +521,7 @@ export function RequisitionsPage() {
                   type="button"
                   variant="outline"
                   aria-labelledby="requisition-workflow-status-label"
-                  className="min-h-11 w-full justify-between font-normal"
+                  className="w-full justify-between font-normal"
                 >
                   <span>{workflowStatusList.length ? 'مخصص' : 'كل المراحل'}</span>
                   <span aria-hidden="true" className="text-muted-foreground">▾</span>
@@ -554,7 +554,7 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.createdFrom ?? ''}
                   onChange={(event) => setFilter({ createdFrom: event.target.value || null })}
-                  className="min-h-11"
+
                 />
               </div>
               <div className="space-y-2">
@@ -564,7 +564,7 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.createdTo ?? ''}
                   onChange={(event) => setFilter({ createdTo: event.target.value || null })}
-                  className="min-h-11"
+
                 />
               </div>
               <div className="space-y-2">
@@ -574,7 +574,7 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.dueFrom ?? ''}
                   onChange={(event) => setFilter({ dueFrom: event.target.value || null })}
-                  className="min-h-11"
+
                 />
               </div>
               <div className="space-y-2">
@@ -584,7 +584,6 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.dueTo ?? ''}
                   onChange={(event) => setFilter({ dueTo: event.target.value || null })}
-                  className="min-h-11"
                 />
               </div>
             </>
@@ -597,7 +596,6 @@ export function RequisitionsPage() {
                   type="button"
                   variant="outline"
                   onClick={() => setFilter({ actionRequired: false })}
-                  className="min-h-10"
                 >
                   إجراء مطلوب مني ×
                 </Button>
@@ -607,12 +605,11 @@ export function RequisitionsPage() {
                   type="button"
                   variant="outline"
                   onClick={() => setFilter({ clientResponseStatus: null })}
-                  className="min-h-10"
                 >
                   رد العميل: {CLIENT_RESPONSE_FILTER_LABELS[filters.clientResponseStatus] ?? filters.clientResponseStatus} ×
                 </Button>
               )}
-              <Button type="button" variant="ghost" onClick={clearAllFilters} className="min-h-11 px-2">
+              <Button type="button" variant="ghost" onClick={clearAllFilters}>
                 مسح عوامل التصفية
               </Button>
             </div>
@@ -626,7 +623,7 @@ export function RequisitionsPage() {
           className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="text-sm text-destructive">{error}</p>
-          <Button type="button" variant="outline" onClick={() => void fetchRequisitions()} className="min-h-11">
+          <Button type="button" variant="outline" onClick={() => void fetchRequisitions()}>
             إعادة المحاولة
           </Button>
         </div>
@@ -670,11 +667,11 @@ export function RequisitionsPage() {
                 : 'أنشئ أول طلب شراء لبدء متابعة عروض الأسعار وحالاتها.'}
             </p>
             {hasActiveFilters ? (
-              <Button type="button" variant="outline" onClick={clearAllFilters} className="min-h-11">
+              <Button type="button" variant="outline" onClick={clearAllFilters} >
                 مسح عوامل التصفية
               </Button>
             ) : canCreateNewRequest ? (
-              <Button onClick={() => navigate('/requisitions/new')} className="min-h-11">
+              <Button onClick={() => navigate('/requisitions/new')} >
                 طلب شراء جديد
               </Button>
             ) : (
@@ -684,7 +681,7 @@ export function RequisitionsPage() {
         ) : (
           <>
             <div className="overflow-x-auto">
-              <Table className={isEmployee ? 'min-w-[980px]' : 'min-w-[780px]'}>
+              <Table>
                 <caption className="sr-only">
                   قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
                 </caption>
@@ -693,6 +690,17 @@ export function RequisitionsPage() {
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
+                        className={
+                          isEmployee
+                            ? ['clientName', 'workflowStatus'].includes(column.key)
+                              ? 'table-col-secondary'
+                              : column.key === 'createdAt'
+                                ? 'table-col-secondary text-end'
+                                : undefined
+                            : ['clientName', 'workflowStatus', 'assignedEmployee'].includes(column.key)
+                              ? 'table-col-secondary'
+                              : undefined
+                        }
                         aria-sort={
                           sort?.key === column.key
                             ? sort.direction === 'asc'
@@ -704,7 +712,7 @@ export function RequisitionsPage() {
                         <button
                           type="button"
                           onClick={() => handleSort(column.key)}
-                          className="inline-flex min-h-11 items-center gap-2 text-start font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="inline-flex items-center gap-2 text-start font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {column.label}
                           <span aria-hidden="true">
@@ -733,34 +741,34 @@ export function RequisitionsPage() {
                             : { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
                     return (
                       <TableRow key={row.id}>
-                        <TableCell>
+                        <TableCell className="table-cell-primary">
                           <button
                             type="button"
                             onClick={() => openDrawer(row.id)}
-                            className="min-h-11 font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span dir="ltr">{row.identifier}</span>
                           </button>
                         </TableCell>
-                        <TableCell className="font-medium">{row.clientName}</TableCell>
+                        <TableCell className="table-col-secondary font-medium">{row.clientName}</TableCell>
                         {isEmployee ? (
                           <>
                             <TableCell className="max-w-64 truncate" title={row.title}>{row.title}</TableCell>
                             <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell className="table-col-secondary text-muted-foreground">
                               {WORKFLOW_STATUS_META[row.workflowStatus].label}
                             </TableCell>
-                            <TableCell className="whitespace-nowrap tabular-nums">
+                            <TableCell className="table-col-secondary table-numeric">
                               {formatDateShort(row.createdAt)}
                             </TableCell>
                           </>
                         ) : (
                           <>
                             <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                            <TableCell className="text-muted-foreground">
+                            <TableCell className="table-col-secondary text-muted-foreground">
                               {WORKFLOW_STATUS_META[row.workflowStatus].label}
                             </TableCell>
-                            <TableCell>{row.assignedEmployeeName ?? '—'}</TableCell>
+                            <TableCell className="table-col-secondary">{row.assignedEmployeeName ?? '—'}</TableCell>
                           </>
                         )}
                         <TableCell>
@@ -832,7 +840,7 @@ export function RequisitionsPage() {
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => goToPage(page - 1)}
-                  className="min-h-11"
+
                 >
                   السابق
                 </Button>
@@ -844,7 +852,7 @@ export function RequisitionsPage() {
                   variant="outline"
                   disabled={page >= totalPages}
                   onClick={() => goToPage(page + 1)}
-                  className="min-h-11"
+
                 >
                   التالي
                 </Button>
