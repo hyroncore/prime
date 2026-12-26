@@ -30,7 +30,6 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@/components/ui/empty'
-import { Select } from '@base-ui/react/select'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -82,13 +81,6 @@ const EMPLOYEE_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'createdAt', label: 'تاريخ الإنشاء' },
 ]
 
-const CLIENT_RESPONSE_FILTER_LABELS: Record<string, string> = {
-  Pending: 'بانتظار رد العميل',
-  Approved: 'موافقة العميل',
-  Rejected: 'رفض العميل',
-  ChangesRequested: 'تعديلات مطلوبة من العميل',
-}
-
 const PAGE_SIZE = 10
 const numberFormatter = new Intl.NumberFormat('ar')
 
@@ -102,10 +94,7 @@ export function RequisitionsPage() {
   const loading = useAppStore((s) => s.loading)
   const error = useAppStore((s) => s.error)
   const fetchRequisitions = useAppStore((s) => s.fetchRequisitions)
-  const fetchPlants = useAppStore((s) => s.fetchPlants)
   const setRequisitionSort = useAppStore((s) => s.setRequisitionSort)
-  const plants = useAppStore((s) => s.plants)
-  const sectors = useAppStore((s) => s.sectors)
   const filters = useAppStore((s) => s.filters)
   const setFilter = useAppStore((s) => s.setFilter)
   const resetFilters = useAppStore((s) => s.resetFilters)
@@ -175,23 +164,8 @@ export function RequisitionsPage() {
     if (params.has('search')) patch.search = params.get('search') ?? ''
     if (params.has('status')) patch.status = params.get('status') || null
     if (params.has('workflowStatus')) patch.workflowStatus = params.get('workflowStatus') || null
-    if (params.has('dueFrom')) patch.dueFrom = params.get('dueFrom') || null
-    if (params.has('dueTo')) patch.dueTo = params.get('dueTo') || null
-    if (params.has('createdFrom')) patch.createdFrom = params.get('createdFrom') || null
-    if (params.has('createdTo')) patch.createdTo = params.get('createdTo') || null
-    if (params.has('clientResponseStatus')) patch.clientResponseStatus = params.get('clientResponseStatus') || null
-    if (params.has('actionRequired')) patch.actionRequired = params.get('actionRequired') === 'true'
     setFilter(patch)
   }, [fetchRequisitions, location.search, setFilter])
-
-  useEffect(() => {
-    if (role === 'User') return
-    if (plants.length === 0) {
-      void fetchPlants().catch((error: unknown) =>
-        setOptionsError(error instanceof Error ? error.message : 'تعذر تحميل المصانع.'),
-      )
-    }
-  }, [fetchPlants, plants.length, role])
 
   useEffect(() => {
     if (role !== 'User') {
@@ -243,16 +217,8 @@ export function RequisitionsPage() {
         : 'مخصص'
   const activeFilterCount = [
     filters.search !== '',
-    filters.plantId !== null,
-    filters.sectorCode !== null,
     filters.status !== null,
     filters.workflowStatus !== null,
-    filters.dueFrom !== null,
-    filters.dueTo !== null,
-    filters.createdFrom !== null,
-    filters.createdTo !== null,
-    filters.clientResponseStatus !== null,
-    filters.actionRequired,
   ].filter(Boolean).length
   const hasActiveFilters = activeFilterCount > 0
 
@@ -317,11 +283,11 @@ export function RequisitionsPage() {
   const canCreateNewRequest = role !== 'User' || canCreateRequest
 
   return (
-    <div dir="rtl" className="page mx-auto w-full">
-      <header className="page-header border-b border-border/70 pb-6">
+    <div dir="rtl" className="flex w-full flex-col gap-6">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border/70 pb-6">
         <div>
-          <h1 className="page-title">{isEmployee ? 'طلباتي' : 'طلبات الشراء'}</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">{isEmployee ? 'طلباتي' : 'طلبات الشراء'}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             {isEmployee
               ? 'ابحث عن طلباتك المسندة إليك وتابع حالتها والإجراء التالي.'
               : 'متابعة طلبات الشراء وتحديث حالاتها'}
@@ -423,9 +389,9 @@ export function RequisitionsPage() {
         <CardContent
           id="requisition-filters-panel"
           hidden={!filtersExpanded}
-          className="grid gap-4 border-t border-border/70 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3 xl:grid-cols-4"
+          className="grid gap-4 border-t border-border/70 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3"
         >
-          <div className="space-y-2 sm:col-span-2">
+          <div className="space-y-2 sm:col-span-2 lg:col-span-1">
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
               id="requisition-search"
@@ -434,94 +400,6 @@ export function RequisitionsPage() {
               onChange={(event) => setFilter({ search: event.target.value })}
             />
           </div>
-
-          {!isEmployee && (
-            <div className="space-y-2">
-              <Label htmlFor="requisition-plant">المصنع</Label>
-              <Select.Root
-                value={filters.plantId == null ? 'all' : String(filters.plantId)}
-                onValueChange={(value) =>
-                  setFilter({ plantId: value === 'all' ? null : Number(value) })
-                }
-                itemToStringLabel={(value) => {
-                  if (value === 'all') return 'كل المصانع'
-                  const plant = plants.find((item) => String(item.id) === String(value))
-                  return plant
-                    ? `${plant.plantName} [${plant.shortCode}]`
-                    : String(value ?? '')
-                }}
-              >
-                <Select.Trigger id="requisition-plant" data-slot="base-select-trigger">
-                  <Select.Value placeholder="كل المصانع" />
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Positioner sideOffset={4}>
-                    <Select.Popup data-slot="base-select-popup">
-                      <Select.List data-slot="base-select-list">
-                        <Select.Item value="all" data-slot="base-select-item">
-                          <Select.ItemText>كل المصانع</Select.ItemText>
-                        </Select.Item>
-                        {plants.map((plant) => (
-                          <Select.Item
-                            key={plant.id}
-                            value={String(plant.id)}
-                            data-slot="base-select-item"
-                          >
-                            <Select.ItemText>
-                              {plant.plantName} [{plant.shortCode}]
-                            </Select.ItemText>
-                          </Select.Item>
-                        ))}
-                      </Select.List>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
-            </div>
-          )}
-
-          {!isEmployee && (
-            <div className="space-y-2">
-              <Label htmlFor="requisition-sector">القسم</Label>
-              <Select.Root
-                value={filters.sectorCode ?? 'all'}
-                onValueChange={(value) => setFilter({ sectorCode: value === 'all' ? null : value })}
-                itemToStringLabel={(value) => {
-                  if (value === 'all') return 'كل الأقسام'
-                  const sector = sectors.find((item) => item.code === String(value))
-                  return sector
-                    ? `${sector.code} - ${sector.nameArabic}`
-                    : String(value ?? '')
-                }}
-              >
-                <Select.Trigger id="requisition-sector" data-slot="base-select-trigger">
-                  <Select.Value placeholder="كل الأقسام" />
-                </Select.Trigger>
-                <Select.Portal>
-                  <Select.Positioner sideOffset={4}>
-                    <Select.Popup data-slot="base-select-popup">
-                      <Select.List data-slot="base-select-list">
-                        <Select.Item value="all" data-slot="base-select-item">
-                          <Select.ItemText>كل الأقسام</Select.ItemText>
-                        </Select.Item>
-                        {sectors.map((sector) => (
-                          <Select.Item
-                            key={sector.code}
-                            value={sector.code}
-                            data-slot="base-select-item"
-                          >
-                            <Select.ItemText>
-                              {sector.code} - {sector.nameArabic}
-                            </Select.ItemText>
-                          </Select.Item>
-                        ))}
-                      </Select.List>
-                    </Select.Popup>
-                  </Select.Positioner>
-                </Select.Portal>
-              </Select.Root>
-            </div>
-          )}
 
           <div className="space-y-2">
             <Label id="requisition-status-label">حالة الطلب</Label>
@@ -589,69 +467,8 @@ export function RequisitionsPage() {
             </DropdownMenu>
           </div>
 
-          {isEmployee && (
-            <>
-              <div className="space-y-2">
-                <Label htmlFor="requisition-created-from">تاريخ الإنشاء من</Label>
-                <Input
-                  id="requisition-created-from"
-                  type="date"
-                  value={filters.createdFrom ?? ''}
-                  onChange={(event) => setFilter({ createdFrom: event.target.value || null })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="requisition-created-to">تاريخ الإنشاء إلى</Label>
-                <Input
-                  id="requisition-created-to"
-                  type="date"
-                  value={filters.createdTo ?? ''}
-                  onChange={(event) => setFilter({ createdTo: event.target.value || null })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="requisition-due-from">تاريخ الاستحقاق من</Label>
-                <Input
-                  id="requisition-due-from"
-                  type="date"
-                  value={filters.dueFrom ?? ''}
-                  onChange={(event) => setFilter({ dueFrom: event.target.value || null })}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="requisition-due-to">تاريخ الاستحقاق إلى</Label>
-                <Input
-                  id="requisition-due-to"
-                  type="date"
-                  value={filters.dueTo ?? ''}
-                  onChange={(event) => setFilter({ dueTo: event.target.value || null })}
-                />
-              </div>
-            </>
-          )}
-
           {hasActiveFilters && (
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-4">
-              {filters.actionRequired && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFilter({ actionRequired: false })}
-                >
-                  إجراء مطلوب مني ×
-                </Button>
-              )}
-              {filters.clientResponseStatus && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setFilter({ clientResponseStatus: null })}
-                >
-                  رد العميل: {CLIENT_RESPONSE_FILTER_LABELS[filters.clientResponseStatus] ?? filters.clientResponseStatus} ×
-                </Button>
-              )}
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3">
               <Button
                 type="button"
                 variant="ghost"
@@ -731,17 +548,7 @@ export function RequisitionsPage() {
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
-                        className={
-                          isEmployee
-                            ? ['clientName', 'workflowStatus'].includes(column.key)
-                              ? 'table-col-secondary'
-                              : column.key === 'createdAt'
-                                ? 'table-col-secondary text-end'
-                                : undefined
-                            : ['clientName', 'workflowStatus', 'assignedEmployee'].includes(column.key)
-                              ? 'table-col-secondary'
-                              : undefined
-                        }
+                        className={isEmployee && column.key === 'createdAt' ? 'text-end' : undefined}
                         aria-sort={
                           sort?.key === column.key
                             ? sort.direction === 'asc'
@@ -786,7 +593,7 @@ export function RequisitionsPage() {
                             : { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
                     return (
                       <TableRow key={row.id}>
-                        <TableCell className="table-cell-primary">
+                        <TableCell className="font-semibold">
                           <button
                             type="button"
                             onClick={() => openDrawer(row.id)}
@@ -795,25 +602,25 @@ export function RequisitionsPage() {
                             <span dir="ltr">{row.identifier}</span>
                           </button>
                         </TableCell>
-                        <TableCell className="table-col-secondary font-medium">{row.clientName}</TableCell>
+                        <TableCell className="font-medium">{row.clientName}</TableCell>
                         {isEmployee ? (
                           <>
                             <TableCell className="max-w-64 truncate" title={row.title}>{row.title}</TableCell>
                             <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                            <TableCell className="table-col-secondary text-muted-foreground">
+                            <TableCell className="text-muted-foreground">
                               {WORKFLOW_STATUS_META[row.workflowStatus].label}
                             </TableCell>
-                            <TableCell className="table-col-secondary table-numeric">
+                            <TableCell className="text-end tabular-nums">
                               {formatDateShort(row.createdAt)}
                             </TableCell>
                           </>
                         ) : (
                           <>
                             <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                            <TableCell className="table-col-secondary text-muted-foreground">
+                            <TableCell className="text-muted-foreground">
                               {WORKFLOW_STATUS_META[row.workflowStatus].label}
                             </TableCell>
-                            <TableCell className="table-col-secondary">{row.assignedEmployeeName ?? '—'}</TableCell>
+                            <TableCell>{row.assignedEmployeeName ?? '—'}</TableCell>
                           </>
                         )}
                         <TableCell className="text-center">

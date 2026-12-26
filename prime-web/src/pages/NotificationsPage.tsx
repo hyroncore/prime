@@ -81,11 +81,11 @@ export function NotificationsPage() {
   }
 
   return (
-    <div dir="rtl" className="page mx-auto w-full">
-      <header className="page-header">
+    <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="page-title">الإشعارات</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">الإشعارات</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
             تحديثات الطلبات والمهام المرتبطة بحسابك
           </p>
         </div>
@@ -94,6 +94,7 @@ export function NotificationsPage() {
           variant="outline"
           onClick={() => void markAllRead()}
           disabled={busy || unreadCount === 0}
+          className="min-h-11"
         >
           تحديد الكل كمقروء
         </Button>
@@ -138,7 +139,7 @@ export function NotificationsPage() {
                       type="button"
                       onClick={() => void openNotification(notification)}
                       disabled={busy}
-                      className={`flex w-full items-start gap-3 px-5 py-(--table-cell-py) text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 ${unread ? 'bg-primary/[0.03]' : ''}`}
+                      className={`flex min-h-20 w-full items-start gap-3 px-5 py-4 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-60 ${unread ? 'bg-primary/[0.03]' : ''}`}
                     >
                       <span className="mt-1 flex size-4 shrink-0 items-center justify-center">
                         {unread && <span aria-hidden="true" className="size-2 rounded-full bg-primary" />}

@@ -52,7 +52,7 @@ function RequestRow({
         type="button"
         onClick={() => onOpen(id)}
         aria-label={`فتح الطلب ${identifier}: ${title}`}
-        className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-4 py-(--table-cell-py) text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+        className="flex min-h-16 w-full flex-wrap items-center gap-x-4 gap-y-2 rounded-lg px-4 py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
       >
         <span dir="ltr" className="w-28 shrink-0 font-mono text-sm font-bold text-primary">
           {identifier}
@@ -81,13 +81,13 @@ function RequestRow({
 
 function DashboardSkeleton() {
   return (
-    <main dir="rtl" className="page mx-auto w-full">
-      <header className="page-header">
+    <main dir="rtl" className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-2">
           <Skeleton className="h-8 w-48 rounded-lg" />
           <Skeleton className="h-4 w-64 rounded-lg" />
         </div>
-        <Skeleton className="h-9 sm:h-8 w-36 rounded-lg" />
+        <Skeleton className="h-11 w-36 rounded-lg" />
       </header>
       <section aria-label="ملخص طلبات الفريق" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         {Array.from({ length: 3 }).map((_, index) => (
@@ -160,10 +160,10 @@ export function ManagerDashboardPage() {
 
   if (!managerStats) {
     return (
-      <main dir="rtl" className="page mx-auto w-full">
+      <main dir="rtl" className="space-y-6">
         <header>
-          <h1 className="page-title">لوحة تحكم المدير</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم المدير</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             متابعة أداء الفريق وطلبات المراجعة المعلقة
           </p>
         </header>
@@ -178,7 +178,7 @@ export function ManagerDashboardPage() {
               onClick={() => void loadDashboard()}
               disabled={loading}
               aria-busy={loading}
-
+              className="h-11"
             >
               {loading ? 'جارٍ التحديث…' : 'إعادة المحاولة'}
             </Button>
@@ -208,18 +208,18 @@ export function ManagerDashboardPage() {
   ]
 
   return (
-    <main dir="rtl" className="page mx-auto w-full">
-      <header className="page-header">
+    <main dir="rtl" className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="page-title">لوحة تحكم المدير</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">لوحة تحكم المدير</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             متابعة أداء الفريق وطلبات المراجعة المعلقة
           </p>
         </div>
         <Button
           type="button"
           onClick={() => navigate('/requisitions')}
-          className="bg-primary font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+          className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
         >
           عرض جميع الطلبات
         </Button>
@@ -237,7 +237,7 @@ export function ManagerDashboardPage() {
               onClick={() => void loadDashboard()}
               disabled={loading}
               aria-busy={loading}
-
+              className="h-11"
             >
               {loading ? 'جارٍ التحديث…' : 'إعادة المحاولة'}
             </Button>
@@ -296,7 +296,7 @@ export function ManagerDashboardPage() {
                 <div className="border-t border-border p-3">
                   <Button
                     variant="ghost"
-                    className="w-full"
+                    className="h-11 w-full"
                     render={<Link to="/requisitions" />}
                   >
                     عرض جميع الطلبات
@@ -316,29 +316,29 @@ export function ManagerDashboardPage() {
         <h2 id="team-performance-heading" className="text-sm font-bold">أداء أعضاء الفريق</h2>
         <Card className="overflow-hidden shadow-none">
           {managerStats.teamPerformance.length > 0 ? (
-            <Table>
+            <Table className="min-w-[560px]">
               <TableCaption className="sr-only">عدد الطلبات حسب حالة كل عضو في الفريق</TableCaption>
               <TableHeader>
                 <TableRow className="border-b border-border hover:bg-transparent">
-                  <TableHead scope="col">عضو الفريق</TableHead>
-                  <TableHead scope="col" className="text-end">طلبات جارية</TableHead>
-                  <TableHead scope="col" className="table-col-secondary text-end">تحتاج إلى تعديل</TableHead>
-                  <TableHead scope="col" className="table-col-secondary text-end">مقدّمة</TableHead>
+                  <TableHead scope="col" className="px-5">عضو الفريق</TableHead>
+                  <TableHead scope="col" className="px-5">طلبات جارية</TableHead>
+                  <TableHead scope="col" className="px-5">تحتاج إلى تعديل</TableHead>
+                  <TableHead scope="col" className="px-5">مقدّمة</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                   {managerStats.teamPerformance.map((member) => (
                     <TableRow key={member.userId}>
-                      <TableHead scope="row" className="table-cell-primary text-start">
+                      <TableHead scope="row" className="px-5 py-3.5 text-start font-semibold">
                         {member.displayName}
                       </TableHead>
-                      <TableCell className="table-numeric">
+                      <TableCell className="px-5 py-3.5 tabular-nums">
                         {numberFormatter.format(member.openRequisitions)}
                       </TableCell>
-                      <TableCell className="table-col-secondary table-numeric">
+                      <TableCell className="px-5 py-3.5 tabular-nums">
                         {numberFormatter.format(member.reviseCount)}
                       </TableCell>
-                      <TableCell className="table-col-secondary table-numeric">
+                      <TableCell className="px-5 py-3.5 tabular-nums">
                         {numberFormatter.format(member.submittedCount)}
                       </TableCell>
                     </TableRow>

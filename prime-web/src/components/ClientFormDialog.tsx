@@ -98,6 +98,7 @@ export function ClientFormDialog() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="مثال: الشركة الأهلية"
+              className="h-9 text-sm"
             />
           </div>
 
@@ -108,6 +109,7 @@ export function ClientFormDialog() {
               onChange={(e) => setCode(e.target.value)}
               placeholder="مثال: ACME"
               dir="ltr"
+              className="h-9 text-sm"
             />
           </div>
 
@@ -118,6 +120,7 @@ export function ClientFormDialog() {
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="مثال: م. محمد عمر"
+                className="h-9 text-sm"
               />
             </div>
             <div className="space-y-1.5">
@@ -126,6 +129,7 @@ export function ClientFormDialog() {
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="مثال: +218 91 000 1111"
+                className="h-9 text-sm"
               />
             </div>
           </div>
@@ -141,7 +145,7 @@ export function ClientFormDialog() {
           <Button
             onClick={handleSubmit}
             disabled={submitting}
-            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 font-bold"
+            className="w-full bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-bold"
           >
             {submitting ? 'جارٍ الحفظ...' : editingClient ? 'حفظ التعديلات' : 'حفظ الشركة'}
           </Button>
@@ -149,7 +153,7 @@ export function ClientFormDialog() {
             variant="outline"
             onClick={close}
             disabled={submitting}
-            className="w-full font-semibold"
+            className="w-full text-xs font-semibold"
           >
             إلغاء
           </Button>

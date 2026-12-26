@@ -62,7 +62,7 @@ export function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="username"
-              className="font-semibold"
+              className="h-10 text-sm font-semibold"
             />
           </div>
 
@@ -79,13 +79,13 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="pe-10 font-semibold"
+                className="h-10 text-sm font-semibold [&_input]:pe-10 [&_input]:ps-3"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword((v) => !v)}
                 aria-label={showPassword ? 'إخفاء كلمة المرور' : 'إظهار كلمة المرور'}
-                className="absolute end-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground transition-colors hover:text-foreground"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted-foreground transition-colors hover:text-foreground"
               >
                 {showPassword ? <EyeSlashIcon size={16} /> : <EyeIcon size={16} />}
               </button>
@@ -101,7 +101,7 @@ export function LoginPage() {
           <button
             type="submit"
             disabled={busy}
-            className="h-(--control-h) w-full rounded-lg bg-primary px-(--control-px) text-[length:var(--text-control)] font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
+            className="w-full rounded-lg bg-primary py-2.5 text-sm font-bold text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-50"
           >
             {busy ? 'جارٍ تسجيل الدخول...' : 'دخول'}
           </button>

@@ -149,19 +149,19 @@ export function NewRequisitionPage() {
   }
 
   return (
-    <div dir="rtl" className="page mx-auto w-full max-w-4xl">
-      <header className="page-header flex-col items-start gap-3">
+    <div dir="rtl" className="mx-auto w-full max-w-4xl space-y-6">
+      <header className="space-y-3">
         <Button
           type="button"
           variant="ghost"
           onClick={() => navigate('/requisitions')}
-          className="px-2"
+          className="min-h-11 px-2"
         >
           العودة إلى الطلبات
         </Button>
         <div>
-          <h1 className="page-title">طلب شراء جديد</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">طلب شراء جديد</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             سيُولّد المعرف تلقائياً بصيغة [المصنع]-[القسم]-[تسلسل] مثل: LB-03-01C8
           </p>
         </div>
@@ -219,7 +219,7 @@ export function NewRequisitionPage() {
                             type="button"
                             variant="link"
                             onClick={() => navigate('/clients')}
-                            className="px-0"
+                            className="min-h-11 px-0"
                           >
                             الانتقال إلى صفحة العملاء
                           </Button>
@@ -240,7 +240,7 @@ export function NewRequisitionPage() {
                               ref={field.ref}
                               onBlur={field.onBlur}
                               data-slot="base-select-trigger"
-                              className="w-full"
+                              className="min-h-11 w-full text-sm"
                             >
                               <Select.Value placeholder="اختر المصنع" />
                             </Select.Trigger>
@@ -294,7 +294,7 @@ export function NewRequisitionPage() {
                             ref={field.ref}
                             onBlur={field.onBlur}
                             data-slot="base-select-trigger"
-                            className="w-full"
+                            className="min-h-11 w-full text-sm"
                           >
                             <Select.Value placeholder="اختر القسم" />
                           </Select.Trigger>
@@ -354,7 +354,7 @@ export function NewRequisitionPage() {
                             {...field}
                             placeholder="مثال: SL75-2026"
                             dir="ltr"
-                            className="text-start"
+                            className="min-h-11 text-sm text-start"
                           />
                         </FormControl>
                         <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
@@ -378,7 +378,7 @@ export function NewRequisitionPage() {
                                 ref={field.ref}
                                 onBlur={field.onBlur}
                                 className={cn(
-                                  'flex h-(--input-h) w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-(--control-px) text-[length:var(--text-control)] transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                   field.value
                                     ? 'font-bold'
                                     : 'font-normal text-muted-foreground'
@@ -387,7 +387,7 @@ export function NewRequisitionPage() {
                                 <span dir="ltr" className="text-start tabular-nums">
                                   {toDateKey(field.value)}
                                 </span>
-                                <span className="text-[length:var(--text-control-xs)] font-medium text-muted-foreground">
+                                <span className="text-xs font-medium text-muted-foreground">
                                   تغيير
                                 </span>
                               </button>
@@ -430,7 +430,7 @@ export function NewRequisitionPage() {
                                 ref={field.ref}
                                 onBlur={field.onBlur}
                                 className={cn(
-                                  'flex h-(--input-h) w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-(--control-px) text-[length:var(--text-control)] transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                                   field.value
                                     ? 'font-bold'
                                     : 'font-normal text-muted-foreground'
@@ -443,7 +443,7 @@ export function NewRequisitionPage() {
                                 ) : (
                                   <span>اختر التاريخ</span>
                                 )}
-                                <span className="text-[length:var(--text-control-xs)] font-medium text-muted-foreground">
+                                <span className="text-xs font-medium text-muted-foreground">
                                   تغيير
                                 </span>
                               </button>
@@ -481,6 +481,7 @@ export function NewRequisitionPage() {
                           <Input
                             {...field}
                             placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
+                            className="min-h-11 text-sm"
                           />
                         </FormControl>
                         <FormMessage />
@@ -545,7 +546,7 @@ export function NewRequisitionPage() {
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={submitting}
-
+                    className="min-h-11"
                   >
                     إضافة ملفات
                   </Button>
@@ -577,7 +578,7 @@ export function NewRequisitionPage() {
                           variant="ghost"
                           onClick={() => removeFile(index)}
                           disabled={submitting}
-                          className="shrink-0 text-destructive hover:text-destructive"
+                          className="min-h-11 shrink-0 text-destructive hover:text-destructive"
                         >
                           إزالة
                         </Button>
@@ -615,7 +616,7 @@ export function NewRequisitionPage() {
             <Button
               type="submit"
               disabled={submitting}
-              className="w-full sm:w-auto sm:min-w-40"
+              className="min-h-11 w-full sm:w-auto sm:min-w-40"
             >
               {submitting ? 'جارٍ حفظ الطلب...' : 'حفظ الطلب'}
             </Button>
@@ -624,7 +625,7 @@ export function NewRequisitionPage() {
               variant="ghost"
               onClick={() => navigate('/requisitions')}
               disabled={submitting}
-              className="w-full sm:w-auto"
+              className="min-h-11 w-full sm:w-auto"
             >
               إلغاء
             </Button>

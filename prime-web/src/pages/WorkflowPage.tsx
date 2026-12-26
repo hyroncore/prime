@@ -46,11 +46,11 @@ export function WorkflowPage() {
   )
 
   return (
-    <main dir="rtl" className="page mx-auto w-full">
-      <header className="page-header">
+    <main dir="rtl" className="space-y-6">
+      <header className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="page-title">تدفق العمل</h1>
-          <p className="page-subtitle">
+          <h1 className="text-2xl font-semibold tracking-tight">تدفق العمل</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">
             مراجعة الطلبات واتخاذ الإجراء المناسب
           </p>
         </div>
@@ -60,7 +60,7 @@ export function WorkflowPage() {
           onClick={() => void refresh()}
           disabled={loading}
           aria-busy={loading}
-          className="min-w-24 font-semibold"
+          className="h-11 min-w-24 font-semibold"
         >
           {loading ? 'جارٍ التحديث…' : 'تحديث'}
         </Button>
@@ -75,7 +75,7 @@ export function WorkflowPage() {
               variant="ghost"
               onClick={() => void refresh()}
               disabled={loading}
-              className="font-semibold"
+              className="h-11 font-semibold"
             >
               إعادة المحاولة
             </Button>

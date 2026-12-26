@@ -119,13 +119,13 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                 className="w-full justify-stretch"
                 aria-label={USER_FORM_TEXT.tabsLabel}
               >
-                <TabsTrigger type="button" value="account" className="min-w-0 flex-1">
+                <TabsTrigger type="button" value="account" className="min-w-0 flex-1 px-2">
                   {USER_FORM_TEXT.tabs.account}
                 </TabsTrigger>
-                <TabsTrigger type="button" value="roles" className="min-w-0 flex-1">
+                <TabsTrigger type="button" value="roles" className="min-w-0 flex-1 px-2">
                   {USER_FORM_TEXT.tabs.roles}
                 </TabsTrigger>
-                <TabsTrigger type="button" value="settings" className="min-w-0 flex-1">
+                <TabsTrigger type="button" value="settings" className="min-w-0 flex-1 px-2">
                   {USER_FORM_TEXT.tabs.settings}
                 </TabsTrigger>
               </TabsList>
@@ -147,6 +147,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           autoCapitalize="none"
                           spellCheck={false}
                           placeholder={USER_FORM_TEXT.usernamePlaceholder}
+                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.usernameHint}</FormDescription>
@@ -167,6 +168,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           dir="auto"
                           autoComplete="name"
                           placeholder={USER_FORM_TEXT.displayNamePlaceholder}
+                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.displayNameHint}</FormDescription>
@@ -189,7 +191,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             placeholder={USER_FORM_TEXT.passwordPlaceholder}
-                            className="pe-24"
+                            className="h-11 pe-24 text-sm"
                           />
                         </FormControl>
                         <button
@@ -198,7 +200,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           aria-label={
                             showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword
                           }
-                          className="absolute inset-y-0 end-2 rounded-md px-2 text-[length:var(--text-control-xs)] font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className="absolute inset-y-0 end-2 rounded-md px-2 text-xs font-semibold text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           {showPassword ? USER_FORM_TEXT.hidePassword : USER_FORM_TEXT.showPassword}
                         </button>
@@ -364,7 +366,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                 variant="ghost"
                 onClick={onCancel}
                 disabled={isSubmitting}
-                className="w-full sm:w-auto"
+                className="min-h-11 w-full sm:w-auto"
               >
                 {USER_FORM_TEXT.cancel}
               </Button>
@@ -372,7 +374,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                 type="submit"
                 disabled={isSubmitting}
                 aria-busy={isSubmitting}
-                className="w-full sm:min-w-36 sm:w-auto"
+                className="min-h-11 w-full sm:min-w-36 sm:w-auto"
               >
                 {isSubmitting ? USER_FORM_TEXT.saving : USER_FORM_TEXT.save}
               </Button>

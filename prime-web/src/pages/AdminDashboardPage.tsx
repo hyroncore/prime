@@ -332,13 +332,13 @@ export function AdminDashboardPage() {
     : 'secondary'
 
   return (
-    <main dir="rtl" className="page mx-auto w-full">
-      <header className="page-header flex-col items-start border-b border-border/70 pb-6">
-        <p className="page-eyebrow">إدارة النظام</p>
-        <h1 className="page-title">
+    <main dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-8">
+      <header className="space-y-2 border-b border-border/70 pb-6">
+        <p className="text-xs font-semibold text-muted-foreground">إدارة النظام</p>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">
           لوحة تحكم مدير النظام
         </h1>
-        <p className="page-subtitle">
+        <p className="text-sm text-muted-foreground">
           نظرة عامة على النظام والمستخدمين والنسخ الاحتياطية
         </p>
       </header>
@@ -373,7 +373,7 @@ export function AdminDashboardPage() {
               onClick={() => void handleExportBackup()}
               disabled={exportingBackup}
               aria-busy={exportingBackup}
-              className="w-full sm:w-auto sm:min-w-48"
+              className="min-h-11 w-full sm:w-auto sm:min-w-48"
             >
               {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'إنشاء وتنزيل نسخة'}
             </Button>
@@ -432,32 +432,30 @@ export function AdminDashboardPage() {
                 </div>
               ) : backupHistory.items.length > 0 ? (
                 <div className="overflow-x-auto rounded-lg border border-border">
-                  <Table>
+                  <Table className="min-w-[600px]">
                     <TableCaption className="sr-only">
                       سجل النسخ الاحتياطية وتاريخ الإنشاء والوصف وحجم الملف
                     </TableCaption>
                     <TableHeader>
                       <TableRow className="hover:bg-transparent">
                         <TableHead scope="col">تاريخ الإنشاء</TableHead>
-                        <TableHead scope="col" className="table-col-secondary">التفاصيل</TableHead>
+                        <TableHead scope="col">التفاصيل</TableHead>
                         <TableHead scope="col" className="text-end">حجم الملف</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {backupHistory.items.map((backup) => (
                         <TableRow key={backup.id}>
-                          <TableCell className="table-cell-primary">
+                          <TableCell className="whitespace-nowrap text-sm">
                             {formatBackupDate(backup.createdAt)}
                           </TableCell>
-                          <TableCell className="table-col-secondary max-w-[32rem] whitespace-normal break-words" dir="auto">
+                          <TableCell className="min-w-[18rem] break-words text-sm" dir="auto">
                             {backup.notes}
                           </TableCell>
-                          <TableCell className="table-numeric">
-                            <span dir="ltr">
-                              {backup.fileSize
-                                ? `${(backup.fileSize / 1024).toFixed(1)} KB`
-                                : '—'}
-                            </span>
+                          <TableCell className="whitespace-nowrap text-end text-sm tabular-nums" dir="ltr">
+                            {backup.fileSize
+                              ? `${(backup.fileSize / 1024).toFixed(1)} KB`
+                              : '—'}
                           </TableCell>
                         </TableRow>
                       ))}
@@ -491,7 +489,7 @@ export function AdminDashboardPage() {
             {systemHealth ? (
               <Badge
                 variant={healthBadgeVariant}
-                className="w-fit rounded-full"
+                className="w-fit rounded-full px-3"
               >
                 {systemHealth.status}
               </Badge>
@@ -575,8 +573,8 @@ export function AdminDashboardPage() {
                 ))}
               </CardContent>
             ) : adminStats?.recentUsers.length ? (
-              <div aria-label="جدول أحدث المستخدمين">
-                <Table>
+              <div className="overflow-x-auto" aria-label="جدول أحدث المستخدمين">
+                <Table className="min-w-[480px]">
                   <TableCaption className="sr-only">
                     المستخدمون وحالة الحساب ووقت آخر تسجيل دخول
                   </TableCaption>
@@ -584,18 +582,18 @@ export function AdminDashboardPage() {
                     <TableRow className="hover:bg-transparent">
                       <TableHead scope="col">المستخدم</TableHead>
                       <TableHead scope="col" className="text-center">الحالة</TableHead>
-                      <TableHead scope="col" className="text-end">آخر دخول</TableHead>
+                      <TableHead scope="col" className="text-center">آخر دخول</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {adminStats.recentUsers.map((user) => (
                       <TableRow key={user.id}>
-                        <TableCell className="table-cell-primary">
+                        <TableCell>
                           <div className="min-w-0">
-                            <p className="truncate font-semibold">
+                            <p className="truncate text-sm font-semibold">
                               {user.displayName || user.username}
                             </p>
-                            <p className="mt-0.5 truncate text-muted-foreground" dir="ltr">
+                            <p className="mt-0.5 truncate text-xs text-muted-foreground" dir="ltr">
                               @{user.username}
                             </p>
                           </div>
@@ -608,7 +606,7 @@ export function AdminDashboardPage() {
                             {user.isActive ? 'نشط' : 'معطل'}
                           </Badge>
                         </TableCell>
-                        <TableCell className="table-numeric text-muted-foreground">
+                        <TableCell className="text-center text-xs text-muted-foreground">
                           {user.lastLoginAt
                             ? formatRelativeTime(user.lastLoginAt)
                             : 'لم يسجل دخول بعد'}
@@ -647,22 +645,22 @@ export function AdminDashboardPage() {
                 ))}
               </CardContent>
             ) : adminStats?.topClients.length ? (
-              <div aria-label="جدول الشركات الأكثر طلباً">
-                <Table>
+              <div className="overflow-x-auto" aria-label="جدول الشركات الأكثر طلباً">
+                <Table className="min-w-[320px]">
                   <TableCaption className="sr-only">
                     الشركات وعدد الطلبات المسجلة
                   </TableCaption>
                   <TableHeader>
                     <TableRow className="hover:bg-transparent">
                       <TableHead scope="col">الشركة</TableHead>
-                      <TableHead scope="col" className="text-end">الطلبات</TableHead>
+                      <TableHead scope="col" className="text-center">الطلبات</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
                     {adminStats.topClients.map((client) => (
                       <TableRow key={client.id}>
-                        <TableCell className="table-cell-primary">{client.name}</TableCell>
-                        <TableCell className="table-numeric font-semibold">
+                        <TableCell className="text-sm font-semibold">{client.name}</TableCell>
+                        <TableCell className="text-center text-sm font-semibold tabular-nums">
                           {numberFormatter.format(client.totalRequisitions)}
                         </TableCell>
                       </TableRow>

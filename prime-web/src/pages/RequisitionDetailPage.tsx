@@ -317,7 +317,7 @@ export function RequisitionDetailPage() {
 
   if (loading) {
     return (
-      <div dir="rtl" className="page mx-auto w-full">
+      <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
         <div className="space-y-2">
           <Skeleton className="h-5 w-40 rounded-lg" />
           <Skeleton className="h-8 w-56 rounded-lg" />
@@ -345,12 +345,12 @@ export function RequisitionDetailPage() {
 
   if (loadError || !detail) {
     return (
-      <div dir="rtl" className="page mx-auto w-full">
+      <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
         <Button
           type="button"
           variant="ghost"
           onClick={() => navigate('/requisitions')}
-          className="px-2 self-start"
+          className="min-h-11 px-2"
         >
           العودة إلى الطلبات
         </Button>
@@ -365,7 +365,7 @@ export function RequisitionDetailPage() {
                 type="button"
                 variant="outline"
                 onClick={() => void load()}
-
+                className="min-h-11"
               >
                 إعادة المحاولة
               </Button>
@@ -417,12 +417,12 @@ export function RequisitionDetailPage() {
     canRecordResponse || canComplete || canCancel
 
   return (
-    <div dir="rtl" className="page mx-auto w-full">
+    <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
       <Button
         type="button"
         variant="ghost"
         onClick={() => navigate('/requisitions')}
-        className="px-2 self-start"
+        className="min-h-11 px-2"
       >
         العودة إلى الطلبات
       </Button>
@@ -430,7 +430,7 @@ export function RequisitionDetailPage() {
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 dir="ltr" className="page-title">
+            <h1 dir="ltr" className="text-2xl font-semibold tracking-tight">
               {detail.identifier}
             </h1>
             <StatusBadge status={detail.requestStatus} />
@@ -451,7 +451,7 @@ export function RequisitionDetailPage() {
             type="button"
             variant="outline"
             onClick={() => navigate(`/requisitions/${detail.id}/print`)}
-
+            className="min-h-11"
           >
             طباعة
           </Button>
@@ -460,7 +460,7 @@ export function RequisitionDetailPage() {
               type="button"
               variant="outline"
               onClick={() => navigate(`/requisitions/${detail.id}/edit`)}
-
+              className="min-h-11"
             >
               تعديل
             </Button>
@@ -473,7 +473,7 @@ export function RequisitionDetailPage() {
                 setDeleteError(null)
                 setConfirmDelete(true)
               }}
-
+              className="min-h-11"
             >
               حذف الطلب
             </Button>
@@ -635,7 +635,7 @@ export function RequisitionDetailPage() {
                         variant="outline"
                         onClick={() => void retryResponseAttachments(response.id)}
                         disabled={busy}
-
+                        className="min-h-11"
                       >
                         إعادة رفع المرفقات ({responseFiles.length})
                       </Button>
@@ -669,7 +669,7 @@ export function RequisitionDetailPage() {
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
             disabled={attachmentsBusy}
-
+            className="min-h-11"
           >
             {attachmentsBusy ? 'جارٍ الرفع...' : 'إضافة ملفات'}
           </Button>
@@ -717,7 +717,7 @@ export function RequisitionDetailPage() {
                       </a>
                       <a
                         href={api.attachments.downloadUrl(attachment.id)}
-                        className="rounded-sm px-2 py-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="min-h-11 rounded-sm px-2 py-2 text-sm font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         تحميل
                       </a>
@@ -729,7 +729,7 @@ export function RequisitionDetailPage() {
                             setAttachmentDeleteError(null)
                             setConfirmAttachmentDelete(attachment)
                           }}
-                          className="text-destructive hover:text-destructive"
+                          className="min-h-11 text-destructive hover:text-destructive"
                         >
                           حذف
                         </Button>
@@ -793,7 +793,7 @@ export function RequisitionDetailPage() {
                       ChangesRequested: 'طلب تغييرات',
                     })[value] ?? String(value ?? '')}
                   >
-                    <Select.Trigger id="client-response-type" data-slot="base-select-trigger" >
+                    <Select.Trigger id="client-response-type" data-slot="base-select-trigger" className="min-h-11">
                       <Select.Value />
                     </Select.Trigger>
                     <Select.Portal>
@@ -823,7 +823,7 @@ export function RequisitionDetailPage() {
                     value={responseDate}
                     onChange={(event) => setResponseDate(event.target.value)}
                     disabled={busy}
-
+                    className="min-h-11"
                   />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
@@ -844,7 +844,7 @@ export function RequisitionDetailPage() {
                     multiple
                     onChange={(event) => setResponseFiles(Array.from(event.target.files ?? []))}
                     disabled={busy}
-
+                    className="min-h-11"
                   />
                 </div>
               </div>
@@ -866,7 +866,7 @@ export function RequisitionDetailPage() {
                     'تعذر إرسال الطلب للمراجعة',
                   )}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   إرسال للمراجعة
                 </Button>
@@ -881,7 +881,7 @@ export function RequisitionDetailPage() {
                       'تعذر اعتماد المراجعة',
                     )}
                     disabled={busy}
-
+                    className="min-h-11"
                   >
                     موافقة
                   </Button>
@@ -894,7 +894,7 @@ export function RequisitionDetailPage() {
                       'تعذر طلب التعديلات',
                     )}
                     disabled={busy}
-
+                    className="min-h-11"
                   >
                     طلب تعديلات
                   </Button>
@@ -907,7 +907,7 @@ export function RequisitionDetailPage() {
                       'تعذر رفض الطلب',
                     )}
                     disabled={busy}
-
+                    className="min-h-11"
                   >
                     رفض
                   </Button>
@@ -922,7 +922,7 @@ export function RequisitionDetailPage() {
                     'تعذر إرسال الطلب إلى العميل',
                   )}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   تسجيل الإرسال للعميل
                 </Button>
@@ -936,7 +936,7 @@ export function RequisitionDetailPage() {
                     'تعذر إرسال العمل للمراجعة',
                   )}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   إرسال العمل المعدل للمراجعة
                 </Button>
@@ -946,7 +946,7 @@ export function RequisitionDetailPage() {
                   type="button"
                   onClick={() => void handleRecordClientResponse()}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   {busy ? 'جارٍ التسجيل...' : 'تسجيل رد العميل'}
                 </Button>
@@ -960,7 +960,7 @@ export function RequisitionDetailPage() {
                     'تعذر إكمال الطلب',
                   )}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   إكمال الطلب
                 </Button>
@@ -975,7 +975,7 @@ export function RequisitionDetailPage() {
                     'تعذر إلغاء الطلب',
                   )}
                   disabled={busy}
-
+                  className="min-h-11"
                 >
                   إلغاء الطلب
                 </Button>
@@ -1055,7 +1055,7 @@ export function RequisitionDetailPage() {
               variant="destructive"
               onClick={handleDelete}
               disabled={deleting}
-
+              className="min-h-11"
             >
               {deleting ? 'جارٍ الحذف...' : 'حذف'}
             </Button>
@@ -1064,7 +1064,7 @@ export function RequisitionDetailPage() {
               variant="outline"
               onClick={() => setConfirmDelete(false)}
               disabled={deleting}
-
+              className="min-h-11"
             >
               إلغاء
             </Button>
@@ -1098,7 +1098,7 @@ export function RequisitionDetailPage() {
               variant="destructive"
               onClick={handleAttachmentDelete}
               disabled={attachmentDeleting}
-
+              className="min-h-11"
             >
               {attachmentDeleting ? 'جارٍ الحذف...' : 'حذف'}
             </Button>
@@ -1107,7 +1107,7 @@ export function RequisitionDetailPage() {
               variant="outline"
               onClick={() => setConfirmAttachmentDelete(null)}
               disabled={attachmentDeleting}
-
+              className="min-h-11"
             >
               إلغاء
             </Button>
@@ -1121,7 +1121,7 @@ export function RequisitionDetailPage() {
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div>
-      <p className="text-xs font-bold text-muted-foreground tracking-wide">{label}</p>
+      <p className="text-[11px] font-bold text-muted-foreground tracking-wide">{label}</p>
       <p className="mt-0.5 text-sm font-bold">{value}</p>
     </div>
   )

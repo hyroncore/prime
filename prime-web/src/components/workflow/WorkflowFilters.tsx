@@ -40,6 +40,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             value={values.search}
             onChange={(event) => onChange({ search: event.target.value })}
             placeholder="المعرف أو المرجع أو العنوان..."
+            className="h-11 text-sm"
           />
         </div>
 
@@ -63,6 +64,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             <Select.Trigger
               id="workflow-plant"
               data-slot="base-select-trigger"
+              className="h-11 w-full text-sm"
             >
               <Select.Value placeholder="كل المصانع" />
             </Select.Trigger>
@@ -111,6 +113,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             <Select.Trigger
               id="workflow-sector"
               data-slot="base-select-trigger"
+              className="h-11 w-full text-sm"
             >
               <Select.Value placeholder="كل الأقسام" />
             </Select.Trigger>
@@ -151,7 +154,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
                   variant="outline"
                   id="workflow-received-from"
                   aria-label={`تاريخ الاستلام من: ${values.from ? formatDate(values.from) : 'اختر تاريخاً'}`}
-                  className="h-(--input-h) w-full justify-start px-(--control-px) text-start font-normal"
+                  className="h-11 w-full justify-start text-start text-sm font-normal"
                 >
                   {values.from ? formatDate(values.from) : 'اختر تاريخاً'}
                 </Button>
@@ -178,7 +181,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
                   variant="outline"
                   id="workflow-received-to"
                   aria-label={`تاريخ الاستلام إلى: ${values.to ? formatDate(values.to) : 'اختر تاريخاً'}`}
-                  className="h-(--input-h) w-full justify-start px-(--control-px) text-start font-normal"
+                  className="h-11 w-full justify-start text-start text-sm font-normal"
                 >
                   {values.to ? formatDate(values.to) : 'اختر تاريخاً'}
                 </Button>
@@ -200,7 +203,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
                 type="button"
                 variant="ghost"
                 onClick={onClear}
-                className="w-full font-semibold text-muted-foreground"
+                className="h-11 w-full text-sm font-semibold text-muted-foreground"
               >
                 مسح عوامل التصفية
               </Button>

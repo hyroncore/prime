@@ -120,17 +120,17 @@ export function UserFormPage() {
   }
 
   return (
-    <main dir="rtl" className="page mx-auto w-full max-w-[520px]">
+    <main dir="rtl" className="mx-auto max-w-[520px] space-y-6">
       <header className="space-y-3">
         <Link
           to="/users"
-          className="inline-flex items-center rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          className="inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         >
           {USER_EDIT_FORM_TEXT.back}
         </Link>
         <div>
-          <h1 className="page-title">{USER_EDIT_FORM_TEXT.title}</h1>
-          <p className="page-subtitle">{USER_EDIT_FORM_TEXT.subtitle}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{USER_EDIT_FORM_TEXT.title}</h1>
+          <p className="mt-0.5 text-sm text-muted-foreground">{USER_EDIT_FORM_TEXT.subtitle}</p>
         </div>
       </header>
 
@@ -138,14 +138,14 @@ export function UserFormPage() {
         <div className="space-y-7" aria-label="جارٍ تحميل بيانات المستخدم">
           <div className="space-y-2">
             <Skeleton className="h-4 w-28 rounded" />
-            <Skeleton className="h-9 sm:h-8 w-full rounded-lg" />
+            <Skeleton className="h-11 w-full rounded-lg" />
           </div>
           <div className="space-y-2">
             <Skeleton className="h-4 w-20 rounded" />
             <Skeleton className="h-20 w-full rounded-lg" />
             <Skeleton className="h-20 w-full rounded-lg" />
           </div>
-          <Skeleton className="h-9 sm:h-8 w-full rounded-lg" />
+          <Skeleton className="h-11 w-full rounded-lg" />
         </div>
       ) : loadError ? (
         <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
@@ -174,7 +174,7 @@ export function UserFormPage() {
                     dir="ltr"
                     disabled
                     autoComplete="username"
-                    className="disabled:opacity-70"
+                    className="h-11 text-sm disabled:opacity-70"
                   />
                 </div>
               </CardContent>
@@ -316,7 +316,7 @@ export function UserFormPage() {
                 type="submit"
                 disabled={isSubmitting}
                 aria-busy={isSubmitting}
-                className="w-full bg-primary font-bold text-primary-foreground hover:bg-primary/90 min-[480px]:w-auto min-[480px]:min-w-36"
+                className="h-11 w-full bg-primary text-sm font-bold text-primary-foreground hover:bg-primary/90 min-[480px]:w-auto min-[480px]:min-w-36"
               >
                 {isSubmitting ? USER_EDIT_FORM_TEXT.saving : USER_EDIT_FORM_TEXT.save}
               </Button>
@@ -325,7 +325,7 @@ export function UserFormPage() {
                 variant="ghost"
                 onClick={() => navigate('/users')}
                 disabled={isSubmitting}
-                className="w-full font-semibold min-[480px]:w-auto"
+                className="h-11 w-full text-sm font-semibold min-[480px]:w-auto"
               >
                 {USER_EDIT_FORM_TEXT.cancel}
               </Button>

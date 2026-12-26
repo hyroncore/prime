@@ -72,7 +72,7 @@ export function ManagerAssignmentSelect({
             ?.displayName ?? String(selectedValue ?? '')
         }}
       >
-        <Select.Trigger data-slot="base-select-trigger" aria-label={copy.placeholder}>
+        <Select.Trigger data-slot="base-select-trigger" className="h-11 text-sm" aria-label={copy.placeholder}>
           <Select.Value placeholder={loading ? copy.loading : copy.placeholder} />
         </Select.Trigger>
         <Select.Portal>
@@ -100,6 +100,7 @@ export function ManagerAssignmentSelect({
             variant="ghost"
             size="sm"
             onClick={() => setRetryCount((count) => count + 1)}
+            className="h-9"
           >
             {copy.retry}
           </Button>

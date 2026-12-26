@@ -34,7 +34,7 @@ export function WorkflowPagination({
           value={String(pageSize)}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <Select.Trigger id="workflow-page-size" data-slot="base-select-trigger" className="w-24">
+          <Select.Trigger id="workflow-page-size" data-slot="base-select-trigger" className="h-11 w-24">
             <Select.Value />
           </Select.Trigger>
           <Select.Portal>
@@ -56,6 +56,7 @@ export function WorkflowPagination({
           variant="outline"
           onClick={() => onPageChange(page - 1)}
           disabled={page <= 1}
+          className="h-11"
         >
           السابق
         </Button>
@@ -67,6 +68,7 @@ export function WorkflowPagination({
           variant="outline"
           onClick={() => onPageChange(page + 1)}
           disabled={page >= totalPages}
+          className="h-11"
         >
           التالي
         </Button>

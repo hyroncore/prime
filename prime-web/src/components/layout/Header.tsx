@@ -16,33 +16,31 @@ export function Header() {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-40 w-full min-w-0 border-b border-border bg-background/95 backdrop-blur print:hidden"
+      className="sticky top-0 z-40 flex min-h-14 w-full min-w-0 items-center gap-2 border-b border-border bg-background/95 px-3 py-2 backdrop-blur print:hidden sm:min-h-16 sm:gap-3 sm:px-5"
     >
-      <div className="mx-auto flex h-(--header-h) w-full max-w-[var(--header-max)] items-center gap-2 px-(--header-px) py-(--header-py) sm:gap-3">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={toggleSidebar}
-          aria-label={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
-          aria-expanded={sidebarOpen}
-          aria-controls="app-sidebar"
-          title={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
-          className="shrink-0 lg:hidden"
-        >
-          {sidebarOpen ? 'إغلاق' : 'القائمة'}
-        </Button>
-        <Breadcrumbs />
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <NotificationsMenu
-            open={openMenu === 'notifications'}
-            onOpenChange={(open) => setOpenMenu(open ? 'notifications' : null)}
-          />
-          <UserMenu
-            open={openMenu === 'user'}
-            onOpenChange={(open) => setOpenMenu(open ? 'user' : null)}
-          />
-        </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        onClick={toggleSidebar}
+        aria-label={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
+        aria-expanded={sidebarOpen}
+        aria-controls="app-sidebar"
+        title={sidebarOpen ? HEADER_TEXT.sidebarClose : HEADER_TEXT.sidebarOpen}
+        className="min-h-10 shrink-0 rounded-lg px-3 lg:hidden"
+      >
+        {sidebarOpen ? 'إغلاق' : 'القائمة'}
+      </Button>
+      <Breadcrumbs />
+      <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+        <NotificationsMenu
+          open={openMenu === 'notifications'}
+          onOpenChange={(open) => setOpenMenu(open ? 'notifications' : null)}
+        />
+        <UserMenu
+          open={openMenu === 'user'}
+          onOpenChange={(open) => setOpenMenu(open ? 'user' : null)}
+        />
       </div>
     </header>
   )
