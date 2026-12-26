@@ -371,7 +371,7 @@ export function RequisitionsPage() {
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
               id="requisition-search"
-              placeholder={isEmployee ? 'رقم الطلب أو العميل أو الموضوع' : 'المعرف أو المرجع الخارجي'}
+              placeholder="الرقم الداخلي أو مرجع العميل أو الموضوع أو اسم العميل"
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
             />
@@ -573,14 +573,21 @@ export function RequisitionsPage() {
                         <TableCell className="text-center tabular-nums text-muted-foreground">
                           {(page - 1) * PAGE_SIZE + index + 1}
                         </TableCell>
-                        <TableCell className="font-semibold">
-                          <button
-                            type="button"
-                            onClick={() => openDrawer(row.id)}
-                            className="rounded-sm font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            <span dir="ltr">{row.identifier}</span>
-                          </button>
+                        <TableCell>
+                          <div className="flex flex-col gap-0.5">
+                            <button
+                              type="button"
+                              onClick={() => openDrawer(row.id)}
+                              className="w-fit rounded-sm text-start font-mono font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                              <span dir="ltr">{row.identifier}</span>
+                            </button>
+                            {row.externalRef && (
+                              <span dir="ltr" className="font-mono text-xs text-[#6B7280]">
+                                {row.externalRef}
+                              </span>
+                            )}
+                          </div>
                         </TableCell>
                         <TableCell className="font-medium">{row.clientName}</TableCell>
                         {isEmployee ? (

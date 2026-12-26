@@ -88,7 +88,6 @@ public sealed class AdminControllerTests : IDisposable
         _db.Permissions.Add(permission);
         _db.RequisitionSequences.Add(new RequisitionSequence
         {
-            PlantShortCode = "PLT",
             SectorCode = "GEN",
             CurrentValue = 1
         });

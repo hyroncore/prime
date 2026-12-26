@@ -53,9 +53,8 @@ public class PrimeDbContext : DbContext
 
         modelBuilder.Entity<RequisitionSequence>(entity =>
         {
-            entity.Property(s => s.PlantShortCode).IsRequired();
             entity.Property(s => s.SectorCode).IsRequired();
-            entity.HasIndex(s => new { s.PlantShortCode, s.SectorCode }).IsUnique();
+            entity.HasIndex(s => s.SectorCode).IsUnique();
         });
 
         modelBuilder.Entity<PurchaseRequisition>(entity =>

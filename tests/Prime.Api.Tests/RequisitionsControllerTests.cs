@@ -91,16 +91,19 @@ public sealed class RequisitionsControllerTests : IDisposable
 
     private async Task<PurchaseRequisition> SeedRequisitionAsync(
         WorkflowStatus workflowStatus,
-        RequestStatus requestStatus = RequestStatus.Active)
+        RequestStatus requestStatus = RequestStatus.Active,
+        string? identifier = null,
+        string? externalRef = null,
+        string? title = null)
     {
         if (_plantId == 0) await SeedPlantAsync();
         var requisition = new PurchaseRequisition
         {
-            Identifier = $"TT-03-{_db.PurchaseRequisitions.Count() + 1:D4}",
-            ExternalRef = "REF-1",
+            Identifier = identifier ?? $"TT-03-{_db.PurchaseRequisitions.Count() + 1:D4}",
+            ExternalRef = externalRef ?? "REF-1",
             PlantId = _plantId,
             SectorCode = "03",
-            Title = "طلب اختبار",
+            Title = title ?? "طلب اختبار",
             DueDate = DateTime.UtcNow.AddDays(7),
             RequestStatus = requestStatus.ToString(),
             Status = workflowStatus.ToString(),
@@ -109,6 +112,70 @@ public sealed class RequisitionsControllerTests : IDisposable
         _db.PurchaseRequisitions.Add(requisition);
         await _db.SaveChangesAsync();
         return requisition;
+    }
+
+    [Theory]
+    [InlineData("03", 1, "S-03-00001")]
+    [InlineData("10", 123, "S-10-00123")]
+    [InlineData("01", 99999, "S-01-99999")]
+    public void IdentifierUsesPaddedFormat(string sectorCode, int sequence, string expected)
+    {
+        Assert.Equal(expected, RequisitionCodeGenerator.BuildIdentifier(sectorCode, sequence));
+    }
+
+    [Fact]
+    public async Task CreateUsesPerSectorSequenceAndDoesNotReuseDeletedIdentifiers()
+    {
+        var plantId = await SeedPlantAsync();
+        var otherPlant = new Plant { Name = "مصنع آخر", Code = "ZZ", ClientId = _db.Plants.Single(p => p.Id == plantId).ClientId };
+        _db.Plants.Add(otherPlant);
+        await _db.SaveChangesAsync();
+
+        var first = await _controller.Create(new CreateRequisitionRequest(
+            "SAME-CUSTOMER-REF", plantId, "03", "طلب أول", DateTime.UtcNow.AddDays(5), null));
+        var second = await _controller.Create(new CreateRequisitionRequest(
+            "SAME-CUSTOMER-REF", otherPlant.Id, "03", "طلب ثان", DateTime.UtcNow.AddDays(5), null));
+        var otherSector = await _controller.Create(new CreateRequisitionRequest(
+            "OTHER-REF", plantId, "10", "طلب ثالث", DateTime.UtcNow.AddDays(5), null));
+
+        var firstDto = Dto(first);
+        var secondDto = Dto(second);
+        var otherSectorDto = Dto(otherSector);
+        Assert.Equal("S-03-00001", firstDto.Identifier);
+        Assert.Equal("S-03-00002", secondDto.Identifier);
+        Assert.Equal("S-10-00001", otherSectorDto.Identifier);
+        Assert.Equal("SAME-CUSTOMER-REF", firstDto.ExternalRef);
+        Assert.Equal("SAME-CUSTOMER-REF", secondDto.ExternalRef);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        Assert.IsType<NoContentResult>(await _controller.Delete(firstDto.Id));
+        SetCurrentUser(1, UserRoles.User);
+        var afterDelete = await _controller.Create(new CreateRequisitionRequest(
+            "AFTER-DELETE", plantId, "03", "طلب رابع", DateTime.UtcNow.AddDays(5), null));
+        Assert.Equal("S-03-00003", Dto(afterDelete).Identifier);
+    }
+
+    [Fact]
+    public async Task ListAndStatsSearchMatchAllFourFields()
+    {
+        await SeedRequisitionAsync(
+            WorkflowStatus.Draft,
+            identifier: "S-03-00001",
+            externalRef: "CUST-REF-42",
+            title: "مضخة هيدروليكية فريدة");
+
+        foreach (var term in new[] { "S-03-00001", "CUST-REF-42", "مضخة", "جهة اختبار" })
+        {
+            var listResult = await _controller.List(search: term);
+            var page = Assert.IsType<PagedResultDto<RequisitionDto>>(
+                Assert.IsType<OkObjectResult>(listResult.Result).Value);
+            Assert.Equal("S-03-00001", Assert.Single(page.Items).Identifier);
+
+            var statsResult = await _controller.Stats(search: term);
+            var stats = Assert.IsType<RequisitionStatsDto>(
+                Assert.IsType<OkObjectResult>(statsResult.Result).Value);
+            Assert.Equal(1, stats.TotalCount);
+        }
     }
 
     private static RequisitionDto Dto(ActionResult<RequisitionDto> result) =>

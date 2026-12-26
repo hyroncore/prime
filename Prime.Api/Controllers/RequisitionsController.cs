@@ -194,7 +194,8 @@ public class RequisitionsController : ControllerBase
             query = query.Where(r =>
                 r.Identifier.Contains(term) ||
                 r.ExternalRef.Contains(term) ||
-                r.Title.Contains(term));
+                r.Title.Contains(term) ||
+                r.Plant!.Client!.Name.Contains(term));
         }
         if (plantId.HasValue) query = query.Where(r => r.PlantId == plantId.Value);
         if (!string.IsNullOrWhiteSpace(sectorCode)) query = query.Where(r => r.SectorCode == sectorCode);
@@ -252,7 +253,6 @@ public class RequisitionsController : ControllerBase
 
         var (identifier, _) = await RequisitionCodeGenerator.NextIdentifierAsync(
             _db,
-            plant.Code,
             request.SectorCode);
         var now = DateTime.UtcNow;
         var requisition = new PurchaseRequisition
@@ -642,7 +642,7 @@ public class RequisitionsController : ControllerBase
         requisition.PlantId = plant.Id;
         if (requisition.SectorCode != request.SectorCode)
         {
-            var (identifier, _) = await RequisitionCodeGenerator.NextIdentifierAsync(_db, plant.Code, request.SectorCode);
+            var (identifier, _) = await RequisitionCodeGenerator.NextIdentifierAsync(_db, request.SectorCode);
             requisition.Identifier = identifier;
         }
         requisition.SectorCode = request.SectorCode;

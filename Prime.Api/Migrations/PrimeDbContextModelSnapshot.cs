@@ -560,17 +560,13 @@ namespace Prime.Api.Migrations
                     b.Property<int>("CurrentValue")
                         .HasColumnType("integer");
 
-                    b.Property<string>("PlantShortCode")
-                        .IsRequired()
-                        .HasColumnType("text");
-
                     b.Property<string>("SectorCode")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("PlantShortCode", "SectorCode")
+                    b.HasIndex("SectorCode")
                         .IsUnique();
 
                     b.ToTable("RequisitionSequences");

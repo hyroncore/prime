@@ -168,7 +168,7 @@ export function NewRequisitionPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">طلب شراء جديد</h1>
           <p className="mt-0.5 text-sm text-muted-foreground">
-            سيُولّد المعرف تلقائياً بصيغة [المصنع]-[القسم]-[تسلسل] مثل: LB-03-01C8
+            سيُولّد المعرف تلقائياً بصيغة S-[القسم]-[تسلسل] مثل: S-10-00001
           </p>
         </div>
       </header>

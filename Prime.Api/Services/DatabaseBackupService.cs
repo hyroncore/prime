@@ -189,7 +189,6 @@ public class DatabaseBackupService
                 .Select(s => new 
                 {
                     s.Id,
-                    s.PlantShortCode,
                     s.SectorCode,
                     s.CurrentValue
                 })
