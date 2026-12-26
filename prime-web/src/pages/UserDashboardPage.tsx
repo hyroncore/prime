@@ -3,13 +3,21 @@ import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { formatDateShort, formatRelativeTime, getUrgencyMeta, toDateKey, WORKFLOW_STATUS_META, AUDIT_ACTION_META } from '@/lib/format'
 import { api } from '@/lib/api'
 import type { RequisitionDto, UserRecentActivityDto, UrgentRequisitionDto } from '@/lib/types'
 import { useAppStore } from '@/store/useAppStore'
 import { useAuthStore } from '@/store/useAuthStore'
 
-const numberFormatter = new Intl.NumberFormat('ar')
+const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 
 function filterUrl(filters: Record<string, string>) {
   const query = new URLSearchParams(filters)
@@ -198,7 +206,7 @@ export function UserDashboardPage() {
     ? recentNotifications
     : notifications.slice(0, 4)
   const displayName = user?.displayName || user?.username || 'موظفنا'
-  const currentDate = new Intl.DateTimeFormat('ar', { dateStyle: 'full' }).format(new Date())
+  const currentDate = new Intl.DateTimeFormat('ar-LY-u-nu-latn', { dateStyle: 'full' }).format(new Date())
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-screen-2xl space-y-6">
@@ -317,7 +325,7 @@ export function UserDashboardPage() {
               <CardTitle id="my-requests-overview-title" className="text-base">ملخص طلباتي</CardTitle>
               <p className="mt-1 text-sm text-muted-foreground">الأحدث تحديثاً من بين طلباتك</p>
             </div>
-            <Button type="button" variant="ghost" onClick={() => navigate('/requisitions')} className="min-h-10">
+            <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/requisitions')}>
               جميع الطلبات
             </Button>
           </CardHeader>
@@ -326,42 +334,42 @@ export function UserDashboardPage() {
               لا توجد طلبات لعرضها.
             </CardContent>
           ) : (
-            <div className="overflow-x-auto border-t">
-              <table className="w-full min-w-[700px] text-sm">
-                <thead>
-                  <tr className="text-start text-xs text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">رقم الطلب</th>
-                    <th className="px-4 py-3 font-medium">العميل</th>
-                    <th className="px-4 py-3 font-medium">مرحلة سير العمل</th>
-                    <th className="px-4 py-3 font-medium">الإجراء التالي</th>
-                    <th className="px-4 py-3 font-medium">الاستحقاق</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
+            <div className="border-t">
+              <Table className="min-w-[700px]">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">رقم الطلب</TableHead>
+                    <TableHead scope="col">العميل</TableHead>
+                    <TableHead scope="col">مرحلة سير العمل</TableHead>
+                    <TableHead scope="col">الإجراء التالي</TableHead>
+                    <TableHead scope="col">الاستحقاق</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {recentRequests.map((request) => (
-                    <tr key={request.id} className="hover:bg-muted/30">
-                      <td className="px-4 py-3">
+                    <TableRow key={request.id}>
+                      <TableCell>
                         <button type="button" dir="ltr" onClick={() => navigate(`/requisitions/${request.id}`)} className="font-mono font-semibold text-primary hover:underline">
                           {request.identifier}
                         </button>
-                      </td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell>
                         <span className="block font-medium">{request.clientName}</span>
                         <span className="mt-0.5 block max-w-48 truncate text-xs text-muted-foreground">{request.title}</span>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
                         {WORKFLOW_STATUS_META[request.workflowStatus].label}
-                      </td>
-                      <td className="max-w-72 px-4 py-3 text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
                         {nextActionForRequest(request, actionById.get(request.id))}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      </TableCell>
+                      <TableCell className="tabular-nums">
                         {formatDateShort(request.dueDate)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           )}
         </Card>
@@ -416,7 +424,7 @@ export function UserDashboardPage() {
                   {notificationUnread > 0 ? `${numberFormatter.format(notificationUnread)} إشعار غير مقروء` : 'لا توجد إشعارات غير مقروءة'}
                 </p>
               </div>
-              <Button type="button" variant="ghost" onClick={() => navigate('/notifications')} className="min-h-10">
+              <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/notifications')}>
                 كل الإشعارات
               </Button>
             </CardHeader>

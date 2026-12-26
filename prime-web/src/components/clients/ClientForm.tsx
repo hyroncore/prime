@@ -12,8 +12,14 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@base-ui/react/input'
-import { Select } from '@base-ui/react/select'
+import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { useAppStore } from '@/store/useAppStore'
 import { CLIENT_FORM_TEXT } from './clientFormConstants'
@@ -105,7 +111,7 @@ export function ClientForm() {
                 <FormLabel className="text-sm font-bold text-foreground">
                   {CLIENT_FORM_TEXT.linkedClient}
                 </FormLabel>
-                <Select.Root
+                <Select
                   value={field.value}
                   onValueChange={field.onChange}
                   disabled={clients.length === 0}
@@ -117,30 +123,20 @@ export function ClientForm() {
                   }}
                 >
                   <FormControl>
-                    <Select.Trigger
-                      onBlur={field.onBlur}
-                      data-slot="base-select-trigger"
-                      className="h-11 w-full focus-visible:ring-2 focus-visible:ring-primary/40"
-                    >
-                      <Select.Value placeholder={CLIENT_FORM_TEXT.linkedClientPlaceholder} />
-                    </Select.Trigger>
+                    <SelectTrigger onBlur={field.onBlur}>
+                      <SelectValue placeholder={CLIENT_FORM_TEXT.linkedClientPlaceholder} />
+                    </SelectTrigger>
                   </FormControl>
-                  <Select.Portal>
-                    <Select.Positioner sideOffset={4}>
-                      <Select.Popup data-slot="base-select-popup">
-                        <Select.List data-slot="base-select-list">
-                          {[...clients]
-                            .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
-                            .map((client) => (
-                              <Select.Item key={client.id} value={String(client.id)} data-slot="base-select-item">
-                                <Select.ItemText>{client.name} ({client.code})</Select.ItemText>
-                              </Select.Item>
-                            ))}
-                        </Select.List>
-                      </Select.Popup>
-                    </Select.Positioner>
-                  </Select.Portal>
-                </Select.Root>
+                  <SelectPopup>
+                    {[...clients]
+                      .sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+                      .map((client) => (
+                        <SelectItem key={client.id} value={String(client.id)}>
+                          {client.name} ({client.code})
+                        </SelectItem>
+                      ))}
+                  </SelectPopup>
+                </Select>
                 {clients.length === 0 && !clientsError && (
                   <FormDescription className="text-xs">
                     <Link to="/clients" className="text-primary underline underline-offset-4">
@@ -169,7 +165,6 @@ export function ClientForm() {
                     {...field}
                     autoComplete="organization"
                     placeholder={CLIENT_FORM_TEXT.namePlaceholder}
-                    className="h-11 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </FormControl>
                 <FormMessage role="alert" className="text-xs" />
@@ -191,7 +186,6 @@ export function ClientForm() {
                     dir="ltr"
                     autoCapitalize="characters"
                     placeholder={CLIENT_FORM_TEXT.shortCodePlaceholder}
-                    className="h-11 text-sm focus-visible:ring-2 focus-visible:ring-primary/40"
                   />
                 </FormControl>
                 <FormMessage role="alert" className="text-xs" />

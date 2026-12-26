@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -91,7 +91,6 @@ export function ChangePasswordDialog({
               autoComplete="current-password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -103,7 +102,6 @@ export function ChangePasswordDialog({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="8 أحرف على الأقل"
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -114,7 +112,6 @@ export function ChangePasswordDialog({
               autoComplete="new-password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              className="h-9 text-sm"
             />
           </div>
 

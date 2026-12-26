@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Field } from '@base-ui/react/field'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { ar } from 'date-fns/locale'
@@ -14,10 +13,17 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Separator } from '@/components/ui/separator'
+import { Textarea } from '@/components/ui/textarea'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useToast } from '@/hooks/use-toast'
 import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
@@ -238,37 +244,29 @@ export function RequisitionEditPage() {
                     <FormLabel className="text-xs font-bold">
                       المصنع<RequiredMark />
                     </FormLabel>
-                    <FormControl>
-                      <Select.Root
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        itemToStringLabel={(value) => {
-                          const plant = plants.find((item) => String(item.id) === String(value))
-                          return plant
-                            ? `${plant.plantName} [${plant.shortCode}] - ${plant.clientName}`
-                            : String(value ?? '')
-                        }}
-                      >
-                        <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
-                          <Select.Value placeholder="اختر المصنع" />
-                        </Select.Trigger>
-                        <Select.Portal>
-                          <Select.Positioner sideOffset={4}>
-                            <Select.Popup data-slot="base-select-popup">
-                              <Select.List data-slot="base-select-list">
-                                {plants.map((plant) => (
-                                  <Select.Item key={plant.id} value={String(plant.id)} data-slot="base-select-item">
-                                    <Select.ItemText>
-                                      {plant.plantName} [{plant.shortCode}] - {plant.clientName}
-                                    </Select.ItemText>
-                                  </Select.Item>
-                                ))}
-                              </Select.List>
-                            </Select.Popup>
-                          </Select.Positioner>
-                        </Select.Portal>
-                      </Select.Root>
-                    </FormControl>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      itemToStringLabel={(value) => {
+                        const plant = plants.find((item) => String(item.id) === String(value))
+                        return plant
+                          ? `${plant.plantName} [${plant.shortCode}] - ${plant.clientName}`
+                          : String(value ?? '')
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                          <SelectValue placeholder="اختر المصنع" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectPopup>
+                        {plants.map((plant) => (
+                          <SelectItem key={plant.id} value={String(plant.id)}>
+                            {plant.plantName} [{plant.shortCode}] - {plant.clientName}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
                     <FormDescription>المصنع التابع للجهة المعنية بالطلب</FormDescription>
                     <FormMessage />
                   </FormItem>
@@ -284,37 +282,29 @@ export function RequisitionEditPage() {
                     <FormLabel className="text-xs font-bold">
                       القسم<RequiredMark />
                     </FormLabel>
-                    <FormControl>
-                      <Select.Root
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        itemToStringLabel={(value) => {
-                          const sector = sectors.find((item) => item.code === String(value))
-                          return sector
-                            ? `${sector.code} - ${sector.nameArabic}`
-                            : String(value ?? '')
-                        }}
-                      >
-                        <Select.Trigger data-slot="base-select-trigger" className="h-11 w-full text-sm">
-                          <Select.Value placeholder="اختر القسم" />
-                        </Select.Trigger>
-                        <Select.Portal>
-                          <Select.Positioner sideOffset={4}>
-                            <Select.Popup data-slot="base-select-popup">
-                              <Select.List data-slot="base-select-list">
-                                {sectors.map((sector) => (
-                                  <Select.Item key={sector.code} value={sector.code} data-slot="base-select-item">
-                                    <Select.ItemText>
-                                      {sector.code} - {sector.nameArabic}
-                                    </Select.ItemText>
-                                  </Select.Item>
-                                ))}
-                              </Select.List>
-                            </Select.Popup>
-                          </Select.Positioner>
-                        </Select.Portal>
-                      </Select.Root>
-                    </FormControl>
+                    <Select
+                      value={field.value}
+                      onValueChange={field.onChange}
+                      itemToStringLabel={(value) => {
+                        const sector = sectors.find((item) => item.code === String(value))
+                        return sector
+                          ? `${sector.code} - ${sector.nameArabic}`
+                          : String(value ?? '')
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                          <SelectValue placeholder="اختر القسم" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectPopup>
+                        {sectors.map((sector) => (
+                          <SelectItem key={sector.code} value={sector.code}>
+                            {sector.code} - {sector.nameArabic}
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -343,7 +333,7 @@ export function RequisitionEditPage() {
                         {...field}
                         placeholder="مثال: SL75-2026"
                         dir="ltr"
-                        className="h-11 text-sm text-left"
+                        className="text-left"
                       />
                     </FormControl>
                     <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
@@ -450,7 +440,6 @@ export function RequisitionEditPage() {
                       <Input
                         {...field}
                         placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
-                        className="h-11 text-sm"
                       />
                     </FormControl>
                     <FormMessage />
@@ -466,10 +455,10 @@ export function RequisitionEditPage() {
                 <FormItem>
                   <FormLabel className="text-xs font-bold">ملاحظات العميل</FormLabel>
                   <FormControl>
-                    <Field.Control
+                    <Textarea
                       {...field}
                       placeholder="أي تفاصيل إضافية وردت من العميل (اختياري)"
-                      render={<textarea rows={3} />}
+                      rows={3}
                     />
                   </FormControl>
                   <FormDescription>اختياري — تظهر في تفاصيل الطلب وسجل التدقيق</FormDescription>

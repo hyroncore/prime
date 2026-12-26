@@ -19,7 +19,7 @@ import { api } from '@/lib/api'
 import { useAppStore } from '@/store/useAppStore'
 
 const MAX_VISIBLE_REQUESTS = 5
-const numberFormatter = new Intl.NumberFormat('ar')
+const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 
 type RequestRowProps = {
   id: number

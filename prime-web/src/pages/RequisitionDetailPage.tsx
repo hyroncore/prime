@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Field as FormFieldPrimitive } from '@base-ui/react/field'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { StatusBadge } from '@/components/StatusBadge'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import {
   AlertDialog,
   AlertDialogContent,
@@ -767,7 +773,7 @@ export function RequisitionDetailPage() {
             {(canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork || canComplete || canCancel) && (
               <div className="space-y-2">
                 <Label htmlFor="status-change-notes">ملاحظات الإجراء</Label>
-                <FormFieldPrimitive.Control
+                <Textarea
                   id="status-change-notes"
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
@@ -775,7 +781,7 @@ export function RequisitionDetailPage() {
                   disabled={busy}
                   aria-invalid={Boolean(statusError)}
                   aria-describedby={statusError ? 'status-change-error' : undefined}
-                  render={<textarea rows={4} />}
+                  rows={4}
                 />
               </div>
             )}
@@ -784,7 +790,7 @@ export function RequisitionDetailPage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label htmlFor="client-response-type">رد العميل</Label>
-                  <Select.Root
+                  <Select
                     value={responseType}
                     onValueChange={(value) => setResponseType(value as Exclude<ClientResponseStatus, 'Pending'>)}
                     itemToStringLabel={(value) => ({
@@ -793,27 +799,15 @@ export function RequisitionDetailPage() {
                       ChangesRequested: 'طلب تغييرات',
                     })[value] ?? String(value ?? '')}
                   >
-                    <Select.Trigger id="client-response-type" data-slot="base-select-trigger" className="min-h-11">
-                      <Select.Value />
-                    </Select.Trigger>
-                    <Select.Portal>
-                      <Select.Positioner sideOffset={4}>
-                        <Select.Popup data-slot="base-select-popup">
-                          <Select.List data-slot="base-select-list">
-                            <Select.Item value="Approved" data-slot="base-select-item">
-                              <Select.ItemText>موافقة</Select.ItemText>
-                            </Select.Item>
-                            <Select.Item value="Rejected" data-slot="base-select-item">
-                              <Select.ItemText>رفض</Select.ItemText>
-                            </Select.Item>
-                            <Select.Item value="ChangesRequested" data-slot="base-select-item">
-                              <Select.ItemText>طلب تغييرات</Select.ItemText>
-                            </Select.Item>
-                          </Select.List>
-                        </Select.Popup>
-                      </Select.Positioner>
-                    </Select.Portal>
-                  </Select.Root>
+                    <SelectTrigger id="client-response-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectPopup>
+                      <SelectItem value="Approved">موافقة</SelectItem>
+                      <SelectItem value="Rejected">رفض</SelectItem>
+                      <SelectItem value="ChangesRequested">طلب تغييرات</SelectItem>
+                    </SelectPopup>
+                  </Select>
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="client-response-date">تاريخ استلام الرد</Label>
@@ -823,17 +817,16 @@ export function RequisitionDetailPage() {
                     value={responseDate}
                     onChange={(event) => setResponseDate(event.target.value)}
                     disabled={busy}
-                    className="min-h-11"
                   />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="client-response-comments">تعليقات العميل</Label>
-                  <FormFieldPrimitive.Control
+                  <Textarea
                     id="client-response-comments"
                     value={responseComments}
                     onChange={(event) => setResponseComments(event.target.value)}
                     disabled={busy}
-                    render={<textarea rows={3} />}
+                    rows={3}
                   />
                 </div>
                 <div className="space-y-2 sm:col-span-2">
@@ -844,7 +837,6 @@ export function RequisitionDetailPage() {
                     multiple
                     onChange={(event) => setResponseFiles(Array.from(event.target.files ?? []))}
                     disabled={busy}
-                    className="min-h-11"
                   />
                 </div>
               </div>

@@ -23,7 +23,7 @@ import type { BackupHistoryResponseDto, SystemHealthDto } from '@/lib/types'
 import { api } from '@/lib/api'
 import { useAppStore } from '@/store/useAppStore'
 
-const numberFormatter = new Intl.NumberFormat('ar')
+const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 
 const HEALTH_STATUS_VARIANTS: Record<string, 'success' | 'warning' | 'error'> = {
   سليم: 'success',
@@ -58,7 +58,7 @@ function getLatencyLabel(latencyMs: number) {
 }
 
 function formatBackupDate(date: string) {
-  return new Date(date).toLocaleString('ar-SA', {
+  return new Date(date).toLocaleString('ar-LY-u-nu-latn', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -373,7 +373,7 @@ export function AdminDashboardPage() {
               onClick={() => void handleExportBackup()}
               disabled={exportingBackup}
               aria-busy={exportingBackup}
-              className="min-h-11 w-full sm:w-auto sm:min-w-48"
+              className="w-full sm:w-auto sm:min-w-48"
             >
               {exportingBackup ? 'جارٍ إنشاء النسخة...' : 'إنشاء وتنزيل نسخة'}
             </Button>

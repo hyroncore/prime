@@ -11,7 +11,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
 import { Switch } from '@base-ui/react/switch'
@@ -147,7 +147,6 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           autoCapitalize="none"
                           spellCheck={false}
                           placeholder={USER_FORM_TEXT.usernamePlaceholder}
-                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.usernameHint}</FormDescription>
@@ -168,7 +167,6 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           dir="auto"
                           autoComplete="name"
                           placeholder={USER_FORM_TEXT.displayNamePlaceholder}
-                          className="h-11 text-sm"
                         />
                       </FormControl>
                       <FormDescription>{USER_FORM_TEXT.displayNameHint}</FormDescription>
@@ -191,7 +189,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                             type={showPassword ? 'text' : 'password'}
                             autoComplete="new-password"
                             placeholder={USER_FORM_TEXT.passwordPlaceholder}
-                            className="h-11 pe-24 text-sm"
+                            className="[&_input]:pe-24"
                           />
                         </FormControl>
                         <button

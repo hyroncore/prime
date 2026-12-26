@@ -63,9 +63,10 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
                 <Button
                   type="button"
                   variant="ghost"
+                  size="sm"
                   onClick={() => openDrawer(request.id)}
                   aria-label={`عرض تفاصيل الطلب ${request.identifier}`}
-                  className="h-10 px-2 font-mono text-sm font-bold text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                  className="font-mono font-semibold text-primary"
                   dir="ltr"
                 >
                   {request.identifier}
@@ -88,13 +89,13 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
               <TableCell>
                 {activeTab === 'review' && request.requestStatus === 'Active' ? (
                   <div className="flex flex-wrap gap-2">
-                    <Button type="button" className="h-10 text-xs" onClick={() => onAction(request.id, 'approve')}>
+                    <Button type="button" size="sm" onClick={() => onAction(request.id, 'approve')}>
                       موافقة
                     </Button>
-                    <Button type="button" variant="outline" className="h-10 text-xs" onClick={() => onAction(request.id, 'changes-required')}>
+                    <Button type="button" variant="outline" size="sm" onClick={() => onAction(request.id, 'changes-required')}>
                       طلب تعديلات
                     </Button>
-                    <Button type="button" variant="destructive" className="h-10 text-xs" onClick={() => onAction(request.id, 'reject')}>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => onAction(request.id, 'reject')}>
                       رفض
                     </Button>
                   </div>

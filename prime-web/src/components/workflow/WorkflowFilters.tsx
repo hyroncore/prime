@@ -1,10 +1,16 @@
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { formatDate, toDateKey } from '@/lib/format'
 import { useAppStore } from '@/store/useAppStore'
 import type { WorkflowFilters as WorkflowFilterValues } from './workflowTypes'
@@ -40,7 +46,6 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             value={values.search}
             onChange={(event) => onChange({ search: event.target.value })}
             placeholder="المعرف أو المرجع أو العنوان..."
-            className="h-11 text-sm"
           />
         </div>
 
@@ -48,7 +53,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
           <Label htmlFor="workflow-plant" className="text-xs font-bold">
             المصنع
           </Label>
-          <Select.Root
+          <Select
             value={values.plantId ? String(values.plantId) : ALL_VALUE}
             onValueChange={(value) =>
               onChange({ plantId: value === ALL_VALUE ? null : Number(value) })
@@ -61,43 +66,25 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
                 : String(value ?? '')
             }}
           >
-            <Select.Trigger
-              id="workflow-plant"
-              data-slot="base-select-trigger"
-              className="h-11 w-full text-sm"
-            >
-              <Select.Value placeholder="كل المصانع" />
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Positioner sideOffset={4}>
-                <Select.Popup data-slot="base-select-popup">
-                  <Select.List data-slot="base-select-list">
-                    <Select.Item value={ALL_VALUE} data-slot="base-select-item">
-                      <Select.ItemText>كل المصانع</Select.ItemText>
-                    </Select.Item>
-                    {plants.map((plant) => (
-                      <Select.Item
-                        key={plant.id}
-                        value={String(plant.id)}
-                        data-slot="base-select-item"
-                      >
-                        <Select.ItemText>
-                          {plant.plantName} [{plant.shortCode}]
-                        </Select.ItemText>
-                      </Select.Item>
-                    ))}
-                  </Select.List>
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>
+            <SelectTrigger id="workflow-plant">
+              <SelectValue placeholder="كل المصانع" />
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value={ALL_VALUE}>كل المصانع</SelectItem>
+              {plants.map((plant) => (
+                <SelectItem key={plant.id} value={String(plant.id)}>
+                  {plant.plantName} [{plant.shortCode}]
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="workflow-sector" className="text-xs font-bold">
             القسم
           </Label>
-          <Select.Root
+          <Select
             value={values.sectorCode ?? ALL_VALUE}
             onValueChange={(value) =>
               onChange({ sectorCode: value === ALL_VALUE ? null : value })
@@ -110,36 +97,18 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
                 : String(value ?? '')
             }}
           >
-            <Select.Trigger
-              id="workflow-sector"
-              data-slot="base-select-trigger"
-              className="h-11 w-full text-sm"
-            >
-              <Select.Value placeholder="كل الأقسام" />
-            </Select.Trigger>
-            <Select.Portal>
-              <Select.Positioner sideOffset={4}>
-                <Select.Popup data-slot="base-select-popup">
-                  <Select.List data-slot="base-select-list">
-                    <Select.Item value={ALL_VALUE} data-slot="base-select-item">
-                      <Select.ItemText>كل الأقسام</Select.ItemText>
-                    </Select.Item>
-                    {sectors.map((sector) => (
-                      <Select.Item
-                        key={sector.code}
-                        value={sector.code}
-                        data-slot="base-select-item"
-                      >
-                        <Select.ItemText>
-                          {sector.code} — {sector.nameArabic}
-                        </Select.ItemText>
-                      </Select.Item>
-                    ))}
-                  </Select.List>
-                </Select.Popup>
-              </Select.Positioner>
-            </Select.Portal>
-          </Select.Root>
+            <SelectTrigger id="workflow-sector">
+              <SelectValue placeholder="كل الأقسام" />
+            </SelectTrigger>
+            <SelectPopup>
+              <SelectItem value={ALL_VALUE}>كل الأقسام</SelectItem>
+              {sectors.map((sector) => (
+                <SelectItem key={sector.code} value={sector.code}>
+                  {sector.code} — {sector.nameArabic}
+                </SelectItem>
+              ))}
+            </SelectPopup>
+          </Select>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:col-span-2 xl:col-span-5 xl:grid-cols-[1fr_1fr_auto]">

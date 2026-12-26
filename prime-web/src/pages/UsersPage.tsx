@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
@@ -239,7 +239,7 @@ export function UsersPage() {
         <Button
           type="button"
           onClick={() => navigate('/users/new')}
-          className="min-h-11 w-full sm:w-auto"
+          className="w-full sm:w-auto"
         >
           إضافة مستخدم
         </Button>
@@ -300,7 +300,6 @@ export function UsersPage() {
                   setPage(1)
                 }}
                 placeholder="ابحث بالاسم أو اسم المستخدم أو الدور..."
-                className="min-h-11 w-full text-sm"
               />
             </div>
             <p className="text-xs text-muted-foreground sm:pb-3">
@@ -330,7 +329,7 @@ export function UsersPage() {
                 قائمة المستخدمين — {sorted.length} مستخدم، صفحة {page} من {totalPages}
               </caption>
               <TableHeader>
-                <TableRow className="border-b border-border hover:bg-transparent">
+                <TableRow className="hover:bg-transparent">
                   {COLUMNS.map((col) => (
                     <TableHead
                       key={col.key}
@@ -340,23 +339,22 @@ export function UsersPage() {
                           ? sortDir === 'asc' ? 'ascending' : 'descending'
                           : 'none'
                       }
-                      className="px-5"
                     >
                       <button
                         type="button"
                         onClick={() => handleSort(col.key)}
-                        className="inline-flex min-h-11 items-center gap-2 text-start text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        className="inline-flex items-center gap-2 text-start text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       >
                         {col.label}
                         {sortKey === col.key && sortDir && (
-                          <span className="text-[10px] font-medium">
+                          <span className="text-xs font-medium">
                             {sortDir === 'asc' ? 'تصاعدي' : 'تنازلي'}
                           </span>
                         )}
                       </button>
                     </TableHead>
                   ))}
-                  <TableHead scope="col" className="px-5 text-center">
+                  <TableHead scope="col" className="text-center">
                     الإجراءات
                   </TableHead>
                 </TableRow>
@@ -364,32 +362,30 @@ export function UsersPage() {
               <TableBody>
                 {pageRows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="px-5 py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={5} className="py-12 text-center text-muted-foreground">
                       لا توجد نتائج مطابقة لبحثك
                     </TableCell>
                   </TableRow>
                 ) : (
                   pageRows.map((user) => (
                     <TableRow key={user.id}>
-                      <TableCell className="px-5 py-3.5">
+                      <TableCell>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-semibold">
+                          <p className="truncate font-semibold">
                             {user.displayName || user.username}
                             {user.id === currentUser?.id && (
-                              <span className="ms-2 text-xs font-medium text-muted-foreground">
+                              <span className="ms-2 font-medium text-muted-foreground">
                                 (أنت)
                               </span>
                             )}
                           </p>
-                          <span dir="ltr" className="mt-1 block truncate text-start font-mono text-xs text-muted-foreground">
+                          <span dir="ltr" className="mt-1 block truncate text-start font-mono text-muted-foreground">
                             @{user.username}
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell className="px-5 py-3.5 text-sm">
-                        {roleLabel(user.role)}
-                      </TableCell>
-                      <TableCell className="px-5 py-3.5">
+                      <TableCell>{roleLabel(user.role)}</TableCell>
+                      <TableCell>
                         <Badge
                           variant={user.isActive ? 'success' : 'secondary'}
                           className="rounded-full"
@@ -397,18 +393,20 @@ export function UsersPage() {
                           {user.isActive ? 'نشط' : 'معطل'}
                         </Badge>
                       </TableCell>
-                      <TableCell className="px-5 py-3.5 text-sm text-muted-foreground">
+                      <TableCell className="text-muted-foreground">
                         {user.lastLoginAt ? formatRelativeTime(user.lastLoginAt) : '—'}
                       </TableCell>
-                      <TableCell className="px-5 py-3.5 text-center">
+                      <TableCell className="text-center">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <button
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
                               aria-label={`إجراءات المستخدم ${user.username}`}
-                              className="min-h-10 rounded-md px-3 text-xs font-semibold text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
                             >
                               إجراءات
-                            </button>
+                            </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="start" className="w-44">
                             <DropdownMenuItem onClick={() => openUserForm(user)}>
@@ -455,7 +453,6 @@ export function UsersPage() {
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => setPage((p) => p - 1)}
-                  className="min-h-11 px-3 text-sm"
                 >
                   السابق
                 </Button>
@@ -467,7 +464,6 @@ export function UsersPage() {
                   variant="outline"
                   disabled={page >= totalPages}
                   onClick={() => setPage((p) => p + 1)}
-                  className="min-h-11 px-3 text-sm"
                 >
                   التالي
                 </Button>
@@ -513,7 +509,6 @@ export function UsersPage() {
                 placeholder="8 أحرف على الأقل"
                 aria-invalid={Boolean(resetError)}
                 aria-describedby={resetError ? 'reset-user-password-error' : undefined}
-                className="min-h-11 text-sm"
               />
             </div>
 
@@ -532,7 +527,7 @@ export function UsersPage() {
                 type="submit"
                 disabled={resetBusy}
                 aria-busy={resetBusy}
-                className="min-h-11 w-full min-[480px]:w-auto"
+                className="w-full min-[480px]:w-auto"
               >
                 {resetBusy ? 'جارٍ الحفظ...' : 'إعادة التعيين'}
               </Button>
@@ -541,7 +536,7 @@ export function UsersPage() {
                 variant="ghost"
                 onClick={() => setResetTarget(null)}
                 disabled={resetBusy}
-                className="min-h-11 w-full min-[480px]:w-auto"
+                className="w-full min-[480px]:w-auto"
               >
                 إلغاء
               </Button>
@@ -581,7 +576,7 @@ export function UsersPage() {
               onClick={() => void handleDelete()}
               disabled={deleteBusy}
               aria-busy={deleteBusy}
-              className="min-h-11 w-full sm:w-auto"
+              className="w-full sm:w-auto"
             >
               {deleteBusy ? 'جارٍ الحذف...' : 'حذف المستخدم'}
             </Button>
@@ -589,7 +584,7 @@ export function UsersPage() {
               variant="outline"
               onClick={() => setDeleteTarget(null)}
               disabled={deleteBusy}
-              className="min-h-11 w-full sm:w-auto"
+              className="w-full sm:w-auto"
             >
               إلغاء
             </Button>

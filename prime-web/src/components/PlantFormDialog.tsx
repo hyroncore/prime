@@ -7,9 +7,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
 import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
 import { useAppStore } from '@/store/useAppStore'
@@ -141,7 +147,6 @@ export function PlantFormDialog() {
                 value={plantName}
                 onChange={(e) => setPlantName(e.target.value)}
                 placeholder="مثال: مصنع لبدة"
-                className="h-9 text-sm"
               />
             </div>
 
@@ -152,7 +157,6 @@ export function PlantFormDialog() {
                 onChange={(e) => setShortCode(e.target.value)}
                 placeholder="مثال: LB"
                 dir="ltr"
-                className="h-9 text-sm"
               />
             </div>
 
@@ -165,7 +169,7 @@ export function PlantFormDialog() {
                   </p>
                 ) : (
                   <div>
-                    <Select.Root
+                    <Select
                       value={clientId}
                       onValueChange={(value) => {
                         if (value === '__create_new__') {
@@ -182,30 +186,20 @@ export function PlantFormDialog() {
                           : String(value ?? '')
                       }}
                     >
-                      <Select.Trigger data-slot="base-select-trigger" className="w-full text-sm flex-1">
-                        <Select.Value placeholder="اختر الجهة" />
-                      </Select.Trigger>
-                      <Select.Portal>
-                        <Select.Positioner sideOffset={4}>
-                          <Select.Popup data-slot="base-select-popup">
-                            <Select.List data-slot="base-select-list">
-                              {clients.map((client) => (
-                                <Select.Item key={client.id} value={String(client.id)} data-slot="base-select-item">
-                                  <Select.ItemText>
-                                    {client.name} {client.code && `(${client.code})`}
-                                  </Select.ItemText>
-                                </Select.Item>
-                              ))}
-                              {isAdmin && (
-                                <Select.Item value="__create_new__" data-slot="base-select-item">
-                                  <Select.ItemText>+ إنشاء شركة جديدة</Select.ItemText>
-                                </Select.Item>
-                              )}
-                            </Select.List>
-                          </Select.Popup>
-                        </Select.Positioner>
-                      </Select.Portal>
-                    </Select.Root>
+                      <SelectTrigger className="flex-1">
+                        <SelectValue placeholder="اختر الجهة" />
+                      </SelectTrigger>
+                      <SelectPopup>
+                        {clients.map((client) => (
+                          <SelectItem key={client.id} value={String(client.id)}>
+                            {client.name} {client.code && `(${client.code})`}
+                          </SelectItem>
+                        ))}
+                        {isAdmin && (
+                          <SelectItem value="__create_new__">+ إنشاء شركة جديدة</SelectItem>
+                        )}
+                      </SelectPopup>
+                    </Select>
                     {isAdmin && (
                       <Button
                         type="button"
@@ -267,7 +261,6 @@ export function PlantFormDialog() {
               value={newClientName}
               onChange={(e) => setNewClientName(e.target.value)}
               placeholder="مثال: الشركة الأهلية"
-              className="h-9 text-sm"
             />
           </div>
           <div className="space-y-1.5">
@@ -277,7 +270,6 @@ export function PlantFormDialog() {
               onChange={(e) => setNewClientCode(e.target.value)}
               placeholder="مثال: ACME"
               dir="ltr"
-              className="h-9 text-sm"
             />
           </div>
 

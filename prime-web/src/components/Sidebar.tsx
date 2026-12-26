@@ -1,96 +1,143 @@
-import { NavLink } from 'react-router-dom'
-import { cn } from '@/lib/utils'
-import { useAppStore } from '@/store/useAppStore'
+import type { ComponentType } from 'react'
+import { NavLink, useLocation } from 'react-router-dom'
+import {
+  ArrowsClockwiseIcon,
+  BellIcon,
+  BuildingsIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  ChartPieSliceIcon,
+  ClipboardTextIcon,
+  GaugeIcon,
+  HouseIcon,
+  UserCircleIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
+import {
+  Sidebar as SidebarRoot,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarRail,
+  useSidebar,
+} from '@/components/ui/sidebar'
 import { useAuthStore } from '@/store/useAuthStore'
-import { HEADER_TEXT } from '@/components/layout/header/constants'
 
-const USER_SECTIONS = [
-  { to: '/dashboard/user', label: 'لوحة التحكم' },
-  { to: '/requisitions', label: 'طلباتي' },
-  { to: '/notifications', label: 'الإشعارات' },
-  { to: '/account', label: 'ملفي الشخصي' },
+type NavItem = {
+  to: string
+  label: string
+  icon: ComponentType<{ className?: string }>
+}
+
+const USER_SECTIONS: NavItem[] = [
+  { to: '/dashboard/user', label: 'لوحة التحكم', icon: HouseIcon },
+  { to: '/requisitions', label: 'طلباتي', icon: ClipboardTextIcon },
+  { to: '/notifications', label: 'الإشعارات', icon: BellIcon },
+  { to: '/account', label: 'ملفي الشخصي', icon: UserCircleIcon },
 ]
 
-const MANAGER_SECTIONS = [
-  { to: '/dashboard/manager', label: 'لوحة معلومات الفريق' },
-  { to: '/workflow', label: 'تدفق العمل' },
-  { to: '/requisitions', label: 'طلبات الشراء' },
-  { to: '/clients', label: 'العملاء' },
+const MANAGER_SECTIONS: NavItem[] = [
+  { to: '/dashboard/manager', label: 'لوحة معلومات الفريق', icon: ChartPieSliceIcon },
+  { to: '/workflow', label: 'تدفق العمل', icon: ArrowsClockwiseIcon },
+  { to: '/requisitions', label: 'طلبات الشراء', icon: ClipboardTextIcon },
+  { to: '/clients', label: 'العملاء', icon: BuildingsIcon },
 ]
 
-const ADMIN_SECTIONS = [
-  { to: '/dashboard/admin', label: 'لوحة معلومات النظام' },
-  { to: '/clients', label: 'العملاء' },
-  { to: '/users', label: 'المستخدمون' },
+const ADMIN_SECTIONS: NavItem[] = [
+  { to: '/dashboard/admin', label: 'لوحة معلومات النظام', icon: GaugeIcon },
+  { to: '/clients', label: 'العملاء', icon: BuildingsIcon },
+  { to: '/users', label: 'المستخدمون', icon: UsersIcon },
 ]
+
+function isItemActive(pathname: string, to: string): boolean {
+  if (to === '/requisitions') return pathname.startsWith('/requisitions')
+  return pathname === to || pathname.startsWith(`${to}/`)
+}
+
+function SidebarCollapseButton() {
+  const { state, toggleSidebar } = useSidebar()
+  const collapsed = state === 'collapsed'
+  const label = collapsed ? 'توسيع القائمة' : 'طي القائمة'
+
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          aria-label={label}
+          onClick={toggleSidebar}
+          tooltip={{ children: label, side: 'left' }}
+        >
+          {collapsed ? (
+            <CaretLeftIcon className="size-4" aria-hidden="true" />
+          ) : (
+            <CaretRightIcon className="size-4" aria-hidden="true" />
+          )}
+          <span>{label}</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  )
+}
 
 export function Sidebar() {
-  const role = useAuthStore((state) => state.user?.role)
-  const sidebarOpen = useAppStore((state) => state.sidebarOpen)
-  const setSidebarOpen = useAppStore((state) => state.setSidebarOpen)
+  const role = useAuthStore((s) => s.user?.role)
+  const { pathname } = useLocation()
 
   const sections =
     role === 'Admin' ? ADMIN_SECTIONS : role === 'Manager' ? MANAGER_SECTIONS : USER_SECTIONS
-  const closeOnMobile = () => setSidebarOpen(false)
-  const sidebarClassName = sidebarOpen
-    ? 'fixed inset-y-0 end-0 z-50 flex h-screen w-60'
-    : 'hidden lg:sticky lg:top-0 lg:z-auto lg:flex lg:h-screen lg:w-60'
 
   return (
-    <>
-      {sidebarOpen && (
-        <button
-          type="button"
-          aria-label={HEADER_TEXT.sidebarClose}
-          title={HEADER_TEXT.sidebarClose}
-          onClick={closeOnMobile}
-          className="fixed inset-0 z-40 bg-background/80 lg:hidden"
-        />
-      )}
-      <aside
-        id="app-sidebar"
-        dir="rtl"
-        className={cn(
-          sidebarClassName,
-          'shrink-0 flex-col border-e border-border bg-background print:hidden lg:sticky'
-        )}
-      >
-        <div className="flex items-center gap-3 px-5 pb-6 pt-7">
+    <SidebarRoot className="print:hidden" collapsible="icon" side="left">
+      <SidebarHeader>
+        <div className="flex items-center gap-3 px-1 py-1">
           <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary">
             <span className="text-base font-bold text-primary-foreground">P</span>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 group-data-[collapsible=icon]:hidden">
             <p className="text-lg font-bold tracking-tight text-primary">Prime</p>
             <p className="mt-0.5 truncate text-xs font-medium text-muted-foreground">
               نظام إدارة طلبات الشراء
             </p>
           </div>
         </div>
+      </SidebarHeader>
 
-        <nav className="flex-1 space-y-1 px-3 py-4">
-          {sections.map((section) => (
-            <NavLink
-              key={section.to}
-              to={section.to}
-              onClick={closeOnMobile}
-              className={({ isActive }) =>
-                cn(
-                  'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition-colors',
-                  isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground'
-                )
-              }
-            >
-              {section.label}
-            </NavLink>
-          ))}
-        </nav>
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarGroupLabel>التنقل</SidebarGroupLabel>
+          <SidebarMenu>
+            {sections.map((section) => {
+              const Icon = section.icon
+              return (
+                <SidebarMenuItem key={section.to}>
+                  <SidebarMenuButton
+                    isActive={isItemActive(pathname, section.to)}
+                    render={<NavLink to={section.to} />}
+                    tooltip={{ children: section.label, side: 'left' }}
+                  >
+                    <Icon className="size-4" />
+                    <span>{section.label}</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )
+            })}
+          </SidebarMenu>
+        </SidebarGroup>
+      </SidebarContent>
 
-        <div className="border-t border-border p-4">
-          <p className="text-center text-xs font-medium text-muted-foreground">Prime v1.0</p>
-        </div>
-      </aside>
-    </>
+      <SidebarFooter>
+        <SidebarCollapseButton />
+        <p className="px-2 text-xs font-medium text-muted-foreground group-data-[collapsible=icon]:hidden">
+          Prime v1.0
+        </p>
+      </SidebarFooter>
+
+      <SidebarRail />
+    </SidebarRoot>
   )
 }

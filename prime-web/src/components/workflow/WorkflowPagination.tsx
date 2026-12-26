@@ -1,6 +1,12 @@
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 
 interface WorkflowPaginationProps {
   page: number
@@ -30,27 +36,21 @@ export function WorkflowPagination({
         <Label htmlFor="workflow-page-size" className="text-xs text-muted-foreground">
           لكل صفحة
         </Label>
-        <Select.Root
+        <Select
           value={String(pageSize)}
           onValueChange={(value) => onPageSizeChange(Number(value))}
         >
-          <Select.Trigger id="workflow-page-size" data-slot="base-select-trigger" className="h-11 w-24">
-            <Select.Value />
-          </Select.Trigger>
-          <Select.Portal>
-            <Select.Positioner sideOffset={4}>
-              <Select.Popup data-slot="base-select-popup">
-                <Select.List data-slot="base-select-list">
-                  {[25, 50, 100].map((size) => (
-                    <Select.Item key={size} value={String(size)} data-slot="base-select-item">
-                      <Select.ItemText>{size}</Select.ItemText>
-                    </Select.Item>
-                  ))}
-                </Select.List>
-              </Select.Popup>
-            </Select.Positioner>
-          </Select.Portal>
-        </Select.Root>
+          <SelectTrigger id="workflow-page-size" className="w-24">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectPopup>
+            {[25, 50, 100].map((size) => (
+              <SelectItem key={size} value={String(size)}>
+                {size}
+              </SelectItem>
+            ))}
+          </SelectPopup>
+        </Select>
         <Button
           type="button"
           variant="outline"

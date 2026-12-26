@@ -12,7 +12,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Radio } from '@base-ui/react/radio'
 import { RadioGroup } from '@base-ui/react/radio-group'
@@ -174,7 +174,6 @@ export function UserFormPage() {
                     dir="ltr"
                     disabled
                     autoComplete="username"
-                    className="h-11 text-sm disabled:opacity-70"
                   />
                 </div>
               </CardContent>

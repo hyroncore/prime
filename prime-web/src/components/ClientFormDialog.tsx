@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
@@ -98,7 +98,6 @@ export function ClientFormDialog() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="مثال: الشركة الأهلية"
-              className="h-9 text-sm"
             />
           </div>
 
@@ -109,7 +108,6 @@ export function ClientFormDialog() {
               onChange={(e) => setCode(e.target.value)}
               placeholder="مثال: ACME"
               dir="ltr"
-              className="h-9 text-sm"
             />
           </div>
 
@@ -120,7 +118,6 @@ export function ClientFormDialog() {
                 value={contactName}
                 onChange={(e) => setContactName(e.target.value)}
                 placeholder="مثال: م. محمد عمر"
-                className="h-9 text-sm"
               />
             </div>
             <div className="space-y-1.5">
@@ -129,7 +126,6 @@ export function ClientFormDialog() {
                 value={contactPhone}
                 onChange={(e) => setContactPhone(e.target.value)}
                 placeholder="مثال: +218 91 000 1111"
-                className="h-9 text-sm"
               />
             </div>
           </div>

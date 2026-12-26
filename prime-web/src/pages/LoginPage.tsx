@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useToast } from '@/hooks/use-toast'
 import { useAuthStore } from '@/store/useAuthStore'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 
 export function LoginPage() {
   const login = useAuthStore((s) => s.login)
@@ -62,7 +62,6 @@ export function LoginPage() {
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               placeholder="username"
-              className="h-10 text-sm font-semibold"
             />
           </div>
 
@@ -79,7 +78,7 @@ export function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="h-10 text-sm font-semibold [&_input]:pe-10 [&_input]:ps-3"
+                className="[&_input]:pe-10 [&_input]:ps-3"
               />
               <button
                 type="button"

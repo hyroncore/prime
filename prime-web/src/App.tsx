@@ -5,7 +5,9 @@ import { Header } from '@/components/layout/Header'
 import { PlantFormDialog } from '@/components/PlantFormDialog'
 import { RequisitionDrawer } from '@/components/RequisitionDrawer'
 import { Sidebar } from '@/components/Sidebar'
+import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toaster'
+import { TooltipProvider } from '@/components/ui/tooltip'
 import { LoginPage } from '@/pages/LoginPage'
 import { useAppStore } from '@/store/useAppStore'
 import { useAuthStore } from '@/store/useAuthStore'
@@ -123,12 +125,13 @@ export default function App() {
     <div dir="rtl" className="min-h-screen bg-background text-foreground print:bg-white print:text-black">
       <ThemeEngine />
       <AuthGate>
-        <div className="flex min-h-screen">
-          <Sidebar />
-          <div className="min-w-0 flex-1">
-            <Header />
-            <main className="px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 print:px-0 print:py-0">
-              <Routes>
+        <TooltipProvider>
+          <SidebarProvider>
+            <Sidebar />
+            <SidebarInset className="min-w-0 print:bg-white">
+              <Header />
+              <div className="flex-1 px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 print:px-0 print:py-0">
+                <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Suspense fallback={<PageSkeleton />}> <DashboardRedirect /> </Suspense>} />
                 <Route path="/dashboard/user" element={<Suspense fallback={<PageSkeleton />}> <UserDashboardPage /> </Suspense>} />
@@ -183,16 +186,17 @@ export default function App() {
                   }
                 />
                 <Route path="*" element={<Navigate to="/dashboard" replace />} />
-              </Routes>
-            </main>
-          </div>
-        </div>
+                </Routes>
+              </div>
+            </SidebarInset>
 
-        <ClientFormDialog />
-        <PlantFormDialog />
-        <RequisitionDrawer />
-        <NotificationsPoller />
-        <Toaster />
+            <ClientFormDialog />
+            <PlantFormDialog />
+            <RequisitionDrawer />
+            <NotificationsPoller />
+            <Toaster />
+          </SidebarProvider>
+        </TooltipProvider>
       </AuthGate>
     </div>
   )

@@ -7,12 +7,10 @@ import {
   ClipboardTextIcon,
   DotsThreeIcon,
   PlusIcon,
-  SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -82,7 +80,7 @@ const EMPLOYEE_COLUMNS: { key: SortKey; label: string }[] = [
 ]
 
 const PAGE_SIZE = 10
-const numberFormatter = new Intl.NumberFormat('ar')
+const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 
 export function RequisitionsPage() {
   const navigate = useNavigate()
@@ -109,7 +107,6 @@ export function RequisitionsPage() {
   const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 
   const [page, setPage] = useState(1)
-  const [filtersExpanded, setFiltersExpanded] = useState(false)
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [canCreateRequest, setCanCreateRequest] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<RequisitionDto | null>(null)
@@ -364,31 +361,10 @@ export function RequisitionsPage() {
               {hasActiveFilters ? ' مطابق لعوامل التصفية' : ''}
             </p>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            aria-expanded={filtersExpanded}
-            aria-controls="requisition-filters-panel"
-            onClick={() => setFiltersExpanded((expanded) => !expanded)}
-            className="w-full sm:w-auto"
-          >
-            <SlidersHorizontalIcon aria-hidden="true" />
-            {filtersExpanded ? 'إخفاء البحث والتصفية' : 'إظهار البحث والتصفية'}
-            {hasActiveFilters && (
-              <Badge variant="secondary" className="tabular-nums">
-                {numberFormatter.format(activeFilterCount)}
-              </Badge>
-            )}
-            <CaretDownIcon
-              aria-hidden="true"
-              className={`transition-transform ${filtersExpanded ? 'rotate-180' : ''}`}
-            />
-          </Button>
         </div>
 
         <CardContent
           id="requisition-filters-panel"
-          hidden={!filtersExpanded}
           className="grid gap-4 border-t border-border/70 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3"
         >
           <div className="space-y-2 sm:col-span-2 lg:col-span-1">
@@ -545,6 +521,7 @@ export function RequisitionsPage() {
                 </caption>
                 <TableHeader>
                   <TableRow className="hover:bg-transparent">
+                    <TableHead className="w-12 text-center">#</TableHead>
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
@@ -581,7 +558,7 @@ export function RequisitionsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pageRows.map((row) => {
+                  {pageRows.map((row, index) => {
                     const employeeAction = row.requestStatus !== 'Active'
                       ? { label: 'عرض سجل الطلب', href: `/requisitions/${row.id}` }
                       : row.workflowStatus === 'Draft'
@@ -593,6 +570,9 @@ export function RequisitionsPage() {
                             : { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
                     return (
                       <TableRow key={row.id}>
+                        <TableCell className="text-center tabular-nums text-muted-foreground">
+                          {(page - 1) * PAGE_SIZE + index + 1}
+                        </TableCell>
                         <TableCell className="font-semibold">
                           <button
                             type="button"

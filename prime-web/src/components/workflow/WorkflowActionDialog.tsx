@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Field } from '@base-ui/react/field'
+import { Textarea } from '@/components/ui/textarea'
 import { AlertDialog, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -70,7 +70,7 @@ export function WorkflowActionDialog({
             <Label htmlFor="workflow-action-notes" className="text-sm font-semibold">
               ملاحظات الإجراء
             </Label>
-            <Field.Control
+            <Textarea
               id="workflow-action-notes"
               value={notes}
               onChange={(event) => {
@@ -83,7 +83,7 @@ export function WorkflowActionDialog({
               aria-describedby={error ? 'workflow-action-error' : 'workflow-action-hint'}
               disabled={busy}
               autoFocus
-              render={<textarea rows={4} />}
+              rows={4}
             />
             <p id="workflow-action-hint" className="text-xs text-muted-foreground">
               الملاحظات مطلوبة. الحد الأقصى 1000 حرف.

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Field } from '@base-ui/react/field'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { ar } from 'date-fns/locale'
@@ -21,9 +20,16 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
-import { Input } from '@base-ui/react/input'
+import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Select } from '@base-ui/react/select'
+import {
+  Select,
+  SelectItem,
+  SelectPopup,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'
@@ -225,7 +231,7 @@ export function NewRequisitionPage() {
                           </Button>
                         </div>
                       ) : (
-                        <Select.Root
+                        <Select
                           value={field.value}
                           onValueChange={field.onChange}
                           itemToStringLabel={(value) => {
@@ -236,31 +242,18 @@ export function NewRequisitionPage() {
                           }}
                         >
                           <FormControl>
-                            <Select.Trigger
-                              ref={field.ref}
-                              onBlur={field.onBlur}
-                              data-slot="base-select-trigger"
-                              className="min-h-11 w-full text-sm"
-                            >
-                              <Select.Value placeholder="اختر المصنع" />
-                            </Select.Trigger>
+                            <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                              <SelectValue placeholder="اختر المصنع" />
+                            </SelectTrigger>
                           </FormControl>
-                          <Select.Portal>
-                            <Select.Positioner sideOffset={4}>
-                              <Select.Popup data-slot="base-select-popup">
-                                <Select.List data-slot="base-select-list">
-                                  {plants.map((plant) => (
-                                    <Select.Item key={plant.id} value={String(plant.id)} data-slot="base-select-item">
-                                      <Select.ItemText>
-                                        {plant.plantName} [{plant.shortCode}] - {plant.clientName}
-                                      </Select.ItemText>
-                                    </Select.Item>
-                                  ))}
-                                </Select.List>
-                              </Select.Popup>
-                            </Select.Positioner>
-                          </Select.Portal>
-                        </Select.Root>
+                          <SelectPopup>
+                            {plants.map((plant) => (
+                              <SelectItem key={plant.id} value={String(plant.id)}>
+                                {plant.plantName} [{plant.shortCode}] - {plant.clientName}
+                              </SelectItem>
+                            ))}
+                          </SelectPopup>
+                        </Select>
                       )}
                       {plants.length > 0 && (
                         <FormDescription>المصنع التابع للجهة المعنية بالطلب</FormDescription>
@@ -279,7 +272,7 @@ export function NewRequisitionPage() {
                       <FormLabel>
                         القسم<RequiredMark />
                       </FormLabel>
-                      <Select.Root
+                      <Select
                         value={field.value}
                         onValueChange={field.onChange}
                         itemToStringLabel={(value) => {
@@ -290,31 +283,18 @@ export function NewRequisitionPage() {
                         }}
                       >
                         <FormControl>
-                          <Select.Trigger
-                            ref={field.ref}
-                            onBlur={field.onBlur}
-                            data-slot="base-select-trigger"
-                            className="min-h-11 w-full text-sm"
-                          >
-                            <Select.Value placeholder="اختر القسم" />
-                          </Select.Trigger>
+                          <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                            <SelectValue placeholder="اختر القسم" />
+                          </SelectTrigger>
                         </FormControl>
-                        <Select.Portal>
-                          <Select.Positioner sideOffset={4}>
-                            <Select.Popup data-slot="base-select-popup">
-                              <Select.List data-slot="base-select-list">
-                                {sectors.map((sector) => (
-                                  <Select.Item key={sector.code} value={sector.code} data-slot="base-select-item">
-                                    <Select.ItemText>
-                                      {sector.code} - {sector.nameArabic}
-                                    </Select.ItemText>
-                                  </Select.Item>
-                                ))}
-                              </Select.List>
-                            </Select.Popup>
-                          </Select.Positioner>
-                        </Select.Portal>
-                      </Select.Root>
+                        <SelectPopup>
+                          {sectors.map((sector) => (
+                            <SelectItem key={sector.code} value={sector.code}>
+                              {sector.code} - {sector.nameArabic}
+                            </SelectItem>
+                          ))}
+                        </SelectPopup>
+                      </Select>
                       <FormDescription>القسم المختص بالطلب (يدخل في تكوين المعرف)</FormDescription>
                       <FormMessage />
                     </FormItem>
@@ -354,7 +334,7 @@ export function NewRequisitionPage() {
                             {...field}
                             placeholder="مثال: SL75-2026"
                             dir="ltr"
-                            className="min-h-11 text-sm text-start"
+                            className="text-start"
                           />
                         </FormControl>
                         <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
@@ -481,7 +461,6 @@ export function NewRequisitionPage() {
                           <Input
                             {...field}
                             placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
-                            className="min-h-11 text-sm"
                           />
                         </FormControl>
                         <FormMessage />
@@ -497,10 +476,10 @@ export function NewRequisitionPage() {
                     <FormItem>
                       <FormLabel>ملاحظات العميل</FormLabel>
                       <FormControl>
-                        <Field.Control
+                        <Textarea
                           {...field}
                           placeholder="أي تفاصيل إضافية وردت من العميل (اختياري)"
-                          render={<textarea rows={4} />}
+                          rows={4}
                         />
                       </FormControl>
                       <FormDescription>اختياري — تظهر في تفاصيل الطلب وسجل التدقيق</FormDescription>
