@@ -1,7 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
-import { CaretDownIcon, DotsThreeIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
+import {
+  CaretDownIcon,
+  CaretUpDownIcon,
+  CaretUpIcon,
+  ClipboardTextIcon,
+  DotsThreeIcon,
+  PlusIcon,
+  SlidersHorizontalIcon,
+} from '@phosphor-icons/react'
 import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@base-ui/react/input'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -13,6 +22,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Select } from '@base-ui/react/select'
 import {
   DropdownMenu,
@@ -224,18 +241,20 @@ export function RequisitionsPage() {
       : statusList.length === 1
         ? STATUS_OPTIONS.find((status) => status.value === statusList[0])?.label ?? 'مخصص'
         : 'مخصص'
-  const hasActiveFilters =
-    filters.search !== '' ||
-    filters.plantId !== null ||
-    filters.sectorCode !== null ||
-    filters.status !== null ||
-    filters.workflowStatus !== null ||
-    filters.dueFrom !== null ||
-    filters.dueTo !== null ||
-    filters.createdFrom !== null ||
-    filters.createdTo !== null ||
-    filters.clientResponseStatus !== null ||
-    filters.actionRequired
+  const activeFilterCount = [
+    filters.search !== '',
+    filters.plantId !== null,
+    filters.sectorCode !== null,
+    filters.status !== null,
+    filters.workflowStatus !== null,
+    filters.dueFrom !== null,
+    filters.dueTo !== null,
+    filters.createdFrom !== null,
+    filters.createdTo !== null,
+    filters.clientResponseStatus !== null,
+    filters.actionRequired,
+  ].filter(Boolean).length
+  const hasActiveFilters = activeFilterCount > 0
 
   const clearAllFilters = () => {
     resetFilters()
@@ -299,8 +318,8 @@ export function RequisitionsPage() {
 
   return (
     <div dir="rtl" className="page mx-auto w-full">
-      <header className="page-header">
-        <div className="space-y-1">
+      <header className="page-header border-b border-border/70 pb-6">
+        <div>
           <h1 className="page-title">{isEmployee ? 'طلباتي' : 'طلبات الشراء'}</h1>
           <p className="page-subtitle">
             {isEmployee
@@ -310,42 +329,73 @@ export function RequisitionsPage() {
         </div>
         {canCreateNewRequest && (
           <Button
+            type="button"
             onClick={() => navigate('/requisitions/new')}
             className="w-full sm:w-auto"
           >
+            <PlusIcon aria-hidden="true" />
             طلب شراء جديد
           </Button>
         )}
       </header>
 
       {!isEmployee && (
-        <section aria-label="ملخص الطلبات" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {stats.map((stat) => (
-            <Card key={stat.title}>
-              <CardContent className="space-y-2 p-5">
+        <section aria-label="ملخص الطلبات">
+          <Card className="grid overflow-hidden shadow-none sm:grid-cols-3">
+            {stats.map((stat) => (
+              <div
+                key={stat.title}
+                className="border-b border-border/70 p-4 last:border-b-0 sm:border-b-0 sm:border-s sm:p-5 sm:first:border-s-0"
+              >
                 <h2 className="text-sm font-medium text-muted-foreground">{stat.title}</h2>
-                {loading && stat.value == null ? (
-                  <Skeleton className="h-9 w-24" />
-                ) : stat.value == null ? (
-                  <p className="text-3xl font-bold tabular-nums" aria-label="غير متاح">—</p>
-                ) : (
-                  <p className="text-3xl font-bold tabular-nums">
-                    {numberFormatter.format(stat.value)}
-                  </p>
-                )}
-                <p className="text-sm text-muted-foreground">{stat.subtitle}</p>
-              </CardContent>
-            </Card>
-          ))}
+                <div className="mt-2">
+                  {loading && stat.value == null ? (
+                    <Skeleton className="h-9 w-24 rounded-md" />
+                  ) : stat.value == null ? (
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl" aria-label="غير متاح">
+                      —
+                    </p>
+                  ) : (
+                    <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
+                      {numberFormatter.format(stat.value)}
+                    </p>
+                  )}
+                </div>
+                <p className="mt-1 text-sm text-muted-foreground">{stat.subtitle}</p>
+              </div>
+            ))}
+          </Card>
         </section>
       )}
 
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
-          <div>
-            <h2 className="font-semibold">البحث والتصفية</h2>
-            <p className="text-sm text-muted-foreground">
-              {hasActiveFilters ? 'توجد عوامل تصفية مطبقة على النتائج.' : 'أظهر خيارات البحث والتصفية عند الحاجة.'}
+      {error && (
+        <Card className="border-destructive/30 bg-destructive/5 shadow-none">
+          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p role="alert" className="text-sm text-destructive">{error}</p>
+            <Button type="button" variant="outline" onClick={() => void fetchRequisitions()}>
+              إعادة المحاولة
+            </Button>
+          </CardContent>
+        </Card>
+      )}
+
+      {optionsError && (
+        <Card className="border-destructive/30 bg-destructive/5 shadow-none">
+          <CardContent className="p-4">
+            <p role="alert" className="text-sm text-destructive">{optionsError}</p>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="overflow-hidden shadow-none">
+        <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+          <div className="space-y-1">
+            <h2 id="requisitions-list-heading" className="text-base font-semibold">
+              قائمة الطلبات
+            </h2>
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {numberFormatter.format(requisitionTotal)} طلب
+              {hasActiveFilters ? ' مطابق لعوامل التصفية' : ''}
             </p>
           </div>
           <Button
@@ -354,14 +404,14 @@ export function RequisitionsPage() {
             aria-expanded={filtersExpanded}
             aria-controls="requisition-filters-panel"
             onClick={() => setFiltersExpanded((expanded) => !expanded)}
-
+            className="w-full sm:w-auto"
           >
             <SlidersHorizontalIcon aria-hidden="true" />
             {filtersExpanded ? 'إخفاء البحث والتصفية' : 'إظهار البحث والتصفية'}
             {hasActiveFilters && (
-              <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs text-primary">
-                مطبق
-              </span>
+              <Badge variant="secondary" className="tabular-nums">
+                {numberFormatter.format(activeFilterCount)}
+              </Badge>
             )}
             <CaretDownIcon
               aria-hidden="true"
@@ -369,19 +419,19 @@ export function RequisitionsPage() {
             />
           </Button>
         </div>
+
         <CardContent
           id="requisition-filters-panel"
           hidden={!filtersExpanded}
-          className="grid gap-4 border-t p-5 sm:grid-cols-2 xl:grid-cols-4"
+          className="grid gap-4 border-t border-border/70 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-3 xl:grid-cols-4"
         >
-          <div className={`space-y-2 ${isEmployee ? 'sm:col-span-2 xl:col-span-2' : 'sm:col-span-2 xl:col-span-1'}`}>
+          <div className="space-y-2 sm:col-span-2">
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
               id="requisition-search"
               placeholder={isEmployee ? 'رقم الطلب أو العميل أو الموضوع' : 'المعرف أو المرجع الخارجي'}
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
-
             />
           </div>
 
@@ -401,11 +451,7 @@ export function RequisitionsPage() {
                     : String(value ?? '')
                 }}
               >
-                <Select.Trigger
-                  id="requisition-plant"
-                  data-slot="base-select-trigger"
-
-                >
+                <Select.Trigger id="requisition-plant" data-slot="base-select-trigger">
                   <Select.Value placeholder="كل المصانع" />
                 </Select.Trigger>
                 <Select.Portal>
@@ -448,11 +494,7 @@ export function RequisitionsPage() {
                     : String(value ?? '')
                 }}
               >
-                <Select.Trigger
-                  id="requisition-sector"
-                  data-slot="base-select-trigger"
-
-                >
+                <Select.Trigger id="requisition-sector" data-slot="base-select-trigger">
                   <Select.Value placeholder="كل الأقسام" />
                 </Select.Trigger>
                 <Select.Portal>
@@ -491,8 +533,8 @@ export function RequisitionsPage() {
                   aria-labelledby="requisition-status-label"
                   className="w-full justify-between font-normal"
                 >
-                  <span>{statusLabel}</span>
-                  <span aria-hidden="true" className="text-muted-foreground">▾</span>
+                  <span className="truncate">{statusLabel}</span>
+                  <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
@@ -523,8 +565,10 @@ export function RequisitionsPage() {
                   aria-labelledby="requisition-workflow-status-label"
                   className="w-full justify-between font-normal"
                 >
-                  <span>{workflowStatusList.length ? 'مخصص' : 'كل المراحل'}</span>
-                  <span aria-hidden="true" className="text-muted-foreground">▾</span>
+                  <span className="truncate">
+                    {workflowStatusList.length ? 'مخصص' : 'كل المراحل'}
+                  </span>
+                  <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
@@ -554,7 +598,6 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.createdFrom ?? ''}
                   onChange={(event) => setFilter({ createdFrom: event.target.value || null })}
-
                 />
               </div>
               <div className="space-y-2">
@@ -564,7 +607,6 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.createdTo ?? ''}
                   onChange={(event) => setFilter({ createdTo: event.target.value || null })}
-
                 />
               </div>
               <div className="space-y-2">
@@ -574,7 +616,6 @@ export function RequisitionsPage() {
                   type="date"
                   value={filters.dueFrom ?? ''}
                   onChange={(event) => setFilter({ dueFrom: event.target.value || null })}
-
                 />
               </div>
               <div className="space-y-2">
@@ -590,11 +631,12 @@ export function RequisitionsPage() {
           )}
 
           {hasActiveFilters && (
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 xl:col-span-4">
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-3 xl:col-span-4">
               {filters.actionRequired && (
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => setFilter({ actionRequired: false })}
                 >
                   إجراء مطلوب مني ×
@@ -604,89 +646,88 @@ export function RequisitionsPage() {
                 <Button
                   type="button"
                   variant="outline"
+                  size="sm"
                   onClick={() => setFilter({ clientResponseStatus: null })}
                 >
                   رد العميل: {CLIENT_RESPONSE_FILTER_LABELS[filters.clientResponseStatus] ?? filters.clientResponseStatus} ×
                 </Button>
               )}
-              <Button type="button" variant="ghost" onClick={clearAllFilters}>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                className="text-muted-foreground"
+              >
                 مسح عوامل التصفية
               </Button>
             </div>
           )}
         </CardContent>
-      </Card>
-
-      {error && (
-        <div
-          role="alert"
-          className="flex flex-col gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4 sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="text-sm text-destructive">{error}</p>
-          <Button type="button" variant="outline" onClick={() => void fetchRequisitions()}>
-            إعادة المحاولة
-          </Button>
-        </div>
-      )}
-
-      {optionsError && (
-        <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
-          {optionsError}
-        </div>
-      )}
-
-      <Card className="overflow-hidden">
-        <div className="flex flex-col gap-1 border-b p-5 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h2 className="font-semibold">قائمة الطلبات</h2>
-            <p className="text-sm text-muted-foreground">
-              {numberFormatter.format(requisitionTotal)} طلب
-              {hasActiveFilters ? ' مطابق لعوامل التصفية' : ''}
-            </p>
-          </div>
-        </div>
 
         {loading && requisitions.length === 0 ? (
-          <div className="space-y-3 p-5" aria-label="جارٍ تحميل الطلبات" aria-busy="true">
-            {Array.from({ length: 5 }, (_, index) => (
-              <Skeleton key={index} className="h-12 w-full" />
+          <div
+            className="border-t border-border/70"
+            aria-busy="true"
+            aria-label="جارٍ تحميل الطلبات"
+          >
+            {Array.from({ length: 5 }).map((_, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-4 border-b border-border/70 px-4 py-3 last:border-b-0 sm:px-5"
+              >
+                <Skeleton className="h-4 w-24 rounded" />
+                <Skeleton className="hidden h-4 w-32 rounded sm:block" />
+                <Skeleton className="h-5 w-16 rounded-full" />
+                <Skeleton className="ms-auto size-8 rounded-md" />
+              </div>
             ))}
           </div>
         ) : error && requisitions.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+          <p className="border-t border-border/70 px-5 py-10 text-center text-sm text-muted-foreground">
             تعذر عرض الطلبات حتى اكتمال التحميل.
           </p>
         ) : requisitions.length === 0 ? (
-          <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-            <h3 className="font-semibold">
-              {hasActiveFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد طلبات شراء بعد'}
-            </h3>
-            <p className="max-w-md text-sm text-muted-foreground">
-              {hasActiveFilters
-                ? 'جرّب تعديل عوامل التصفية أو مسحها لعرض الطلبات المتاحة.'
-                : 'أنشئ أول طلب شراء لبدء متابعة عروض الأسعار وحالاتها.'}
-            </p>
+          <Empty className="border-t border-border/70 py-12 md:py-16">
+            <EmptyMedia variant="icon">
+              <ClipboardTextIcon aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyHeader>
+              <EmptyTitle>
+                {hasActiveFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد طلبات شراء بعد'}
+              </EmptyTitle>
+              <EmptyDescription>
+                {hasActiveFilters
+                  ? 'جرّب تعديل عوامل التصفية أو مسحها لعرض الطلبات المتاحة.'
+                  : 'أنشئ أول طلب شراء لبدء متابعة عروض الأسعار وحالاتها.'}
+              </EmptyDescription>
+            </EmptyHeader>
             {hasActiveFilters ? (
-              <Button type="button" variant="outline" onClick={clearAllFilters} >
-                مسح عوامل التصفية
-              </Button>
+              <EmptyContent>
+                <Button type="button" variant="outline" onClick={clearAllFilters}>
+                  مسح عوامل التصفية
+                </Button>
+              </EmptyContent>
             ) : canCreateNewRequest ? (
-              <Button onClick={() => navigate('/requisitions/new')} >
-                طلب شراء جديد
-              </Button>
+              <EmptyContent>
+                <Button type="button" onClick={() => navigate('/requisitions/new')}>
+                  <PlusIcon aria-hidden="true" />
+                  طلب شراء جديد
+                </Button>
+              </EmptyContent>
             ) : (
-              <p className="text-sm text-muted-foreground">لا توجد طلبات متاحة حالياً.</p>
+              <EmptyDescription>لا توجد طلبات متاحة حالياً.</EmptyDescription>
             )}
-          </div>
+          </Empty>
         ) : (
           <>
-            <div className="overflow-x-auto">
+            <div className="border-t border-border/70">
               <Table>
                 <caption className="sr-only">
                   قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
                 </caption>
                 <TableHeader>
-                  <TableRow>
+                  <TableRow className="hover:bg-transparent">
                     {columns.map((column) => (
                       <TableHead
                         key={column.key}
@@ -712,20 +753,24 @@ export function RequisitionsPage() {
                         <button
                           type="button"
                           onClick={() => handleSort(column.key)}
-                          className="inline-flex items-center gap-2 text-start font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          className={`inline-flex items-center gap-1.5 rounded-sm text-start font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            sort?.key === column.key ? 'text-foreground' : 'text-muted-foreground'
+                          }`}
                         >
                           {column.label}
-                          <span aria-hidden="true">
-                            {sort?.key === column.key
-                              ? sort.direction === 'asc'
-                                ? '↑'
-                                : '↓'
-                              : '↕'}
-                          </span>
+                          {sort?.key === column.key ? (
+                            sort.direction === 'asc' ? (
+                              <CaretUpIcon aria-hidden="true" className="size-3.5" />
+                            ) : (
+                              <CaretDownIcon aria-hidden="true" className="size-3.5" />
+                            )
+                          ) : (
+                            <CaretUpDownIcon aria-hidden="true" className="size-3.5 opacity-50" />
+                          )}
                         </button>
                       </TableHead>
                     ))}
-                    <TableHead>الإجراءات</TableHead>
+                    <TableHead className="text-center">الإجراءات</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -745,7 +790,7 @@ export function RequisitionsPage() {
                           <button
                             type="button"
                             onClick={() => openDrawer(row.id)}
-                            className="font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                            className="rounded-sm font-mono font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             <span dir="ltr">{row.identifier}</span>
                           </button>
@@ -771,13 +816,13 @@ export function RequisitionsPage() {
                             <TableCell className="table-col-secondary">{row.assignedEmployeeName ?? '—'}</TableCell>
                           </>
                         )}
-                        <TableCell>
+                        <TableCell className="text-center">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
+                                size="icon-sm"
                                 aria-label={`إجراءات الطلب ${row.identifier}`}
                                 title="إجراءات"
                               >
@@ -829,8 +874,8 @@ export function RequisitionsPage() {
               </Table>
             </div>
 
-            <div className="flex flex-col gap-3 border-t p-4 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-sm text-muted-foreground">
+            <div className="flex flex-col gap-3 border-t border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <p className="text-sm tabular-nums text-muted-foreground">
                 عرض {numberFormatter.format(currentRangeStart)}–
                 {numberFormatter.format(currentRangeEnd)} من {numberFormatter.format(requisitionTotal)}
               </p>
@@ -840,11 +885,10 @@ export function RequisitionsPage() {
                   variant="outline"
                   disabled={page <= 1}
                   onClick={() => goToPage(page - 1)}
-
                 >
                   السابق
                 </Button>
-                <span aria-live="polite" className="min-w-24 text-center text-sm text-muted-foreground">
+                <span aria-live="polite" className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
                   صفحة {page} من {totalPages}
                 </span>
                 <Button
@@ -852,7 +896,6 @@ export function RequisitionsPage() {
                   variant="outline"
                   disabled={page >= totalPages}
                   onClick={() => goToPage(page + 1)}
-
                 >
                   التالي
                 </Button>
