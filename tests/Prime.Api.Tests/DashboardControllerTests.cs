@@ -138,9 +138,9 @@ public sealed class DashboardControllerTests : IDisposable
         var response = Assert.IsType<DashboardStatsDto>(
             Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
 
-        Assert.Equal(8, response.TotalCount);
-        Assert.Equal(4, response.OpenCount);
-        Assert.Equal(1, response.NewCount);
+        Assert.Equal(7, response.TotalCount);
+        Assert.Equal(3, response.OpenCount);
+        Assert.Equal(0, response.NewCount);
         Assert.Equal(3, response.ReviewCount);
         Assert.Equal(3, response.SubmittedCount);
         Assert.Equal(1, response.ArchivedCount);
@@ -148,6 +148,41 @@ public sealed class DashboardControllerTests : IDisposable
         Assert.Equal(1, response.LostCount);
         Assert.Equal(2, response.CancelledCount);
         Assert.Equal(50, response.WinRate);
+    }
+
+    [Fact]
+    public async Task GetStats_UsesTheSameRoleScopeAsTheRequisitionsList()
+    {
+        var managerStats = Assert.IsType<DashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
+        Assert.Equal(7, managerStats.TotalCount);
+        Assert.Equal(3, managerStats.TotalUsers);
+        Assert.Equal(3, managerStats.RecentUsers.Count);
+
+        SetCurrentUser(2, UserRoles.User);
+        var userStats = Assert.IsType<DashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
+        Assert.Equal(5, userStats.TotalCount);
+        Assert.Equal(2, userStats.OpenCount);
+        Assert.Equal(1, userStats.WonCount);
+        Assert.Equal(0, userStats.LostCount);
+        Assert.Equal(1, userStats.TotalUsers);
+        Assert.Equal(2, Assert.Single(userStats.RecentUsers).Id);
+
+        SetCurrentUser(4, UserRoles.User);
+        var unrelatedStats = Assert.IsType<DashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
+        Assert.Equal(1, unrelatedStats.TotalCount);
+        Assert.Equal(1, unrelatedStats.NewCount);
+
+        SetCurrentUser(1, UserRoles.Admin);
+        var adminStats = Assert.IsType<DashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
+        Assert.Equal(8, adminStats.TotalCount);
+        Assert.Equal(4, adminStats.OpenCount);
+        Assert.Equal(1, adminStats.NewCount);
+        Assert.Equal(3, adminStats.ReviewCount);
+        Assert.Equal(4, adminStats.TotalUsers);
     }
 
     [Fact]

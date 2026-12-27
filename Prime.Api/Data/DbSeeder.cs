@@ -136,7 +136,7 @@ public static class DbSeeder
         var defaults = new Dictionary<string, string[]>
         {
             ["Admin"] = new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit" },
-            ["Manager"] = new[] { "req:review_action" },
+            ["Manager"] = new[] { "req:create", "req:edit", "req:delete", "req:review_action" },
             ["User"] = new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit" }
         };
 

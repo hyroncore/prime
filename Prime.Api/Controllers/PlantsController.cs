@@ -130,6 +130,7 @@ public class PlantsController : ControllerBase
             decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1)));
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPost]
     public async Task<ActionResult<PlantDetailDto>> Create([FromBody] UpdatePlantRequest request)
     {
@@ -162,6 +163,7 @@ public class PlantsController : ControllerBase
         return await Detail(plant.Id);
     }
 
+    [Authorize(Roles = "Admin")]
     [HttpPut("{id:int}")]
     public async Task<IActionResult> Update(int id, [FromBody] UpdatePlantRequest request)
     {

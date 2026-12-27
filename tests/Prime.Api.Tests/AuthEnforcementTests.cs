@@ -45,6 +45,25 @@ public class AuthEnforcementTests
     }
 
     [Fact]
+    public void PlantWriteActions_RequireAdminRole()
+    {
+        var expectations = new[]
+        {
+            nameof(PlantsController.Create),
+            nameof(PlantsController.Update),
+            nameof(PlantsController.Delete),
+        };
+
+        foreach (var methodName in expectations)
+        {
+            var method = typeof(PlantsController).GetMethod(methodName)!;
+            var auth = method.GetCustomAttribute<AuthorizeAttribute>();
+            Assert.NotNull(auth);
+            Assert.Equal(UserRoles.Admin, auth.Roles);
+        }
+    }
+
+    [Fact]
     public void UsersController_RequiresAdminRole()
     {
         var auth = typeof(UsersController).GetCustomAttribute<AuthorizeAttribute>();

@@ -38,7 +38,6 @@ export function ClientsPage() {
   const fetchPlants = useAppStore((state) => state.fetchPlants)
   const role = useAuthStore((state) => state.user?.role)
   const isAdmin = role === 'Admin'
-  const canManagePlants = isAdmin || role === 'Manager'
   const { toast } = useToast()
 
   const [searchParams, setSearchParams] = useSearchParams()
@@ -192,7 +191,7 @@ export function ClientsPage() {
             إدارة الشركات والمصانع التابعة لها وبيانات الطلبات
           </p>
         </div>
-        {canManagePlants && (
+        {isAdmin && (
           <Button onClick={() => navigate('/clients/new')}>إضافة مصنع</Button>
         )}
       </header>
@@ -370,7 +369,7 @@ export function ClientsPage() {
                 <TableHead scope="col">الكود</TableHead>
                 <TableHead scope="col" className="text-center">طلبات مفتوحة</TableHead>
                 <TableHead scope="col" className="text-center">إجمالي الطلبات</TableHead>
-                {(canManagePlants || isAdmin) && (
+                {isAdmin && (
                   <TableHead scope="col" className="text-center">إجراءات</TableHead>
                 )}
               </TableRow>
@@ -379,7 +378,7 @@ export function ClientsPage() {
               {filteredPlants.length === 0 ? (
                 <TableRow>
                   <TableCell
-                    colSpan={canManagePlants || isAdmin ? 6 : 5}
+                    colSpan={isAdmin ? 6 : 5}
                     className="py-12 text-center"
                   >
                     <p className="font-semibold">
@@ -390,7 +389,7 @@ export function ClientsPage() {
                         ? 'عدّل عبارة البحث أو أزل تصفية الشركة.'
                         : 'أضف مصنعاً لبدء تسجيل الطلبات.'}
                     </p>
-                    {!search && !clientFilter && canManagePlants && (
+                    {!search && !clientFilter && isAdmin && (
                       <Button onClick={() => navigate('/clients/new')} className="mt-4">
                         إضافة مصنع
                       </Button>
@@ -413,33 +412,29 @@ export function ClientsPage() {
                     <TableCell className="text-center tabular-nums">
                       {plant.totalRequisitions}
                     </TableCell>
-                    {(canManagePlants || isAdmin) && (
+                    {isAdmin && (
                       <TableCell className="text-center">
                         <div className="flex flex-wrap items-center justify-center gap-1">
-                          {canManagePlants && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => openPlantDialog(plant)}
-                            >
-                              تعديل
-                            </Button>
-                          )}
-                          {isAdmin && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => {
-                                setDeleteTarget(plant.id)
-                                setDeleteError(null)
-                              }}
-                              className="text-destructive hover:text-destructive"
-                            >
-                              حذف
-                            </Button>
-                          )}
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => openPlantDialog(plant)}
+                          >
+                            تعديل
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setDeleteTarget(plant.id)
+                              setDeleteError(null)
+                            }}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            حذف
+                          </Button>
                         </div>
                       </TableCell>
                     )}

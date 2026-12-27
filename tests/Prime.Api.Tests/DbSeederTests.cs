@@ -96,6 +96,87 @@ public class DbSeederTests : IDisposable
     }
 
     [Fact]
+    public void Seed_ManagerDefaultsIncludeRequisitionWritePermissions()
+    {
+        DbSeeder.Seed(_db);
+
+        var managerPermissions = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.Manager && rp.IsGranted)
+            .Select(rp => rp.Permission!.Key)
+            .ToList();
+
+        Assert.Contains("req:create", managerPermissions);
+        Assert.Contains("req:edit", managerPermissions);
+        Assert.Contains("req:delete", managerPermissions);
+        Assert.Contains("req:review_action", managerPermissions);
+    }
+
+    [Fact]
+    public async Task Seed_ExistingDatabaseAddsManagerGrantsWithoutOverwritingUserOverrides()
+    {
+        DbSeeder.Seed(_db);
+        var manager = new AppUser
+        {
+            Username = "manager",
+            DisplayName = "Manager",
+            Role = UserRoles.Manager,
+            PasswordHash = "dummy",
+            IsActive = true,
+        };
+        var deniedManager = new AppUser
+        {
+            Username = "denied-manager",
+            DisplayName = "Denied Manager",
+            Role = UserRoles.Manager,
+            PasswordHash = "dummy",
+            IsActive = true,
+        };
+        _db.Users.AddRange(manager, deniedManager);
+        _db.SaveChanges();
+
+        var managerWriteKeys = new[] { "req:create", "req:edit", "req:delete" };
+        var oldManagerGrants = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.Manager &&
+                (rp.Permission!.Key == "req:create" ||
+                 rp.Permission.Key == "req:edit" ||
+                 rp.Permission.Key == "req:delete"))
+            .ToList();
+        _db.RolePermissions.RemoveRange(oldManagerGrants);
+
+        var createPermission = _db.Permissions.Single(p => p.Key == "req:create");
+        _db.UserPermissions.Add(new UserPermission
+        {
+            UserId = deniedManager.Id,
+            PermissionId = createPermission.Id,
+            IsGranted = false,
+        });
+        _db.SaveChanges();
+
+        DbSeeder.Seed(_db);
+
+        var restoredGrants = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.Manager && rp.IsGranted)
+            .Select(rp => rp.Permission!.Key)
+            .ToList();
+        Assert.All(managerWriteKeys, key => Assert.Contains(key, restoredGrants));
+
+        var overrideRow = _db.UserPermissions.Single(up =>
+            up.UserId == deniedManager.Id && up.PermissionId == createPermission.Id);
+        Assert.False(overrideRow.IsGranted);
+
+        var permissionService = new PermissionService(_db);
+        var managerPermissions = await permissionService.GetEffectivePermissionsAsync(manager.Id);
+        Assert.Contains("req:create", managerPermissions);
+        Assert.Contains("req:edit", managerPermissions);
+        Assert.Contains("req:delete", managerPermissions);
+
+        var deniedPermissions = await permissionService.GetEffectivePermissionsAsync(deniedManager.Id);
+        Assert.DoesNotContain("req:create", deniedPermissions);
+        Assert.Contains("req:edit", deniedPermissions);
+        Assert.Contains("req:delete", deniedPermissions);
+    }
+
+    [Fact]
     public void Seed_RemovesObsoleteWorkflowPermissionsAndAssignments()
     {
         DbSeeder.Seed(_db);

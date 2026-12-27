@@ -127,9 +127,9 @@ export default function App() {
                 <Route
                   path="/clients/new"
                   element={
-                    <RequireManager>
+                    <RequireAdmin>
                       <Suspense fallback={<PageSkeleton />}> <NewClientPage /> </Suspense>
-                    </RequireManager>
+                    </RequireAdmin>
                   }
                 />
                 <Route

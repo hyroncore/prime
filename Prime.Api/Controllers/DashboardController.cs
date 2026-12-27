@@ -27,22 +27,24 @@ public class DashboardController : ControllerBase
     {
         try
         {
-            var workflowCounts = await _db.PurchaseRequisitions
+            var requisitions = RequisitionAccess.ApplyScope(
+                _db.PurchaseRequisitions.AsQueryable(), User);
+            var workflowCounts = await requisitions
                 .GroupBy(r => r.Status)
                 .Select(group => new { Status = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(group => group.Status, group => group.Count);
             int CountWorkflow(string status) => workflowCounts.GetValueOrDefault(status);
-            var totalCount = await _db.PurchaseRequisitions.CountAsync();
-            var openCount = await _db.PurchaseRequisitions
+            var totalCount = await requisitions.CountAsync();
+            var openCount = await requisitions
                 .CountAsync(r => r.RequestStatus == nameof(RequestStatus.Active));
             var newCount = CountWorkflow(nameof(WorkflowStatus.Draft));
             var reviewCount = CountWorkflow(nameof(WorkflowStatus.InReview));
             var processingCount = CountWorkflow(nameof(WorkflowStatus.InProgress));
             var submittedCount = CountWorkflow(nameof(WorkflowStatus.SentToClient));
             var archivedCount = CountWorkflow(nameof(WorkflowStatus.Archived));
-            var cancelledCount = await _db.PurchaseRequisitions.CountAsync(r =>
+            var cancelledCount = await requisitions.CountAsync(r =>
                 r.RequestStatus == nameof(RequestStatus.Cancelled));
-            var completedOutcomes = await _db.PurchaseRequisitions
+            var completedOutcomes = await requisitions
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
                 .Select(r => r.ClientResponses
                     .OrderByDescending(response => response.SubmittedAt)
@@ -55,7 +57,7 @@ public class DashboardController : ControllerBase
             var winRate = decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1);
             var now = DateTime.UtcNow;
 
-            var overdueQuery = _db.PurchaseRequisitions
+            var overdueQuery = requisitions
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Active) && r.DueDate < now.Date);
             var overdueCount = await overdueQuery.CountAsync();
             var overdueRows = await overdueQuery
@@ -82,7 +84,7 @@ public class DashboardController : ControllerBase
                 r.Status,
                 (int)Math.Ceiling((r.DueDate - now).TotalDays))).ToList();
 
-            var sectorRows = await _db.PurchaseRequisitions
+            var sectorRows = await requisitions
                 .GroupBy(r => r.SectorCode)
                 .Select(group => new
                 {
@@ -98,7 +100,7 @@ public class DashboardController : ControllerBase
                 group.Total,
                 group.Open)).ToList();
 
-            var clientRows = await _db.PurchaseRequisitions
+            var clientRows = await requisitions
                 .GroupBy(r => new { r.Plant!.ClientId, r.Plant.Client!.Name })
                 .Select(group => new
                 {
@@ -109,7 +111,7 @@ public class DashboardController : ControllerBase
                 })
                 .OrderByDescending(group => group.Total)
                 .ToListAsync();
-            var wonByClient = await _db.PurchaseRequisitions
+            var wonByClient = await requisitions
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
                 .Select(r => new
                 {
@@ -130,15 +132,35 @@ public class DashboardController : ControllerBase
                 group.Open,
                 wonByClient.GetValueOrDefault(group.ClientId))).ToList();
 
-            var totalUsers = await _db.Users.CountAsync();
-            var activeUsers = await _db.Users.CountAsync(u => u.IsActive);
-            var totalClients = await _db.Clients.CountAsync();
-            var activeClients = await _db.PurchaseRequisitions
+            var usersQuery = _db.Users.AsQueryable();
+            var clientsQuery = _db.Clients.AsQueryable();
+            if (!User.IsInRole(UserRoles.Admin))
+            {
+                if (User.IsInRole(UserRoles.Manager))
+                {
+                    var managerId = GetCurrentUserId();
+                    usersQuery = usersQuery.Where(u => u.Id == managerId || u.ManagerId == managerId);
+                    var scopedClientIds = requisitions.Select(r => r.Plant!.ClientId);
+                    clientsQuery = clientsQuery.Where(c => scopedClientIds.Contains(c.Id));
+                }
+                else
+                {
+                    var userId = GetCurrentUserId();
+                    usersQuery = usersQuery.Where(u => u.Id == userId);
+                    var scopedClientIds = requisitions.Select(r => r.Plant!.ClientId);
+                    clientsQuery = clientsQuery.Where(c => scopedClientIds.Contains(c.Id));
+                }
+            }
+
+            var totalUsers = await usersQuery.CountAsync();
+            var activeUsers = await usersQuery.CountAsync(u => u.IsActive);
+            var totalClients = await clientsQuery.CountAsync();
+            var activeClients = await requisitions
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
                 .Select(r => r.Plant!.ClientId)
                 .Distinct()
                 .CountAsync();
-            var recentUsers = await _db.Users
+            var recentUsers = await usersQuery
                 .OrderByDescending(u => u.CreatedAt)
                 .Take(5)
                 .Select(u => new RecentUserDto(
