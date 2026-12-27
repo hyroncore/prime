@@ -270,7 +270,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                               value={roleOption}
                               aria-labelledby={`${id}-label`}
                               aria-describedby={`${id}-description`}
-                              className="relative mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary"
+                              className="relative mt-0.5 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background outline-none data-checked:border-primary data-checked:bg-primary"
                             >
                               <Radio.Indicator className="absolute inset-0 flex items-center justify-center">
                                 <span className="size-1.5 rounded-full bg-primary-foreground" />
@@ -344,7 +344,7 @@ export function UserForm({ onCancel }: { onCancel: () => void }) {
                           onCheckedChange={field.onChange}
                           onBlur={field.onBlur}
                           aria-labelledby="active-label"
-                          className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:opacity-60"
+                          className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:opacity-60"
                         >
                           <Switch.Thumb className="size-5 rounded-full bg-background shadow-sm transition-transform rtl:data-checked:-translate-x-5 data-checked:translate-x-5" />
                         </Switch.Root>

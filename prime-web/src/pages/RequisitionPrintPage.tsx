@@ -81,7 +81,7 @@ export function RequisitionPrintPage() {
           </Button>
           <button
             onClick={() => navigate(`/requisitions/${requisitionId}`)}
-            className="text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
+            className="rounded-sm text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             رجوع ←
           </button>

@@ -349,7 +349,7 @@ export function UserDashboardPage() {
                   {recentRequests.map((request) => (
                     <TableRow key={request.id}>
                       <TableCell>
-                        <button type="button" dir="ltr" onClick={() => navigate(`/requisitions/${request.id}`)} className="font-mono font-semibold text-primary hover:underline">
+                        <button type="button" dir="ltr" onClick={() => navigate(`/requisitions/${request.id}`)} className="rounded-sm font-mono font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                           {request.identifier}
                         </button>
                       </TableCell>

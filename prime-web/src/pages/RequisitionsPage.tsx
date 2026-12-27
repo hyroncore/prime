@@ -465,7 +465,7 @@ export function RequisitionsPage() {
           id="requisition-filters-panel"
           className="grid gap-4 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5"
         >
-          <div className="min-w-0 space-y-2 sm:col-span-2">
+          <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
               id="requisition-search"
@@ -476,7 +476,7 @@ export function RequisitionsPage() {
             />
           </div>
 
-          <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label id="requisition-status-label">حالة الطلب</Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -508,7 +508,7 @@ export function RequisitionsPage() {
             </DropdownMenu>
           </div>
 
-          <div className="min-w-0 space-y-2">
+          <div className="flex min-w-0 flex-col gap-2">
             <Label id="requisition-workflow-status-label">مرحلة سير العمل</Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

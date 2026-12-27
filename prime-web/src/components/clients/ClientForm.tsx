@@ -139,7 +139,7 @@ export function ClientForm() {
                 </Select>
                 {clients.length === 0 && !clientsError && (
                   <FormDescription className="text-xs">
-                    <Link to="/clients" className="text-primary underline underline-offset-4">
+                    <Link to="/clients" className="rounded-sm text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                       {CLIENT_FORM_TEXT.noClients}
                     </Link>
                   </FormDescription>

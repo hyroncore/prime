@@ -189,7 +189,7 @@ export function UserFormPage() {
                   control={form.control}
                   name="role"
                   render={({ field, fieldState }) => (
-                    <FormItem className="space-y-3">
+                    <FormItem className="gap-3">
                       <FormLabel className="text-sm font-bold text-foreground">
                         {USER_EDIT_FORM_TEXT.role}
                       </FormLabel>
@@ -206,11 +206,11 @@ export function UserFormPage() {
                           {USER_ROLES.map((role) => (
                             <label
                               key={role}
-                              className="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-3 text-start transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-primary/40 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 motion-reduce:transition-none"
+                              className="flex min-h-16 cursor-pointer items-start gap-3 rounded-lg border border-input p-3 text-start transition-colors hover:bg-muted/40 focus-within:ring-2 focus-within:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 motion-reduce:transition-none"
                             >
                               <Radio.Root
                                 value={role}
-                                className="relative mt-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background focus-visible:ring-2 focus-visible:ring-ring data-checked:border-primary data-checked:bg-primary"
+                                className="relative mt-1 inline-flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background outline-none data-checked:border-primary data-checked:bg-primary"
                               >
                                 <Radio.Indicator className="absolute inset-0 flex items-center justify-center">
                                   <span className="size-1.5 rounded-full bg-primary-foreground" />
@@ -238,7 +238,7 @@ export function UserFormPage() {
                     control={form.control}
                     name="managerId"
                     render={({ field }) => (
-                      <FormItem className="space-y-2">
+                      <FormItem>
                         <ManagerAssignmentSelect
                           value={field.value}
                           onChange={field.onChange}
@@ -263,7 +263,7 @@ export function UserFormPage() {
                   control={form.control}
                   name="active"
                   render={({ field }) => (
-                    <FormItem className="space-y-2 border-t border-border pt-5">
+                    <FormItem className="border-t border-border pt-5">
                       <FormLabel className="text-sm font-bold text-foreground">
                         {USER_EDIT_FORM_TEXT.active}
                       </FormLabel>
@@ -285,7 +285,7 @@ export function UserFormPage() {
                             onBlur={field.onBlur}
                             disabled={isSelf}
                             aria-label={USER_EDIT_FORM_TEXT.active}
-                            className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:opacity-60"
+                            className="inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-input p-0.5 transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring data-checked:bg-primary data-disabled:opacity-60"
                           >
                             <Switch.Thumb className="size-5 rounded-full bg-background shadow-sm transition-transform rtl:data-checked:-translate-x-5 data-checked:translate-x-5" />
                           </Switch.Root>

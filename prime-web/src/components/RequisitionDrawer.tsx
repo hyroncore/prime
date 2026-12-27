@@ -44,7 +44,7 @@ export function RequisitionDrawer() {
             <div className="flex shrink-0 items-center gap-2">
               <button
                 onClick={() => navigate(`/requisitions/${requisition.id}/print`)}
-                className="text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground"
+                className="rounded-sm text-[11px] font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 طباعة
               </button>
@@ -59,7 +59,7 @@ export function RequisitionDrawer() {
               close()
               navigate(`/requisitions/${requisition.id}`)
             }}
-            className="mt-3 self-start text-xs font-bold text-primary transition-colors hover:underline"
+            className="mt-3 self-start rounded-sm text-xs font-bold text-primary transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             فتح الصفحة الكاملة للطلب ←
           </button>
@@ -111,7 +111,7 @@ export function RequisitionDrawer() {
                     <a
                       key={attachment.id}
                       href={api.attachments.downloadUrl(attachment.id)}
-                      className="flex items-center justify-between gap-3 py-2.5 transition-colors hover:bg-muted/40"
+                      className="flex items-center justify-between gap-3 rounded-md py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <div className="min-w-0">
                         <p dir="ltr" className="truncate text-left text-xs font-bold">

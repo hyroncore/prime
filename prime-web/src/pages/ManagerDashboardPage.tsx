@@ -219,7 +219,7 @@ export function ManagerDashboardPage() {
         <Button
           type="button"
           onClick={() => navigate('/requisitions')}
-          className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
+          className="h-11 bg-primary text-xs font-bold text-primary-foreground hover:bg-primary/90 motion-reduce:transition-none"
         >
           عرض جميع الطلبات
         </Button>

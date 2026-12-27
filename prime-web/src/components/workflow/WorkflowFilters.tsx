@@ -37,7 +37,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
   return (
     <Card className="shadow-none">
       <CardContent className="grid grid-cols-1 gap-4 p-4 sm:grid-cols-2 xl:grid-cols-5">
-        <div className="space-y-1.5 sm:col-span-2 xl:col-span-2">
+        <div className="flex flex-col gap-1.5 sm:col-span-2 xl:col-span-2">
           <Label htmlFor="workflow-search" className="text-xs font-bold">
             البحث
           </Label>
@@ -49,7 +49,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
           />
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="workflow-plant" className="text-xs font-bold">
             المصنع
           </Label>
@@ -80,7 +80,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
           </Select>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="workflow-sector" className="text-xs font-bold">
             القسم
           </Label>
@@ -112,7 +112,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:col-span-2 xl:col-span-5 xl:grid-cols-[1fr_1fr_auto]">
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="workflow-received-from" className="text-xs font-bold">
               تاريخ الاستلام من
             </Label>
@@ -139,7 +139,7 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
             </Popover>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="workflow-received-to" className="text-xs font-bold">
               تاريخ الاستلام إلى
             </Label>

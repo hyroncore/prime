@@ -167,7 +167,7 @@ export function RequisitionEditPage() {
       <div className="space-y-5">
         <button
           onClick={() => navigate('/requisitions')}
-          className="text-xs font-bold text-muted-foreground transition-colors hover:text-foreground"
+          className="rounded-sm text-xs font-bold text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           رجوع إلى قائمة الطلبات ←
         </button>
@@ -354,7 +354,7 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >
@@ -397,7 +397,7 @@ export function RequisitionEditPage() {
                           <button
                             type="button"
                             className={cn(
-                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40',
+                              'flex h-11 w-full items-center justify-between gap-2 rounded-lg border border-input bg-transparent px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                               field.value ? 'font-bold' : 'font-normal text-muted-foreground'
                             )}
                           >

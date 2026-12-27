@@ -617,7 +617,7 @@ export function RequisitionDetailPage() {
                         <li key={attachment.id}>
                           <a
                             href={api.attachments.downloadUrl(attachment.id)}
-                            className="text-sm text-primary hover:underline"
+                            className="rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                           >
                             {attachment.fileName}
                           </a>
