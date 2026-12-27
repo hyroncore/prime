@@ -6,6 +6,8 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
+import { requisitionsPageLabel } from '@/lib/format'
+import { useAuthStore } from '@/store/useAuthStore'
 import { HEADER_TEXT } from './constants'
 
 interface Crumb {
@@ -13,7 +15,7 @@ interface Crumb {
   href?: string
 }
 
-function getBreadcrumbs(pathname: string): Crumb[] {
+function getBreadcrumbs(pathname: string, requisitionsLabel: string): Crumb[] {
   const path = pathname.replace(/\/+$/, '') || '/'
   const segments = path.split('/').filter(Boolean)
 
@@ -22,16 +24,16 @@ function getBreadcrumbs(pathname: string): Crumb[] {
   if (path === '/dashboard/user') return [{ label: HEADER_TEXT.userDashboard }]
   if (path === '/dashboard/manager') return [{ label: HEADER_TEXT.managerDashboard }]
   if (path === '/dashboard/admin') return [{ label: HEADER_TEXT.adminDashboard }]
-  if (path === '/requisitions') return [{ label: HEADER_TEXT.requisitions }]
+  if (path === '/requisitions') return [{ label: requisitionsLabel }]
   if (path === '/requisitions/new') {
     return [
-      { label: HEADER_TEXT.requisitions, href: '/requisitions' },
+      { label: requisitionsLabel, href: '/requisitions' },
       { label: HEADER_TEXT.newRequisition },
     ]
   }
   if (segments[0] === 'requisitions' && segments.length >= 2) {
     const detailCrumbs: Crumb[] = [
-      { label: HEADER_TEXT.requisitions, href: '/requisitions' },
+      { label: requisitionsLabel, href: '/requisitions' },
       {
         label: HEADER_TEXT.requisitionDetailWithNumber(segments[1]),
         href: `/requisitions/${segments[1]}`,
@@ -72,7 +74,8 @@ function getBreadcrumbs(pathname: string): Crumb[] {
 
 export function Breadcrumbs() {
   const { pathname } = useLocation()
-  const items = getBreadcrumbs(pathname)
+  const role = useAuthStore((state) => state.user?.role)
+  const items = getBreadcrumbs(pathname, requisitionsPageLabel(role))
 
   return (
     <Breadcrumb aria-label={HEADER_TEXT.breadcrumbs} className="min-w-0 flex-1 overflow-hidden">

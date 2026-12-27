@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
+import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,9 +19,9 @@ interface UserMenuProps {
   onOpenChange: (open: boolean) => void
 }
 
-function getInitials(displayName: string): string {
-  const words = displayName.trim().split(/\s+/).filter(Boolean)
-  return words.slice(0, 2).map((word) => word.charAt(0)).join('') || HEADER_TEXT.initialFallback
+function getInitial(displayName: string): string {
+  const firstCharacter = Array.from(displayName.trim())[0]
+  return firstCharacter ?? HEADER_TEXT.initialFallback
 }
 
 export function UserMenu({ open, onOpenChange }: UserMenuProps) {
@@ -38,21 +39,22 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>
-        <button
+        <Button
           type="button"
+          variant="ghost"
           aria-label={HEADER_TEXT.userMenu}
           title={HEADER_TEXT.userMenu}
-          className="flex min-h-10 min-w-10 max-w-56 shrink-0 items-center gap-2 rounded-xl border border-border/70 bg-muted/40 py-1 ps-1 pe-2 text-start transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="max-w-56"
         >
-          <Avatar className="size-8">
+          <Avatar>
             <AvatarFallback className="text-sm font-semibold">
-              {getInitials(user.displayName)}
+              {getInitial(user.displayName)}
             </AvatarFallback>
           </Avatar>
           <span className="hidden min-w-0 truncate text-sm font-medium sm:block">
             {user.displayName}
           </span>
-        </button>
+        </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={8} className="w-64">
         <DropdownMenuGroup>
@@ -64,14 +66,14 @@ export function UserMenu({ open, onOpenChange }: UserMenuProps) {
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem asChild className="min-h-10">
+        <DropdownMenuItem asChild>
           <Link to="/account">{HEADER_TEXT.account}</Link>
         </DropdownMenuItem>
         <ThemeToggle />
         <DropdownMenuSeparator />
         <DropdownMenuItem
+          variant="destructive"
           onClick={handleLogout}
-          className="min-h-10 text-destructive focus:bg-destructive/10 focus:text-destructive"
         >
           {HEADER_TEXT.logout}
         </DropdownMenuItem>

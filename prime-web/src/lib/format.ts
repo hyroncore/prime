@@ -1,4 +1,12 @@
-import type { RequestStatus, WorkflowStatus } from './types'
+import type { RequestStatus, UserRole, WorkflowStatus } from './types'
+
+export function requisitionsPageLabel(role?: UserRole | null): string {
+  return role === 'User' ? 'طلباتي' : 'طلبات الشراء'
+}
+
+export function formatIdentifier(identifier: string): string {
+  return identifier.trim().toUpperCase()
+}
 
 export const SECTORS: { code: string; nameArabic: string }[] = [
   { code: '01', nameArabic: 'الكهرباء والتحكم الآلي' },

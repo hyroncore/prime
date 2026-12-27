@@ -8,6 +8,7 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
+  formatIdentifier,
   getWorkflowStatusLabel,
 } from '@/lib/format'
 import { useAppStore } from '@/store/useAppStore'
@@ -34,7 +35,7 @@ export function RequisitionDrawer() {
                 dir="ltr"
                 className="text-right font-mono text-2xl font-bold tracking-tight"
               >
-                {requisition.identifier}
+                {formatIdentifier(requisition.identifier)}
               </SheetTitle>
               <p className="mt-1 text-xs text-muted-foreground">
                 {requisition.clientName} · {requisition.plantName}
@@ -66,7 +67,7 @@ export function RequisitionDrawer() {
 
         <div className="space-y-6 px-6 pb-6">
           <div className="grid grid-cols-2 gap-x-6 gap-y-4">
-            <Field label="المعرف" value={requisition.identifier} />
+            <Field label="المعرف" value={formatIdentifier(requisition.identifier)} />
             <Field label="المرجع الخارجي" value={requisition.externalRef} />
             <Field label="تاريخ الاستلام" value={formatDate(requisition.receivedAt)} />
             <Field label="تاريخ الاستحقاق" value={formatDate(requisition.dueDate)} />

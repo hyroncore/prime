@@ -4,10 +4,8 @@ import { Breadcrumbs } from './header/Breadcrumbs'
 import { NotificationsMenu } from './header/NotificationsMenu'
 import { UserMenu } from './header/UserMenu'
 
-type OpenMenu = 'notifications' | 'user' | null
-
 export function Header() {
-  const [openMenu, setOpenMenu] = useState<OpenMenu>(null)
+  const [userMenuOpen, setUserMenuOpen] = useState(false)
 
   return (
     <header
@@ -20,14 +18,8 @@ export function Header() {
       />
       <Breadcrumbs />
       <div className="flex shrink-0 items-center gap-1">
-        <NotificationsMenu
-          open={openMenu === 'notifications'}
-          onOpenChange={(open) => setOpenMenu(open ? 'notifications' : null)}
-        />
-        <UserMenu
-          open={openMenu === 'user'}
-          onOpenChange={(open) => setOpenMenu(open ? 'user' : null)}
-        />
+        <NotificationsMenu />
+        <UserMenu open={userMenuOpen} onOpenChange={setUserMenuOpen} />
       </div>
     </header>
   )

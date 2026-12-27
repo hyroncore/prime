@@ -2,7 +2,6 @@ import type { ComponentType } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
   ArrowsClockwiseIcon,
-  BellIcon,
   BuildingsIcon,
   CaretLeftIcon,
   CaretRightIcon,
@@ -37,7 +36,6 @@ type NavItem = {
 const USER_SECTIONS: NavItem[] = [
   { to: '/dashboard/user', label: 'لوحة التحكم', icon: HouseIcon },
   { to: '/requisitions', label: 'طلباتي', icon: ClipboardTextIcon },
-  { to: '/notifications', label: 'الإشعارات', icon: BellIcon },
   { to: '/account', label: 'ملفي الشخصي', icon: UserCircleIcon },
 ]
 
@@ -50,6 +48,7 @@ const MANAGER_SECTIONS: NavItem[] = [
 
 const ADMIN_SECTIONS: NavItem[] = [
   { to: '/dashboard/admin', label: 'لوحة معلومات النظام', icon: GaugeIcon },
+  { to: '/requisitions', label: 'طلبات الشراء', icon: ClipboardTextIcon },
   { to: '/clients', label: 'العملاء', icon: BuildingsIcon },
   { to: '/users', label: 'المستخدمون', icon: UsersIcon },
 ]

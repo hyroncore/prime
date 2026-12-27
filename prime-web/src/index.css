@@ -89,7 +89,7 @@
     --secondary-foreground: var(--color-neutral-100);
 
     --muted: --alpha(var(--color-white) / 4%);
-    --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 90%, var(--color-white));
+    --muted-foreground: color-mix(in srgb, var(--color-neutral-500) 85%, var(--color-white));
 
     --accent: --alpha(var(--color-white) / 4%);
     --accent-foreground: var(--color-neutral-100);
@@ -162,7 +162,7 @@
 @theme inline {
   --font-sans: "Inter Digits", "Inter Variable", "Cairo Variable", sans-serif;
   --font-heading: var(--font-sans);
-  --font-mono: "Inter Digits", ui-monospace, monospace;
+  --font-mono: "Inter Digits", "Inter Variable", ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
