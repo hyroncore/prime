@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
+import { CalendarBlankIcon } from '@phosphor-icons/react'
 import { ar } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
@@ -55,6 +55,9 @@ function RequiredMark() {
   )
 }
 
+const dateFieldClassName =
+  'relative inline-flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background not-dark:bg-clip-padding px-[calc(--spacing(3)-1px)] text-start text-base leading-8.5 text-foreground shadow-xs/5 outline-none transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] not-focus-visible:not-aria-invalid:before:shadow-[0_1px_--theme(--color-black/4%)] focus-visible:border-ring focus-visible:aria-invalid:border-destructive/64 aria-invalid:border-destructive/36 disabled:pointer-events-none disabled:opacity-64 sm:h-8 sm:text-sm sm:leading-7.5 dark:bg-input/32 dark:not-focus-visible:not-aria-invalid:before:shadow-[0_-1px_--theme(--color-white/6%)]'
+
 export function NewRequisitionPage() {
   const navigate = useNavigate()
   const plants = useAppStore((s) => s.plants)
@@ -98,7 +101,7 @@ export function NewRequisitionPage() {
   }
 
   const form = useForm<FormValues>({
-    mode: 'onTouched',
+    mode: 'onSubmit',
     reValidateMode: 'onChange',
     defaultValues: {
       plantId: '',
@@ -204,9 +207,8 @@ export function NewRequisitionPage() {
                 <CardTitle id="requisition-participants-heading" className="text-base font-bold">
                   الجهة والقسم
                 </CardTitle>
-                <CardDescription>اختر المصنع والقسم المرتبطين بالطلب.</CardDescription>
               </CardHeader>
-              <CardContent className="grid grid-cols-1 gap-6 border-t pt-5 sm:grid-cols-2">
+              <CardContent className="grid grid-cols-1 items-start gap-6 border-t pt-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
                   name="plantId"
@@ -254,9 +256,6 @@ export function NewRequisitionPage() {
                             ))}
                           </SelectPopup>
                         </Select>
-                      )}
-                      {plants.length > 0 && (
-                        <FormDescription>المصنع التابع للجهة المعنية بالطلب</FormDescription>
                       )}
                       <FormMessage />
                     </FormItem>
@@ -310,12 +309,9 @@ export function NewRequisitionPage() {
                 <CardTitle id="requisition-details-heading" className="text-base font-bold">
                   تفاصيل الطلب
                 </CardTitle>
-                <CardDescription>
-                  أدخل المرجع والتواريخ والعنوان والملاحظات المتاحة.
-                </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6 border-t pt-5">
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="externalRef"
@@ -358,18 +354,17 @@ export function NewRequisitionPage() {
                                 ref={field.ref}
                                 onBlur={field.onBlur}
                                 className={cn(
-                                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                  field.value
-                                    ? 'font-bold'
-                                    : 'font-normal text-muted-foreground'
+                                  dateFieldClassName,
+                                  !field.value && 'text-muted-foreground/72'
                                 )}
                               >
                                 <span dir="ltr" className="text-start tabular-nums">
                                   {toDateKey(field.value)}
                                 </span>
-                                <span className="text-xs font-medium text-muted-foreground">
-                                  تغيير
-                                </span>
+                                <CalendarBlankIcon
+                                  className="size-4 shrink-0 opacity-80"
+                                  aria-hidden="true"
+                                />
                               </button>
                             </FormControl>
                           </PopoverTrigger>
@@ -391,7 +386,7 @@ export function NewRequisitionPage() {
                   />
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+                <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="dueDate"
@@ -410,10 +405,8 @@ export function NewRequisitionPage() {
                                 ref={field.ref}
                                 onBlur={field.onBlur}
                                 className={cn(
-                                  'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                  field.value
-                                    ? 'font-bold'
-                                    : 'font-normal text-muted-foreground'
+                                  dateFieldClassName,
+                                  !field.value && 'text-muted-foreground/72'
                                 )}
                               >
                                 {field.value ? (
@@ -423,9 +416,10 @@ export function NewRequisitionPage() {
                                 ) : (
                                   <span>اختر التاريخ</span>
                                 )}
-                                <span className="text-xs font-medium text-muted-foreground">
-                                  تغيير
-                                </span>
+                                <CalendarBlankIcon
+                                  className="size-4 shrink-0 opacity-80"
+                                  aria-hidden="true"
+                                />
                               </button>
                             </FormControl>
                           </PopoverTrigger>
@@ -496,7 +490,6 @@ export function NewRequisitionPage() {
                 <CardTitle id="requisition-attachments-heading" className="text-base font-bold">
                   المرفقات
                 </CardTitle>
-                <CardDescription>أضف الملفات الداعمة للطلب، إن وجدت.</CardDescription>
               </CardHeader>
               <CardContent className="space-y-4 border-t pt-5">
                 <div

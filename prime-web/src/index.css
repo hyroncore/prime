@@ -144,6 +144,22 @@
     line-height: 1.5;
   }
 
+  html,
+  body,
+  #root,
+  aside,
+  [data-slot="sidebar"],
+  [data-slot="sidebar"] *,
+  .overflow-y-auto,
+  .overflow-y-scroll {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+
+  *::-webkit-scrollbar:vertical {
+    display: none;
+  }
+
   code, kbd, samp, pre {
     font-family: var(--font-mono);
   }
