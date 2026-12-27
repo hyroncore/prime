@@ -84,7 +84,7 @@ public class AuthController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Login failed for username: {Username}", request.Username);
-            return StatusCode(500, new { message = "حدث خطأ أثناء تسجيل الدخول", error = ex.Message, stackTrace = ex.StackTrace });
+            return StatusCode(500, new { message = "حدث خطأ أثناء تسجيل الدخول" });
         }
     }
 

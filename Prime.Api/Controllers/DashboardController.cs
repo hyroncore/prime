@@ -164,7 +164,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching dashboard stats");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات لوحة التحكم", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات لوحة التحكم" });
         }
     }
 
@@ -293,7 +293,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching user stats");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات المستخدم", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات المستخدم" });
         }
     }
 
@@ -329,7 +329,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching user activity");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب سجل النشاط", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب سجل النشاط" });
         }
     }
 
@@ -429,7 +429,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching admin stats");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات الإدارة", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات الإدارة" });
         }
     }
 
@@ -556,7 +556,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching manager stats");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات المدير", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات المدير" });
         }
     }
 
@@ -588,7 +588,7 @@ public class DashboardController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error fetching workflow counts");
-            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات تدفق العمل", error = ex.Message });
+            return StatusCode(500, new { message = "حدث خطأ أثناء جلب إحصائيات تدفق العمل" });
         }
     }
 

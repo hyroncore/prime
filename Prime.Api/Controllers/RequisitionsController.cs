@@ -44,7 +44,7 @@ public class RequisitionsController : ControllerBase
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null)
     {
-        var query = ApplyManagerScope(_db.PurchaseRequisitions.AsQueryable());
+        var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -187,7 +187,7 @@ public class RequisitionsController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] string? workflowStatus = null)
     {
-        var query = ApplyManagerScope(_db.PurchaseRequisitions.AsQueryable());
+        var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
         {
             var term = search.Trim();
@@ -234,10 +234,13 @@ public class RequisitionsController : ControllerBase
     public async Task<ActionResult<RequisitionDto>> GetById(int id)
     {
         var requisition = await GetFullRequisitionAsync(id);
-        return requisition is null ? NotFound() : Ok(ToDto(requisition, includeHistory: true));
+        if (requisition is null) return NotFound();
+        if (!RequisitionAccess.CanAccess(requisition, User)) return Forbid();
+        return Ok(ToDto(requisition, includeHistory: true));
     }
 
     [HttpPost]
+    [Authorize(Policy = "req:create")]
     public async Task<ActionResult<RequisitionDto>> Create([FromBody] CreateRequisitionRequest request)
     {
         var plant = await _db.Plants
@@ -617,6 +620,7 @@ public class RequisitionsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = "req:edit")]
     public async Task<ActionResult<RequisitionDto>> Update(int id, [FromBody] UpdateRequisitionRequest request)
     {
         var requisition = await GetFullRequisitionAsync(id);
@@ -667,7 +671,7 @@ public class RequisitionsController : ControllerBase
         return Ok(ToDto(requisition));
     }
 
-    [Authorize(Roles = "Manager")]
+    [Authorize(Policy = "req:delete")]
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
@@ -690,23 +694,6 @@ public class RequisitionsController : ControllerBase
             if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
         }
         return NoContent();
-    }
-
-    private IQueryable<PurchaseRequisition> ApplyManagerScope(IQueryable<PurchaseRequisition> query)
-    {
-        if (User.IsInRole(UserRoles.Manager) && !User.IsInRole(UserRoles.Admin))
-        {
-            var managerId = GetCurrentUserId();
-            query = query.Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
-        }
-        else if (User.IsInRole(UserRoles.User) &&
-                 !User.IsInRole(UserRoles.Manager) &&
-                 !User.IsInRole(UserRoles.Admin))
-        {
-            var employeeId = GetCurrentUserId();
-            query = query.Where(r => r.CreatedById == employeeId);
-        }
-        return query;
     }
 
     private static List<string> ParseFilter(string value) =>

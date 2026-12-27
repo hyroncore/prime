@@ -99,6 +99,7 @@ export function RequisitionDetailPage() {
     })
 
   const [detail, setDetail] = useState<RequisitionDto | null>(null)
+  const [permissions, setPermissions] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
@@ -207,6 +208,20 @@ export function RequisitionDetailPage() {
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    let active = true
+    api.permissions.myPermissions()
+      .then((loadedPermissions) => {
+        if (active) setPermissions(loadedPermissions)
+      })
+      .catch(() => {
+        if (active) setPermissions([])
+      })
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleWorkflowRequest = async (
     action: (notes: string) => Promise<unknown>,
@@ -413,11 +428,15 @@ export function RequisitionDetailPage() {
     (latestResponse?.status === 'Approved' || latestResponse?.status === 'Rejected')
   const canCancel = role === 'Manager' && isResponsibleManager && isActive
   const canEdit =
+    permissions.includes('req:edit') &&
     (isAdmin || isOwner || (role === 'Manager' && isResponsibleManager)) &&
     isActive &&
     (detail.workflowStatus === 'Draft' || detail.workflowStatus === 'InProgress')
   const canDelete =
-    role === 'Manager' && isResponsibleManager && isActive && detail.workflowStatus === 'Draft'
+    permissions.includes('req:delete') &&
+    (isAdmin || (role === 'Manager' && isResponsibleManager)) &&
+    isActive &&
+    detail.workflowStatus === 'Draft'
   const hasWorkflowAction =
     canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
     canRecordResponse || canComplete || canCancel

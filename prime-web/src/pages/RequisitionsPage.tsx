@@ -125,13 +125,14 @@ export function RequisitionsPage() {
   const role = useAuthStore((s) => s.user?.role)
   const currentUserId = useAuthStore((s) => s.user?.id)
   const isAdmin = role === 'Admin'
-  const canDelete = role === 'Manager'
   const isEmployee = role === 'User'
   const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 
   const [page, setPage] = useState(1)
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [canCreateRequest, setCanCreateRequest] = useState(false)
+  const [canEditRequest, setCanEditRequest] = useState(false)
+  const [canDeleteRequest, setCanDeleteRequest] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<RequisitionDto | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
@@ -188,22 +189,20 @@ export function RequisitionsPage() {
   }, [fetchRequisitions, location.search, setFilter])
 
   useEffect(() => {
-    if (role !== 'User') {
-      setCanCreateRequest(role === 'Manager' || role === 'Admin')
-      return
-    }
-
     let active = true
     api.permissions.myPermissions()
       .then((permissions) => {
-        if (active) setCanCreateRequest(permissions.includes('req:create'))
+        if (!active) return
+        setCanCreateRequest(permissions.includes('req:create'))
+        setCanEditRequest(permissions.includes('req:edit'))
+        setCanDeleteRequest(permissions.includes('req:delete'))
       })
       .catch((permissionLoadError: unknown) => {
         if (active) {
           setOptionsError(
             permissionLoadError instanceof Error
               ? permissionLoadError.message
-              : 'تعذر التحقق من صلاحية إنشاء الطلبات.',
+              : 'تعذر التحقق من صلاحيات الطلبات.',
           )
         }
       })
@@ -211,7 +210,7 @@ export function RequisitionsPage() {
     return () => {
       active = false
     }
-  }, [role])
+  }, [])
 
   useEffect(() => {
     if (!createdIdentifier) return
@@ -300,7 +299,7 @@ export function RequisitionsPage() {
     { title: 'الطلبات المفتوحة', value: kpiStats?.openCount, subtitle: 'قيد المراجعة أو المعالجة' },
     { title: 'الطلبات المتأخرة', value: kpiStats?.overdueCount, subtitle: 'مرّ تاريخ استحقاقها' },
   ]
-  const canCreateNewRequest = role !== 'User' || canCreateRequest
+  const canCreateNewRequest = canCreateRequest
   const pageTitle = requisitionsPageLabel(role)
 
   const renderIdentifier = (row: RequisitionDto) => (
@@ -358,7 +357,10 @@ export function RequisitionsPage() {
           <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}`)}>
             عرض التفاصيل
           </DropdownMenuItem>
-          {(isAdmin || role === 'Manager' || row.createdById === currentUserId) &&
+          {canEditRequest &&
+            (isAdmin ||
+              row.createdById === currentUserId ||
+              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
             row.requestStatus === 'Active' &&
             (row.workflowStatus === 'Draft' || row.workflowStatus === 'InProgress') && (
             <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
@@ -370,7 +372,9 @@ export function RequisitionsPage() {
               المرفقات وسجل النشاط
             </DropdownMenuItem>
           )}
-          {canDelete && row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
+          {canDeleteRequest &&
+            (isAdmin || (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+            row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem

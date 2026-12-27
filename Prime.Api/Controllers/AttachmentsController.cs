@@ -40,11 +40,17 @@ public class AttachmentsController : ControllerBase
         [FromForm] int? clientResponseRoundId = null)
     {
         var requisition = await _db.PurchaseRequisitions
+            .Include(r => r.CreatedBy)
             .FirstOrDefaultAsync(r => r.Id == id);
 
         if (requisition is null)
         {
             return NotFound();
+        }
+
+        if (!RequisitionAccess.CanAccess(requisition, User))
+        {
+            return Forbid();
         }
 
         Models.ClientResponseRound? responseRound = null;
@@ -128,10 +134,17 @@ public class AttachmentsController : ControllerBase
     [HttpGet("requisitions/{id:int}/attachments")]
     public async Task<ActionResult<List<AttachmentDto>>> List(int id)
     {
-        var exists = await _db.PurchaseRequisitions.AnyAsync(r => r.Id == id);
-        if (!exists)
+        var requisition = await _db.PurchaseRequisitions
+            .Include(r => r.CreatedBy)
+            .FirstOrDefaultAsync(r => r.Id == id);
+        if (requisition is null)
         {
             return NotFound();
+        }
+
+        if (!RequisitionAccess.CanAccess(requisition, User))
+        {
+            return Forbid();
         }
 
         var attachments = await _db.RequisitionAttachments
@@ -146,11 +159,19 @@ public class AttachmentsController : ControllerBase
     public async Task<IActionResult> Download(int id)
     {
         var attachment = await _db.RequisitionAttachments
+            .Include(a => a.Requisition)!
+                .ThenInclude(r => r!.CreatedBy)
             .FirstOrDefaultAsync(a => a.Id == id);
 
         if (attachment is null)
         {
             return NotFound();
+        }
+
+        if (attachment.Requisition is null ||
+            !RequisitionAccess.CanAccess(attachment.Requisition, User))
+        {
+            return Forbid();
         }
 
         var path = Path.Combine(

@@ -9,17 +9,23 @@ namespace Prime.Api.Tests;
 
 public class AuthEnforcementTests
 {
-    [Theory]
-    [InlineData(typeof(RequisitionsController))]
-    public void DeleteAction_RequiresManagerRole(Type controllerType)
+    [Fact]
+    public void RequisitionWriteActions_RequireMatchingPermissionPolicies()
     {
-        var deleteAction = controllerType
-            .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-            .Single(method => method.GetCustomAttribute<HttpDeleteAttribute>() is not null);
+        var expectations = new Dictionary<string, string>
+        {
+            [nameof(RequisitionsController.Create)] = "req:create",
+            [nameof(RequisitionsController.Update)] = "req:edit",
+            [nameof(RequisitionsController.Delete)] = "req:delete",
+        };
 
-        var auth = deleteAction.GetCustomAttribute<AuthorizeAttribute>();
-        Assert.NotNull(auth);
-        Assert.Equal(UserRoles.Manager, auth.Roles);
+        foreach (var (methodName, policy) in expectations)
+        {
+            var method = typeof(RequisitionsController).GetMethod(methodName)!;
+            var auth = method.GetCustomAttribute<AuthorizeAttribute>();
+            Assert.NotNull(auth);
+            Assert.Equal(policy, auth.Policy);
+        }
     }
 
     [Theory]

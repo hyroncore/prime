@@ -182,6 +182,123 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<RequisitionDto>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
 
     [Fact]
+    public async Task GetById_UsesTheSameScopeAsTheRequisitionsList()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        await SeedScopedAccessUsersAsync();
+
+        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
+
+        SetCurrentUser(10, UserRoles.User);
+        Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
+
+        SetCurrentUser(11, UserRoles.Manager);
+        Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
+
+        SetCurrentUser(12, UserRoles.Admin);
+        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
+    }
+
+    [Fact]
+    public async Task Attachments_UseTheSameScopeAsTheRequisitionsList()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        await SeedScopedAccessUsersAsync();
+        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+
+        SetCurrentUser(attachments, 10, UserRoles.User);
+        var forbiddenUpload = await attachments.Upload(requisition.Id, PdfFile("blocked.pdf"));
+        Assert.IsType<ForbidResult>(forbiddenUpload.Result);
+        Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
+        Assert.Empty(await _db.RequisitionAttachments.ToListAsync());
+
+        SetCurrentUser(attachments, 1, UserRoles.User);
+        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"));
+        var created = Assert.IsType<CreatedAtActionResult>(uploaded.Result);
+        var uploadedDto = Assert.IsType<AttachmentDto>(created.Value);
+        var ownerList = Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
+        Assert.Single(Assert.IsAssignableFrom<List<AttachmentDto>>(ownerList.Value));
+        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 10, UserRoles.User);
+        Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 2, UserRoles.Manager);
+        Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
+        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 11, UserRoles.Manager);
+        Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
+        Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 12, UserRoles.Admin);
+        Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
+        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+    }
+
+    private async Task SeedScopedAccessUsersAsync()
+    {
+        _db.Users.AddRange(
+            new AppUser
+            {
+                Id = 10,
+                Username = "other-employee",
+                DisplayName = "Other Employee",
+                Role = UserRoles.User,
+                PasswordHash = "dummy",
+                IsActive = true,
+                ManagerId = 11,
+            },
+            new AppUser
+            {
+                Id = 11,
+                Username = "other-manager",
+                DisplayName = "Other Manager",
+                Role = UserRoles.Manager,
+                PasswordHash = "dummy",
+                IsActive = true,
+            },
+            new AppUser
+            {
+                Id = 12,
+                Username = "admin",
+                DisplayName = "Admin",
+                Role = UserRoles.Admin,
+                PasswordHash = "dummy",
+                IsActive = true,
+            });
+        await _db.SaveChangesAsync();
+    }
+
+    private static void SetCurrentUser(ControllerBase controller, int id, string role)
+    {
+        controller.ControllerContext = new ControllerContext
+        {
+            HttpContext = new DefaultHttpContext
+            {
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, id.ToString()),
+                    new Claim(ClaimTypes.Role, role),
+                }, "tests")),
+            },
+        };
+    }
+
+    private static FormFile PdfFile(string fileName)
+    {
+        var bytes = new byte[] { 0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34 };
+        return new FormFile(new MemoryStream(bytes), 0, bytes.Length, "file", fileName)
+        {
+            Headers = new HeaderDictionary { ["Content-Type"] = "application/pdf" },
+            ContentType = "application/pdf",
+        };
+    }
+
+    [Fact]
     public async Task EmployeeListOnlyReturnsRequestsAssignedToThatEmployee()
     {
         var ownRequest = await SeedRequisitionAsync(WorkflowStatus.Draft);

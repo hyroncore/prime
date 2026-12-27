@@ -58,7 +58,7 @@ public class AdminController : ControllerBase
         {
             stopwatch.Stop();
             latencyMs = stopwatch.ElapsedMilliseconds;
-            dbError = ex.Message;
+            dbError = "تعذر الاتصال بقاعدة البيانات";
             _logger.LogError(ex, "Database health check failed");
         }
 
@@ -140,7 +140,7 @@ public class AdminController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to export database backup");
-            return StatusCode(500, new { message = "فشل في تصدير النسخة الاحتياطية", error = ex.Message });
+            return StatusCode(500, new { message = "فشل في تصدير النسخة الاحتياطية" });
         }
     }
 

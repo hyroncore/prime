@@ -1,7 +1,9 @@
 using System.IO;
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
@@ -68,6 +70,17 @@ builder.Services
             ValidateLifetime = true,
             ClockSkew = TimeSpan.FromMinutes(1),
         };
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = async context =>
+            {
+                var validator = context.HttpContext.RequestServices.GetRequiredService<ActiveUserValidator>();
+                if (!await validator.IsActiveAsync(context.Principal, context.HttpContext.RequestAborted))
+                {
+                    context.Fail("User account is inactive or no longer exists.");
+                }
+            },
+        };
     });
 
 builder.Services.AddAuthorization(options =>
@@ -102,12 +115,27 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddScoped<PermissionService>();
+builder.Services.AddScoped<ActiveUserValidator>();
 builder.Services.AddScoped<DatabaseBackupService>();
 builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddHostedService<ArchivalService>();
 builder.Services.AddHostedService<NotificationScheduler>();
 
 var app = builder.Build();
+
+app.UseExceptionHandler(errorApp =>
+{
+    errorApp.Run(async context =>
+    {
+        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("GlobalExceptionHandler");
+        logger.LogError(exception, "Unhandled exception while processing {Method} {Path}", context.Request.Method, context.Request.Path);
+
+        context.Response.StatusCode = StatusCodes.Status500InternalServerError;
+        context.Response.ContentType = "application/json; charset=utf-8";
+        await context.Response.WriteAsJsonAsync(new { message = "حدث خطأ في الخادم" });
+    });
+});
 
 using (var scope = app.Services.CreateScope())
 {
