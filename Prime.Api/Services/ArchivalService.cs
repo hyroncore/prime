@@ -10,11 +10,13 @@ public class ArchivalService : BackgroundService
 {
     private readonly IServiceProvider _sp;
     private readonly ILogger<ArchivalService> _logger;
+    private readonly bool _notificationsEnabled;
 
-    public ArchivalService(IServiceProvider sp, ILogger<ArchivalService> logger)
+    public ArchivalService(IServiceProvider sp, ILogger<ArchivalService> logger, IConfiguration config)
     {
         _sp = sp;
         _logger = logger;
+        _notificationsEnabled = config.GetValue("Notifications:Enabled", false);
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -80,21 +82,24 @@ public class ArchivalService : BackgroundService
                 CreatedAt = now
             });
 
-            var recipientIds = new HashSet<int>();
-            if (r.CreatedById is > 0) recipientIds.Add(r.CreatedById.Value);
-            if (r.CreatedBy?.ManagerId is > 0) recipientIds.Add(r.CreatedBy.ManagerId.Value);
-            foreach (var recipientId in recipientIds)
+            if (_notificationsEnabled)
             {
-                db.Notifications.Add(new Notification
+                var recipientIds = new HashSet<int>();
+                if (r.CreatedById is > 0) recipientIds.Add(r.CreatedById.Value);
+                if (r.CreatedBy?.ManagerId is > 0) recipientIds.Add(r.CreatedBy.ManagerId.Value);
+                foreach (var recipientId in recipientIds)
                 {
-                    RequisitionId = r.Id,
-                    RecipientUserId = recipientId,
-                    Type = NotificationTypes.RequestArchived,
-                    Title = $"تمت أرشفة الطلب: {r.Identifier}",
-                    Message = "تمت أرشفة الطلب تلقائياً بعد 60 يوماً من إغلاقه.",
-                    DedupKey = $"{NotificationTypes.RequestArchived}:{r.Id}:{recipientId}",
-                    CreatedAt = now
-                });
+                    db.Notifications.Add(new Notification
+                    {
+                        RequisitionId = r.Id,
+                        RecipientUserId = recipientId,
+                        Type = NotificationTypes.RequestArchived,
+                        Title = $"تمت أرشفة الطلب: {r.Identifier}",
+                        Message = "تمت أرشفة الطلب تلقائياً بعد 60 يوماً من إغلاقه.",
+                        DedupKey = $"{NotificationTypes.RequestArchived}:{r.Id}:{recipientId}",
+                        CreatedAt = now
+                    });
+                }
             }
         }
 

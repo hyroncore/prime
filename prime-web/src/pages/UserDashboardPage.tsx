@@ -69,10 +69,6 @@ function DashboardSkeleton() {
 export function UserDashboardPage() {
   const navigate = useNavigate()
   const user = useAuthStore((state) => state.user)
-  const notifications = useAppStore((state) => state.notifications)
-  const notificationUnread = useAppStore((state) => state.notificationUnread)
-  const fetchNotifications = useAppStore((state) => state.fetchNotifications)
-  const markNotificationRead = useAppStore((state) => state.markNotificationRead)
   const userStats = useAppStore((state) => state.userStats)
   const setUserStats = useAppStore((state) => state.setUserStats)
   const [activities, setActivities] = useState<UserRecentActivityDto[]>([])
@@ -108,11 +104,10 @@ export function UserDashboardPage() {
 
   useEffect(() => {
     void loadDashboard()
-    void fetchNotifications()
     return () => {
       requestSequence.current += 1
     }
-  }, [loadDashboard, fetchNotifications])
+  }, [loadDashboard])
 
   useEffect(() => {
     let active = true
@@ -199,12 +194,6 @@ export function UserDashboardPage() {
     },
   ]
 
-  const recentNotifications = notifications
-    .filter((notification) => notification.readAt === null)
-    .slice(0, 4)
-  const visibleNotifications = recentNotifications.length > 0
-    ? recentNotifications
-    : notifications.slice(0, 4)
   const displayName = user?.displayName || user?.username || 'موظفنا'
   const currentDate = new Intl.DateTimeFormat('ar-LY-u-nu-latn', { dateStyle: 'full' }).format(new Date())
 
@@ -410,53 +399,6 @@ export function UserDashboardPage() {
                     )
                   })}
                 </ol>
-              )}
-            </CardContent>
-          </Card>
-        </section>
-
-        <section aria-labelledby="employee-notifications-title">
-          <Card className="h-full">
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
-              <div>
-                <CardTitle id="employee-notifications-title" className="text-base">الإشعارات والتذكيرات</CardTitle>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {notificationUnread > 0 ? `${numberFormatter.format(notificationUnread)} إشعار غير مقروء` : 'لا توجد إشعارات غير مقروءة'}
-                </p>
-              </div>
-              <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/notifications')}>
-                كل الإشعارات
-              </Button>
-            </CardHeader>
-            <CardContent className="border-t pt-2">
-              {visibleNotifications.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">ستظهر هنا التحديثات والتنبيهات الخاصة بطلباتك.</p>
-              ) : (
-                <ul className="divide-y divide-border">
-                  {visibleNotifications.map((notification) => (
-                    <li key={notification.id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (notification.readAt === null) void markNotificationRead(notification.id)
-                          if (notification.requisitionId != null) {
-                            navigate(`/requisitions/${notification.requisitionId}`)
-                          }
-                        }}
-                        className="flex min-h-16 w-full items-start gap-3 px-2 py-3 text-start hover:bg-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <span aria-hidden="true" className={`mt-1.5 size-2 shrink-0 rounded-full ${notification.readAt ? 'bg-muted-foreground/30' : 'bg-primary'}`} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-medium">{notification.title}</span>
-                          <span className="mt-1 block line-clamp-2 text-xs text-muted-foreground">{notification.message}</span>
-                        </span>
-                        <time dateTime={notification.createdAt} className="shrink-0 text-xs text-muted-foreground">
-                          {formatRelativeTime(notification.createdAt)}
-                        </time>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
               )}
             </CardContent>
           </Card>

@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { Breadcrumbs } from './header/Breadcrumbs'
-import { NotificationsMenu } from './header/NotificationsMenu'
 import { UserMenu } from './header/UserMenu'
 
 export function Header() {
@@ -18,7 +17,6 @@ export function Header() {
       />
       <Breadcrumbs />
       <div className="flex shrink-0 items-center gap-1">
-        <NotificationsMenu />
         <UserMenu open={userMenuOpen} onOpenChange={setUserMenuOpen} />
       </div>
     </header>

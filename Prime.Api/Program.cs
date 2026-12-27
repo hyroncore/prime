@@ -119,7 +119,10 @@ builder.Services.AddScoped<ActiveUserValidator>();
 builder.Services.AddScoped<DatabaseBackupService>();
 builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 builder.Services.AddHostedService<ArchivalService>();
-builder.Services.AddHostedService<NotificationScheduler>();
+if (builder.Configuration.GetValue("Notifications:Enabled", false))
+{
+    builder.Services.AddHostedService<NotificationScheduler>();
+}
 
 var app = builder.Build();
 

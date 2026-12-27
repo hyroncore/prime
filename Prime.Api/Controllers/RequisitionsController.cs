@@ -16,11 +16,13 @@ public class RequisitionsController : ControllerBase
 {
     private readonly PrimeDbContext _db;
     private readonly IWebHostEnvironment _env;
+    private readonly bool _notificationsEnabled;
 
-    public RequisitionsController(PrimeDbContext db, IWebHostEnvironment env)
+    public RequisitionsController(PrimeDbContext db, IWebHostEnvironment env, IConfiguration config)
     {
         _db = db;
         _env = env;
+        _notificationsEnabled = config.GetValue("Notifications:Enabled", false);
     }
 
     [HttpGet]
@@ -757,6 +759,8 @@ public class RequisitionsController : ControllerBase
         string title,
         string message)
     {
+        if (!_notificationsEnabled) return;
+
         var recipientIds = new HashSet<int>();
         if (requisition.CreatedById is > 0) recipientIds.Add(requisition.CreatedById.Value);
         if (requisition.CreatedBy?.ManagerId is > 0) recipientIds.Add(requisition.CreatedBy.ManagerId.Value);

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.FileProviders;
 using Prime.Api.Controllers;
 using Prime.Api.Data;
@@ -51,7 +52,10 @@ public sealed class RequisitionsControllerTests : IDisposable
                 IsActive = true,
             });
         _db.SaveChanges();
-        _controller = new RequisitionsController(_db, new FakeEnvironment(_contentRoot));
+        _controller = new RequisitionsController(
+            _db,
+            new FakeEnvironment(_contentRoot),
+            new ConfigurationBuilder().Build());
         SetCurrentUser(1, UserRoles.User);
     }
 
@@ -356,6 +360,22 @@ public sealed class RequisitionsControllerTests : IDisposable
             new[] { draft.Id, approvedResponse.Id }.OrderBy(id => id),
             page.Items.Select(item => item.Id).OrderBy(id => id));
         Assert.DoesNotContain(page.Items, item => item.Id == waitingForClient.Id);
+    }
+
+    [Fact]
+    public async Task WorkflowActions_DoNotCreateNotificationsWhenDisabledByDefault()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+
+        await _controller.SubmitForReview(
+            requisition.Id,
+            new SubmitForReviewRequest("Ready for manager review"));
+        SetCurrentUser(2, UserRoles.Manager);
+        await _controller.ReviewAction(
+            requisition.Id,
+            new ReviewActionRequest("approve", "Approved"));
+
+        Assert.Equal(0, await _db.Notifications.CountAsync());
     }
 
     [Fact]

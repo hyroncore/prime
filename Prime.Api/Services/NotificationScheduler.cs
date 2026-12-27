@@ -23,6 +23,8 @@ public class NotificationScheduler : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (!_config.GetValue("Notifications:Enabled", false)) return;
+
         await RunOnceAsync(stoppingToken);
 
         var intervalMinutes = _config.GetValue("Notifications:CheckIntervalMinutes", 10);
@@ -37,6 +39,8 @@ public class NotificationScheduler : BackgroundService
 
     internal async Task RunOnceAsync(CancellationToken ct = default)
     {
+        if (!_config.GetValue("Notifications:Enabled", false)) return;
+
         try
         {
             using var scope = _scopeFactory.CreateScope();

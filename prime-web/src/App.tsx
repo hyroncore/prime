@@ -9,7 +9,6 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { LoginPage } from '@/pages/LoginPage'
-import { useAppStore } from '@/store/useAppStore'
 import { useAuthStore } from '@/store/useAuthStore'
 import { applyTheme, useSettingsStore } from '@/store/useSettingsStore'
 
@@ -22,7 +21,6 @@ const NewRequisitionPage = lazy(() => import('@/pages/NewRequisitionPage').then(
 const RequisitionDetailPage = lazy(() => import('@/pages/RequisitionDetailPage').then(m => ({ default: m.RequisitionDetailPage })))
 const RequisitionEditPage = lazy(() => import('@/pages/RequisitionEditPage').then(m => ({ default: m.RequisitionEditPage })))
 const RequisitionPrintPage = lazy(() => import('@/pages/RequisitionPrintPage').then(m => ({ default: m.RequisitionPrintPage })))
-const NotificationsPage = lazy(() => import('@/pages/NotificationsPage').then(m => ({ default: m.NotificationsPage })))
 const ClientsPage = lazy(() => import('@/pages/ClientsPage').then(m => ({ default: m.ClientsPage })))
 const NewClientPage = lazy(() => import('@/pages/clients/NewClientPage').then(m => ({ default: m.NewClientPage })))
 const UsersPage = lazy(() => import('@/pages/UsersPage').then(m => ({ default: m.UsersPage })))
@@ -103,23 +101,6 @@ function RequireManager({ children }: { children: React.ReactNode }) {
   return <>{children}</>
 }
 
-function NotificationsPoller() {
-  const fetchNotifications = useAppStore((s) => s.fetchNotifications)
-
-  useEffect(() => {
-    void fetchNotifications()
-    const interval = setInterval(() => void fetchNotifications(), 60_000)
-    const onFocus = () => void fetchNotifications()
-    window.addEventListener('focus', onFocus)
-    return () => {
-      clearInterval(interval)
-      window.removeEventListener('focus', onFocus)
-    }
-  }, [fetchNotifications])
-
-  return null
-}
-
 export default function App() {
   return (
     <div dir="rtl" className="min-h-screen bg-background text-foreground print:bg-white print:text-black">
@@ -142,7 +123,6 @@ export default function App() {
                 <Route path="/requisitions/:id" element={<Suspense fallback={<PageSkeleton />}> <RequisitionDetailPage /> </Suspense>} />
                 <Route path="/requisitions/:id/edit" element={<Suspense fallback={<PageSkeleton />}> <RequisitionEditPage /> </Suspense>} />
                 <Route path="/requisitions/:id/print" element={<Suspense fallback={<PageSkeleton />}> <RequisitionPrintPage /> </Suspense>} />
-                <Route path="/notifications" element={<Suspense fallback={<PageSkeleton />}> <NotificationsPage /> </Suspense>} />
                 <Route path="/clients" element={<Suspense fallback={<PageSkeleton />}> <ClientsPage /> </Suspense>} />
                 <Route
                   path="/clients/new"
@@ -193,7 +173,6 @@ export default function App() {
             <ClientFormDialog />
             <PlantFormDialog />
             <RequisitionDrawer />
-            <NotificationsPoller />
             <Toaster />
           </SidebarProvider>
         </TooltipProvider>
