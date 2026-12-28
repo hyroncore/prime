@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
+using Prime.Api.Services;
 using System.Security.Claims;
 
 namespace Prime.Api.Controllers;
@@ -45,6 +46,7 @@ public class ClientsController : ControllerBase
             })
             .ToDictionaryAsync(count => count.ClientId);
 
+        var isAdmin = User.IsInRole(UserRoles.Admin);
         var result = clients.Select(c =>
         {
             requisitionCounts.TryGetValue(c.Id, out var counts);
@@ -62,8 +64,8 @@ public class ClientsController : ControllerBase
                     .ThenBy(p => p.Code)
                     .Select(p => new PlantDto(p.Id, p.ClientId, c.Name, p.Name, p.Code))
                     .ToList(),
-                counts?.Open ?? 0,
-                counts?.Won ?? 0);
+                isAdmin ? 0 : counts?.Open ?? 0,
+                isAdmin ? 0 : counts?.Won ?? 0);
         }).ToList();
 
         return Ok(result);

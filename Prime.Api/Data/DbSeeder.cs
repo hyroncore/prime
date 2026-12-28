@@ -166,7 +166,7 @@ public static class DbSeeder
         var defaults = new Dictionary<string, string[]>
         {
             ["Admin"] = new[] { "admin:manage_system" },
-            ["Manager"] = new[] { "req:create", "req:edit", "req:delete", "req:review_action" },
+            ["Manager"] = new[] { "req:create", "req:edit", "req:delete", "req:review_action", "req:submit_review", "req:request_submit" },
             ["User"] = new[] { "req:create", "req:edit", "req:delete", "req:submit_review", "req:request_submit" }
         };
 
@@ -181,7 +181,10 @@ public static class DbSeeder
                 {
                     db.RolePermissions.Add(new RolePermission { Role = role, PermissionId = perm.Id, IsGranted = true });
                 }
-                else if (role == UserRoles.User && permKey == "req:delete" && !existing.IsGranted)
+                else if (!existing.IsGranted &&
+                    ((role == UserRoles.User && permKey == "req:delete") ||
+                     (role == UserRoles.Manager &&
+                      (permKey == "req:submit_review" || permKey == "req:request_submit"))))
                 {
                     existing.IsGranted = true;
                 }

@@ -113,6 +113,38 @@ public class DbSeederTests : IDisposable
         Assert.Contains("req:edit", managerPermissions);
         Assert.Contains("req:delete", managerPermissions);
         Assert.Contains("req:review_action", managerPermissions);
+        Assert.Contains("req:submit_review", managerPermissions);
+        Assert.Contains("req:request_submit", managerPermissions);
+    }
+
+    [Fact]
+    public async Task Seed_ExistingDatabaseAddsManagerSubmitPermissions()
+    {
+        DbSeeder.Seed(_db);
+        var submitReview = _db.Permissions.Single(p => p.Key == "req:submit_review");
+        var requestSubmit = _db.Permissions.Single(p => p.Key == "req:request_submit");
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(rp =>
+            rp.Role == UserRoles.Manager &&
+            (rp.PermissionId == submitReview.Id || rp.PermissionId == requestSubmit.Id)));
+        _db.RolePermissions.Add(new RolePermission
+        {
+            Role = UserRoles.Manager,
+            PermissionId = submitReview.Id,
+            IsGranted = false,
+        });
+        _db.SaveChanges();
+
+        DbSeeder.Seed(_db);
+
+        var managerPermissions = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.Manager && rp.IsGranted)
+            .Select(rp => rp.Permission!.Key)
+            .ToList();
+        Assert.Contains("req:submit_review", managerPermissions);
+        Assert.Contains("req:request_submit", managerPermissions);
+        Assert.True(_db.RolePermissions.Single(rp =>
+            rp.Role == UserRoles.Manager &&
+            rp.PermissionId == submitReview.Id).IsGranted);
     }
 
     [Fact]
@@ -261,12 +293,17 @@ public class DbSeederTests : IDisposable
         _db.Users.AddRange(manager, deniedManager);
         _db.SaveChanges();
 
-        var managerWriteKeys = new[] { "req:create", "req:edit", "req:delete" };
+        var managerWriteKeys = new[]
+        {
+            "req:create", "req:edit", "req:delete", "req:submit_review", "req:request_submit"
+        };
         var oldManagerGrants = _db.RolePermissions
             .Where(rp => rp.Role == UserRoles.Manager &&
                 (rp.Permission!.Key == "req:create" ||
                  rp.Permission.Key == "req:edit" ||
-                 rp.Permission.Key == "req:delete"))
+                 rp.Permission.Key == "req:delete" ||
+                 rp.Permission.Key == "req:submit_review" ||
+                 rp.Permission.Key == "req:request_submit"))
             .ToList();
         _db.RolePermissions.RemoveRange(oldManagerGrants);
 
@@ -296,11 +333,15 @@ public class DbSeederTests : IDisposable
         Assert.Contains("req:create", managerPermissions);
         Assert.Contains("req:edit", managerPermissions);
         Assert.Contains("req:delete", managerPermissions);
+        Assert.Contains("req:submit_review", managerPermissions);
+        Assert.Contains("req:request_submit", managerPermissions);
 
         var deniedPermissions = await permissionService.GetEffectivePermissionsAsync(deniedManager.Id);
         Assert.DoesNotContain("req:create", deniedPermissions);
         Assert.Contains("req:edit", deniedPermissions);
         Assert.Contains("req:delete", deniedPermissions);
+        Assert.Contains("req:submit_review", deniedPermissions);
+        Assert.Contains("req:request_submit", deniedPermissions);
     }
 
     [Fact]

@@ -107,10 +107,67 @@ public sealed class AdminControllerTests : IDisposable
             Assert.IsType<OkObjectResult>(result.Result).Value);
         Assert.Equal(1, health.TableCounts.Users);
         Assert.Equal(1, health.TableCounts.ActiveUsers);
-        Assert.Equal(1, health.TableCounts.RequisitionSequences);
+        Assert.Equal(0, health.TableCounts.RequisitionSequences);
         Assert.Equal(1, health.TableCounts.RolePermissions);
         Assert.Equal(1, health.TableCounts.UserPermissions);
         Assert.Equal(1, health.TableCounts.BackupRecords);
+    }
+
+    [Fact]
+    public async Task GetSystemHealth_DoesNotExposeRequisitionDerivedCounts()
+    {
+        var client = new Client { Name = "Client", Code = "CL" };
+        var plant = new Plant { Name = "Plant", Code = "PL", Client = client };
+        client.Plants.Add(plant);
+        _db.Clients.Add(client);
+        await _db.SaveChangesAsync();
+        var requisition = new PurchaseRequisition
+        {
+            Identifier = "PL-03-00001",
+            ExternalRef = "REF-1",
+            PlantId = plant.Id,
+            SectorCode = "03",
+            Title = "Requisition",
+            DueDate = DateTime.UtcNow.AddDays(5),
+        };
+        _db.PurchaseRequisitions.Add(requisition);
+        await _db.SaveChangesAsync();
+        _db.RequisitionAttachments.Add(new RequisitionAttachment
+        {
+            RequisitionId = requisition.Id,
+            FileName = "file.pdf",
+            StoredFileName = "stored.pdf",
+            ContentType = "application/pdf",
+            SizeBytes = 10,
+        });
+        _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
+        {
+            RequisitionId = requisition.Id,
+            Action = "Created",
+            CreatedAt = DateTime.UtcNow,
+        });
+        _db.ClientResponseRounds.Add(new ClientResponseRound
+        {
+            RequisitionId = requisition.Id,
+            Status = nameof(ClientResponseStatus.Pending),
+            SubmittedAt = DateTime.UtcNow,
+        });
+        _db.RequisitionSequences.Add(new RequisitionSequence
+        {
+            SectorCode = "PL",
+            CurrentValue = 1,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.GetSystemHealth();
+
+        var health = Assert.IsType<SystemHealthDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(0, health.TableCounts.Requisitions);
+        Assert.Equal(0, health.TableCounts.Attachments);
+        Assert.Equal(0, health.TableCounts.AuditLogs);
+        Assert.Equal(0, health.TableCounts.ClientResponseRounds);
+        Assert.Equal(0, health.TableCounts.RequisitionSequences);
     }
 
     [Fact]

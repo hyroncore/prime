@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
+using Prime.Api.Services;
 
 namespace Prime.Api.Controllers;
 
@@ -53,11 +54,12 @@ public class PlantsController : ControllerBase
             })
             .ToDictionaryAsync(count => count.PlantId);
 
+        var isAdmin = User.IsInRole(UserRoles.Admin);
         var result = plants.Select(p =>
         {
             requisitionCounts.TryGetValue(p.Id, out var counts);
-            var wonCount = counts?.Won ?? 0;
-            var lostCount = counts?.Lost ?? 0;
+            var wonCount = isAdmin ? 0 : counts?.Won ?? 0;
+            var lostCount = isAdmin ? 0 : counts?.Lost ?? 0;
             var decided = wonCount + lostCount;
 
             return new PlantDetailDto(
@@ -68,11 +70,11 @@ public class PlantsController : ControllerBase
                 p.Client?.Name ?? "—",
                 p.Client?.PrimaryContactName,
                 p.Client?.PrimaryContactPhone,
-                counts?.Open ?? 0,
-                counts?.Total ?? 0,
+                isAdmin ? 0 : counts?.Open ?? 0,
+                isAdmin ? 0 : counts?.Total ?? 0,
                 wonCount,
                 lostCount,
-                decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1));
+                isAdmin ? 0 : decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1));
         }).ToList();
 
         return Ok(result);
@@ -111,8 +113,9 @@ public class PlantsController : ControllerBase
             })
             .FirstOrDefaultAsync();
 
-        var wonCount = counts?.Won ?? 0;
-        var lostCount = counts?.Lost ?? 0;
+        var isAdmin = User.IsInRole(UserRoles.Admin);
+        var wonCount = isAdmin ? 0 : counts?.Won ?? 0;
+        var lostCount = isAdmin ? 0 : counts?.Lost ?? 0;
         var decided = wonCount + lostCount;
 
         return Ok(new PlantDetailDto(
@@ -123,11 +126,11 @@ public class PlantsController : ControllerBase
             p.Client?.Name ?? "—",
             p.Client?.PrimaryContactName,
             p.Client?.PrimaryContactPhone,
-            counts?.Open ?? 0,
-            counts?.Total ?? 0,
+            isAdmin ? 0 : counts?.Open ?? 0,
+            isAdmin ? 0 : counts?.Total ?? 0,
             wonCount,
             lostCount,
-            decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1)));
+            isAdmin ? 0 : decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1)));
     }
 
     [Authorize(Roles = "Admin")]

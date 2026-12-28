@@ -69,6 +69,28 @@ public class NotificationsTests : IDisposable
         return requisition;
     }
 
+    private async Task<PurchaseRequisition> SeedOwnerRequisitionAsync()
+    {
+        if (!await _db.Users.AnyAsync(user => user.Id == 1))
+        {
+            _db.Users.Add(new AppUser
+            {
+                Id = 1,
+                Username = "owner",
+                DisplayName = "Owner",
+                Role = UserRoles.User,
+                PasswordHash = "dummy",
+                IsActive = true,
+                CreatedAt = Now,
+            });
+        }
+        var requisition = await SeedOpenRequisitionAsync(Now.Date.AddDays(-1));
+        requisition.CreatedById = 1;
+        await _db.SaveChangesAsync();
+        SetRole(UserRoles.User, 1);
+        return requisition;
+    }
+
     private static NotificationsListDto List(ActionResult<NotificationsListDto> result)
     {
         var objectResult = Assert.IsAssignableFrom<ObjectResult>(result.Result);
@@ -134,7 +156,7 @@ public class NotificationsTests : IDisposable
     [Fact]
     public async Task List_ReturnsUnreadCount()
     {
-        await SeedOpenRequisitionAsync(Now.Date.AddDays(-1));
+        await SeedOwnerRequisitionAsync();
         var engine = new NotificationEngine(7, 30, 7);
         await engine.RunAsync(_db, Now);
 
@@ -150,7 +172,7 @@ public class NotificationsTests : IDisposable
     [Fact]
     public async Task MarkRead_DecrementsUnread()
     {
-        await SeedOpenRequisitionAsync(Now.Date.AddDays(-1));
+        await SeedOwnerRequisitionAsync();
         var engine = new NotificationEngine(7, 30, 7);
         await engine.RunAsync(_db, Now);
 
@@ -167,7 +189,7 @@ public class NotificationsTests : IDisposable
     [Fact]
     public async Task ReadAll_MarksEverythingRead()
     {
-        await SeedOpenRequisitionAsync(Now.Date.AddDays(-1));
+        await SeedOwnerRequisitionAsync();
         var engine = new NotificationEngine(7, 30, 7);
         await engine.RunAsync(_db, Now);
 
@@ -353,7 +375,17 @@ public class NotificationsTests : IDisposable
 
         SetRole(UserRoles.Admin, 1);
         var adminList = List(await _controller.List());
-        Assert.Equal(3, adminList.Items.Count);
+        Assert.Empty(adminList.Items);
+        Assert.Equal(0, adminList.UnreadCount);
+        Assert.IsType<ForbidResult>(await _controller.MarkRead(notificationB.Id));
+        await _controller.MarkAllRead();
+        var unreadAfterAdmin = await _db.Notifications
+            .AsNoTracking()
+            .Where(notification => notification.ReadAt == null)
+            .Select(notification => notification.Id)
+            .ToListAsync();
+        Assert.Contains(notificationB.Id, unreadAfterAdmin);
+        Assert.Contains(unownedNotification.Id, unreadAfterAdmin);
     }
 
     [Fact]

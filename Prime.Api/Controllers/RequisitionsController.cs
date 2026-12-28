@@ -813,7 +813,8 @@ public class RequisitionsController : ControllerBase
         requisition.CreatedBy?.ManagerId == GetCurrentUserId();
 
     private bool CanManageRequisition(PurchaseRequisition requisition) =>
-        User.IsInRole(UserRoles.Manager) && IsResponsibleManager(requisition);
+        User.IsInRole(UserRoles.Manager) &&
+        (IsResponsibleManager(requisition) || IsAssignedEmployee(requisition));
 
     private int GetCurrentUserId()
     {

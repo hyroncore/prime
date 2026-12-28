@@ -603,6 +603,51 @@ public sealed class RequisitionsControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task ManagerCanCreateSubmitAndReviewOwnRequisition()
+    {
+        var plantId = await SeedPlantAsync();
+        SetCurrentUser(2, UserRoles.Manager);
+
+        var created = await _controller.Create(new CreateRequisitionRequest(
+            "MGR-REF", plantId, "03", "Manager request", DateTime.UtcNow.AddDays(5), null));
+        var requisition = Dto(created);
+        Assert.Equal(2, requisition.CreatedById);
+
+        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
+        var list = Assert.IsType<PagedResultDto<RequisitionDto>>(
+            Assert.IsType<OkObjectResult>((await _controller.List()).Result).Value);
+        Assert.Contains(list.Items, item => item.Id == requisition.Id);
+
+        var submitted = await _controller.SubmitForReview(
+            requisition.Id,
+            new SubmitForReviewRequest("Manager submitted own draft"));
+        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(submitted).WorkflowStatus);
+
+        var approved = await _controller.ReviewAction(
+            requisition.Id,
+            new ReviewActionRequest("approve", "Self review approved"));
+        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(approved).WorkflowStatus);
+
+        var toClient = await _controller.SubmitToClient(
+            requisition.Id,
+            new RequestSubmitRequest("Sent to client by manager"));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(toClient).WorkflowStatus);
+
+        var recorded = await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "Approved by client"));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(recorded).WorkflowStatus);
+
+        var completed = await _controller.Complete(
+            requisition.Id,
+            new RequestSubmitRequest("Completed by manager"));
+        Assert.Equal(nameof(RequestStatus.Completed), Dto(completed).RequestStatus);
+    }
+
+    [Fact]
     public async Task OnlyResponsibleManagerCanReviewTheAssignedRequest()
     {
         var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);

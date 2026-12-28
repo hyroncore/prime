@@ -439,7 +439,8 @@ public class DashboardController : ControllerBase
             var teamUserIds = teamUsers.Select(u => u.Id).ToList();
 
             var requisitionsQuery = _db.PurchaseRequisitions
-                .Where(r => r.CreatedById.HasValue && teamUserIds.Contains(r.CreatedById.Value));
+                .Where(r => r.CreatedById == userId ||
+                    (r.CreatedById.HasValue && teamUserIds.Contains(r.CreatedById.Value)));
 
             var teamRows = await requisitionsQuery
                 .Select(r => new
@@ -554,7 +555,8 @@ public class DashboardController : ControllerBase
         {
             var managerId = GetCurrentUserId();
             var query = _db.PurchaseRequisitions
-                .Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
+                .Where(r => r.CreatedById == managerId ||
+                    (r.CreatedBy != null && r.CreatedBy.ManagerId == managerId));
 
             var reviewCount = await query
                 .Where(r =>

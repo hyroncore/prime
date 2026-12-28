@@ -83,6 +83,16 @@ public class AdminController : ControllerBase
             """)
             .SingleAsync();
 
+        // Admin must not see requisition-derived counts; backup export is unaffected.
+        tableCounts = tableCounts with
+        {
+            Requisitions = 0,
+            AuditLogs = 0,
+            Attachments = 0,
+            ClientResponseRounds = 0,
+            RequisitionSequences = 0,
+        };
+
         // Determine health status
         var status = dbHealthy
             ? (latencyMs > 200 ? "متدهور" : "سليم")

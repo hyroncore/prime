@@ -97,7 +97,7 @@ public class NotificationsController : ControllerBase
         var user = ControllerContext.HttpContext?.User;
         if (user?.IsInRole(UserRoles.Admin) == true)
         {
-            return query;
+            return query.Where(n => false);
         }
 
         if (!int.TryParse(user?.FindFirstValue(ClaimTypes.NameIdentifier), out var userId))
@@ -160,7 +160,7 @@ public class NotificationsController : ControllerBase
         var user = ControllerContext.HttpContext?.User;
         if (user?.IsInRole(UserRoles.Admin) == true)
         {
-            return true;
+            return false;
         }
 
         if (notification.RecipientUserId.HasValue)

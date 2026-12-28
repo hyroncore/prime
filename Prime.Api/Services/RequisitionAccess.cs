@@ -17,7 +17,9 @@ public static class RequisitionAccess
         if (user.IsInRole(UserRoles.Manager))
         {
             var managerId = GetCurrentUserId(user);
-            return query.Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
+            return query.Where(r =>
+                r.CreatedById == managerId ||
+                (r.CreatedBy != null && r.CreatedBy.ManagerId == managerId));
         }
 
         if (user.IsInRole(UserRoles.User))
@@ -35,7 +37,9 @@ public static class RequisitionAccess
 
         if (user.IsInRole(UserRoles.Manager))
         {
-            return requisition.CreatedBy?.ManagerId == GetCurrentUserId(user);
+            var managerId = GetCurrentUserId(user);
+            return requisition.CreatedById == managerId ||
+                requisition.CreatedBy?.ManagerId == managerId;
         }
 
         if (user.IsInRole(UserRoles.User))

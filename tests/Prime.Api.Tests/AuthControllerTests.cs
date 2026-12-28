@@ -260,6 +260,38 @@ public class AuthControllerTests : IDisposable
         Assert.Equal(UserRoles.Admin, principal.FindFirstValue(ClaimTypes.Role));
     }
 
+    [Fact]
+    public void Token_ManagerIncludesSubmitAndRequestSubmitPermissions()
+    {
+        var user = new AppUser
+        {
+            Id = 43,
+            Username = "manager",
+            Role = UserRoles.Manager
+        };
+        var token = _tokens.CreateToken(user);
+
+        var handler = new JwtSecurityTokenHandler();
+        var parameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = "Prime.Api",
+            ValidateAudience = true,
+            ValidAudience = "Prime.Web",
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(TestKey)),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromMinutes(1),
+        };
+
+        var principal = handler.ValidateToken(token, parameters, out _);
+        var permissions = principal.FindAll("permission").Select(claim => claim.Value).ToList();
+
+        Assert.Contains("req:submit_review", permissions);
+        Assert.Contains("req:request_submit", permissions);
+        Assert.Contains("req:review_action", permissions);
+    }
+
     private void SetPrincipal(AppUser user)
     {
         var claims = new List<Claim>

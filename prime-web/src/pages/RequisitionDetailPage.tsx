@@ -399,7 +399,7 @@ export function RequisitionDetailPage() {
   const isOwner = detail.createdById === currentUserId
   const isResponsibleManager = detail.responsibleManagerId === currentUserId
   const isActive = detail.requestStatus === 'Active'
-  const isManagerReviewer = role === 'Manager' && isResponsibleManager
+  const isManagerReviewer = role === 'Manager' && (isResponsibleManager || isOwner)
   const clientResponseRounds = detail.clientResponses ?? []
   const requisitionAttachments = (detail.attachments ?? []).filter(
     (attachment) => attachment.clientResponseRoundId == null,
@@ -411,19 +411,20 @@ export function RequisitionDetailPage() {
     latestResponse?.status === 'ChangesRequested' ||
     detail.auditLogs?.some((log) => log.action === 'ReviewChangesRequired') === true
   const currentWorkflowIndex = WORKFLOW_STAGES.indexOf(detail.workflowStatus)
-  const canSubmitInitialReview = role === 'User' && isOwner && isActive && detail.workflowStatus === 'Draft'
+  const canSubmitAsOwner = (role === 'User' || role === 'Manager') && isOwner
+  const canSubmitInitialReview = canSubmitAsOwner && isActive && detail.workflowStatus === 'Draft'
   const canReview = isManagerReviewer && isActive && detail.workflowStatus === 'InReview'
   const canSubmitToClient =
-    role === 'User' && isOwner && isActive && detail.workflowStatus === 'InProgress' &&
+    canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
     clientResponseRounds.length === 0 && !hasRequestedChanges
   const canSubmitRevisedWork =
-    role === 'User' && isOwner && isActive && detail.workflowStatus === 'InProgress' &&
+    canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
     hasRequestedChanges
   const canRecordResponse =
-    role === 'User' && isOwner && isActive && detail.workflowStatus === 'SentToClient' &&
+    canSubmitAsOwner && isActive && detail.workflowStatus === 'SentToClient' &&
     latestResponse?.status === 'Pending'
   const canComplete =
-    role === 'User' && isOwner && isActive && detail.workflowStatus === 'SentToClient' &&
+    canSubmitAsOwner && isActive && detail.workflowStatus === 'SentToClient' &&
     (latestResponse?.status === 'Approved' || latestResponse?.status === 'Rejected')
   const canCancel = role === 'Manager' && isResponsibleManager && isActive
   const canEdit =
@@ -646,7 +647,7 @@ export function RequisitionDetailPage() {
                       ))}
                     </ul>
                   )}
-                  {isOwner && role === 'User' && responseAttachmentRoundId === response.id && responseFiles.length > 0 && (
+                  {canSubmitAsOwner && responseAttachmentRoundId === response.id && responseFiles.length > 0 && (
                     <div role="alert" className="mt-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
                       <p className="text-sm text-destructive">
                         تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
