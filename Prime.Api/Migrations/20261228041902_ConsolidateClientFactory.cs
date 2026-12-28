@@ -35,6 +35,14 @@ namespace Prime.Api.Migrations
                 name: "FK_PurchaseRequisitions_Plants_PlantId",
                 table: "PurchaseRequisitions");
 
+            migrationBuilder.DropIndex(
+                name: "IX_Clients_Code",
+                table: "Clients");
+
+            migrationBuilder.DropColumn(
+                name: "Code",
+                table: "Clients");
+
             // Convert each plant into a client (factory) owned by its old company.
             // Old companies that have plants are removed after their plants are copied.
             // Old companies without plants are kept as clients so no data is lost.
@@ -119,6 +127,9 @@ namespace Prime.Api.Migrations
                         WHERE NOT EXISTS (
                             SELECT 1 FROM "Plants" p WHERE p."ClientId" = c."Id"
                         )
+                        AND NOT EXISTS (
+                            SELECT 1 FROM "_PlantClientMap" m WHERE m."ClientId" = c."Id"
+                        )
                         ORDER BY c."Id"
                     LOOP
                         candidate := company_rec."Name";
@@ -159,14 +170,6 @@ namespace Prime.Api.Migrations
 
             migrationBuilder.DropTable(
                 name: "Plants");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Clients_Code",
-                table: "Clients");
-
-            migrationBuilder.DropColumn(
-                name: "Code",
-                table: "Clients");
 
             migrationBuilder.DropColumn(
                 name: "Type",

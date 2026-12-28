@@ -8,6 +8,10 @@ ALTER TABLE "Clients" ADD "IsActive" boolean NOT NULL DEFAULT TRUE;
 
 ALTER TABLE "PurchaseRequisitions" DROP CONSTRAINT "FK_PurchaseRequisitions_Plants_PlantId";
 
+DROP INDEX "IX_Clients_Code";
+
+ALTER TABLE "Clients" DROP COLUMN "Code";
+
 ALTER TABLE "Clients" ALTER COLUMN "CompanyName" DROP DEFAULT;
 
 CREATE TEMP TABLE "_PlantClientMap" (
@@ -87,6 +91,9 @@ BEGIN
         WHERE NOT EXISTS (
             SELECT 1 FROM "Plants" p WHERE p."ClientId" = c."Id"
         )
+        AND NOT EXISTS (
+            SELECT 1 FROM "_PlantClientMap" m WHERE m."ClientId" = c."Id"
+        )
         ORDER BY c."Id"
     LOOP
         candidate := company_rec."Name";
@@ -125,10 +132,6 @@ DROP TABLE "_PlantClientMap";
 DROP TABLE "_ConvertedCompanies";
 
 DROP TABLE "Plants";
-
-DROP INDEX "IX_Clients_Code";
-
-ALTER TABLE "Clients" DROP COLUMN "Code";
 
 ALTER TABLE "Clients" DROP COLUMN "Type";
 
