@@ -38,7 +38,7 @@ import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store/useAppStore'
 
 interface FormValues {
-  plantId: string
+  clientId: string
   sectorCode: string
   externalRef: string
   title: string
@@ -60,11 +60,12 @@ const dateFieldClassName =
 
 export function NewRequisitionPage() {
   const navigate = useNavigate()
-  const plants = useAppStore((s) => s.plants)
+  const clients = useAppStore((s) => s.clients)
   const sectors = useAppStore((s) => s.sectors)
-  const fetchPlants = useAppStore((s) => s.fetchPlants)
+  const fetchClients = useAppStore((s) => s.fetchClients)
   const createRequisition = useAppStore((s) => s.createRequisition)
   const openDrawer = useAppStore((s) => s.openDrawer)
+  const activeClients = clients.filter((client) => client.isActive)
 
   const [submitting, setSubmitting] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
@@ -75,12 +76,12 @@ export function NewRequisitionPage() {
   const { toast } = useToast()
 
   useEffect(() => {
-    if (plants.length === 0) {
-      void fetchPlants().catch((error: unknown) =>
-        setOptionsError(error instanceof Error ? error.message : 'تعذر تحميل قائمة المصانع.'),
+    if (clients.length === 0) {
+      void fetchClients().catch((error: unknown) =>
+        setOptionsError(error instanceof Error ? error.message : 'تعذر تحميل قائمة العملاء.'),
       )
     }
-  }, [fetchPlants, plants.length])
+  }, [fetchClients, clients.length])
 
   const handleFiles = (files: File[]) => {
     const errors: string[] = []
@@ -104,7 +105,7 @@ export function NewRequisitionPage() {
     mode: 'onSubmit',
     reValidateMode: 'onChange',
     defaultValues: {
-      plantId: '',
+      clientId: '',
       sectorCode: '',
       externalRef: '',
       title: '',
@@ -120,7 +121,7 @@ export function NewRequisitionPage() {
     setServerError(null)
     try {
       const created = await createRequisition({
-        plantId: Number(values.plantId),
+        clientId: Number(values.clientId),
         sectorCode: values.sectorCode,
         externalRef: values.externalRef.trim(),
         title: values.title.trim(),
@@ -184,8 +185,8 @@ export function NewRequisitionPage() {
             variant="outline"
             onClick={() => {
               setOptionsError(null)
-              void fetchPlants().catch((error: unknown) =>
-                setOptionsError(error instanceof Error ? error.message : 'تعذر تحميل قائمة المصانع.'),
+              void fetchClients().catch((error: unknown) =>
+                setOptionsError(error instanceof Error ? error.message : 'تعذر تحميل قائمة العملاء.'),
               )
             }}
           >
@@ -211,17 +212,17 @@ export function NewRequisitionPage() {
               <CardContent className="grid grid-cols-1 items-start gap-6 border-t pt-5 sm:grid-cols-2">
                 <FormField
                   control={form.control}
-                  name="plantId"
-                  rules={{ required: 'يرجى اختيار المصنع' }}
+                  name="clientId"
+                  rules={{ required: 'يرجى اختيار العميل' }}
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>
-                        المصنع<RequiredMark />
+                        العميل<RequiredMark />
                       </FormLabel>
-                      {plants.length === 0 ? (
+                      {activeClients.length === 0 ? (
                         <div className="space-y-2">
                           <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                            لا توجد مصانع — أضف عميلاً من صفحة العملاء أولاً.
+                            لا يوجد عملاء نشطون — أضف عميلاً من صفحة العملاء أولاً.
                           </p>
                           <Button
                             type="button"
@@ -237,26 +238,29 @@ export function NewRequisitionPage() {
                           value={field.value}
                           onValueChange={field.onChange}
                           itemToStringLabel={(value) => {
-                            const plant = plants.find((item) => String(item.id) === String(value))
-                            return plant
-                              ? `${plant.plantName} [${plant.shortCode}] - ${plant.clientName}`
+                            const client = activeClients.find((item) => String(item.id) === String(value))
+                            return client
+                              ? `${client.name} — ${client.companyName}`
                               : String(value ?? '')
                           }}
                         >
                           <FormControl>
                             <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
-                              <SelectValue placeholder="اختر المصنع" />
+                              <SelectValue placeholder="اختر العميل" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectPopup>
-                            {plants.map((plant) => (
-                              <SelectItem key={plant.id} value={String(plant.id)}>
-                                {plant.plantName} [{plant.shortCode}] - {plant.clientName}
+                            {activeClients.map((client) => (
+                              <SelectItem key={client.id} value={String(client.id)}>
+                                {client.name} — {client.companyName}
                               </SelectItem>
                             ))}
                           </SelectPopup>
                         </Select>
                       )}
+                      <FormDescription>
+                        لا يظهر في القائمة إلا العملاء النشطون
+                      </FormDescription>
                       <FormMessage />
                     </FormItem>
                   )}

@@ -55,7 +55,7 @@ export function RequisitionPrintPage() {
 
   const cells = [
     { label: 'العميل', value: requisition.clientName },
-    { label: 'المصنع', value: `${requisition.plantName} [${requisition.plantShortCode}]` },
+    { label: 'الجهة', value: requisition.clientCompanyName },
     { label: 'القسم', value: requisition.sectorName },
     { label: 'المرجع الخارجي', value: requisition.externalRef },
     { label: 'تاريخ استلام الطلب', value: formatDate(requisition.receivedAt) },

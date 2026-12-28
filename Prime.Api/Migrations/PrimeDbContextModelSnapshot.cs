@@ -22,38 +22,6 @@ namespace Prime.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("Prime.Api.Models.DatabaseBackupRecord", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<int?>("CreatedById")
-                        .HasColumnType("integer");
-
-                    b.Property<long>("FileSize")
-                        .HasColumnType("bigint");
-
-                    b.Property<string>("Notes")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAt");
-
-                    b.HasIndex("CreatedById");
-
-                    b.ToTable("DatabaseBackupRecords");
-                });
-
             modelBuilder.Entity("Prime.Api.Models.AppUser", b =>
                 {
                     b.Property<int>("Id")
@@ -122,10 +90,9 @@ namespace Prime.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Code")
+                    b.Property<string>("CompanyName")
                         .IsRequired()
-                        .HasMaxLength(50)
-                        .HasColumnType("character varying(50)");
+                        .HasColumnType("text");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -134,6 +101,14 @@ namespace Prime.Api.Migrations
 
                     b.Property<int?>("CreatedByUserId")
                         .HasColumnType("integer");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<string>("Name")
                         .IsRequired()
@@ -145,18 +120,89 @@ namespace Prime.Api.Migrations
                     b.Property<string>("PrimaryContactPhone")
                         .HasColumnType("text");
 
-                    b.Property<string>("Type")
-                        .HasMaxLength(100)
-                        .HasColumnType("character varying(100)");
-
                     b.HasKey("Id");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
 
                     b.HasIndex("CreatedByUserId");
 
+                    b.HasIndex("Name", "CompanyName")
+                        .IsUnique();
+
                     b.ToTable("Clients");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comments")
+                        .HasColumnType("text");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("RequisitionId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResponseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int?>("SubmittedById")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("SubmittedById");
+
+                    b.HasIndex("RequisitionId", "SubmittedAt");
+
+                    b.ToTable("ClientResponseRounds");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.DatabaseBackupRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int?>("CreatedById")
+                        .HasColumnType("integer");
+
+                    b.Property<long>("FileSize")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("CreatedById");
+
+                    b.ToTable("DatabaseBackupRecords");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.Notification", b =>
@@ -245,35 +291,6 @@ namespace Prime.Api.Migrations
                     b.ToTable("Permissions");
                 });
 
-            modelBuilder.Entity("Prime.Api.Models.Plant", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<int>("ClientId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Code")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("ClientId");
-
-                    b.HasIndex("Code")
-                        .IsUnique();
-
-                    b.ToTable("Plants");
-                });
-
             modelBuilder.Entity("Prime.Api.Models.PurchaseRequisition", b =>
                 {
                     b.Property<int>("Id")
@@ -291,8 +308,17 @@ namespace Prime.Api.Migrations
                     b.Property<int?>("ArchivedById")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ClientNotes")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
@@ -331,9 +357,6 @@ namespace Prime.Api.Migrations
                     b.Property<int?>("OutcomeRecordedById")
                         .HasColumnType("integer");
 
-                    b.Property<int>("PlantId")
-                        .HasColumnType("integer");
-
                     b.Property<DateTime?>("ProcessedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -341,21 +364,6 @@ namespace Prime.Api.Migrations
                         .HasColumnType("integer");
 
                     b.Property<DateTime>("ReceivedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("RevisedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<int?>("RevisedById")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("RevisionNotes")
-                        .HasColumnType("text");
-
-                    b.Property<DateTime?>("CancelledAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("RequestStatus")
@@ -367,6 +375,15 @@ namespace Prime.Api.Migrations
                     b.Property<string>("ReviewType")
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("RevisedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RevisedById")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RevisionNotes")
+                        .HasColumnType("text");
 
                     b.Property<string>("SectorCode")
                         .IsRequired()
@@ -397,6 +414,8 @@ namespace Prime.Api.Migrations
 
                     b.HasIndex("ArchivedById");
 
+                    b.HasIndex("ClientId");
+
                     b.HasIndex("CreatedById");
 
                     b.HasIndex("DeclinedById");
@@ -406,15 +425,13 @@ namespace Prime.Api.Migrations
 
                     b.HasIndex("OutcomeRecordedById");
 
-                    b.HasIndex("PlantId");
-
                     b.HasIndex("ProcessedById");
-
-                    b.HasIndex("RequestStatus", "Status");
 
                     b.HasIndex("RevisedById");
 
                     b.HasIndex("SubmittedById");
+
+                    b.HasIndex("RequestStatus", "Status");
 
                     b.ToTable("PurchaseRequisitions");
                 });
@@ -427,12 +444,12 @@ namespace Prime.Api.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<int?>("ClientResponseRoundId")
+                        .HasColumnType("integer");
+
                     b.Property<string>("ContentType")
                         .IsRequired()
                         .HasColumnType("text");
-
-                    b.Property<int?>("ClientResponseRoundId")
-                        .HasColumnType("integer");
 
                     b.Property<string>("FileName")
                         .IsRequired()
@@ -462,49 +479,6 @@ namespace Prime.Api.Migrations
                     b.ToTable("RequisitionAttachments");
                 });
 
-            modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("integer");
-
-                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("Comments")
-                        .HasColumnType("text");
-
-                    b.Property<int?>("RecordedById")
-                        .HasColumnType("integer");
-
-                    b.Property<int>("RequisitionId")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime?>("ResponseDate")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Status")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<DateTime>("SubmittedAt")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("timestamp with time zone")
-                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
-
-                    b.Property<int?>("SubmittedById")
-                        .HasColumnType("integer");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("RecordedById");
-
-                    b.HasIndex("RequisitionId", "SubmittedAt");
-
-                    b.HasIndex("SubmittedById");
-
-                    b.ToTable("ClientResponseRounds");
-                });
-
             modelBuilder.Entity("Prime.Api.Models.RequisitionAuditLog", b =>
                 {
                     b.Property<int>("Id")
@@ -517,6 +491,9 @@ namespace Prime.Api.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int?>("ActorUserId")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("timestamp with time zone")
@@ -524,9 +501,6 @@ namespace Prime.Api.Migrations
 
                     b.Property<string>("Notes")
                         .HasColumnType("text");
-
-                    b.Property<int?>("ActorUserId")
-                        .HasColumnType("integer");
 
                     b.Property<int>("RequisitionId")
                         .HasColumnType("integer");
@@ -638,16 +612,6 @@ namespace Prime.Api.Migrations
                     b.Navigation("Manager");
                 });
 
-            modelBuilder.Entity("Prime.Api.Models.DatabaseBackupRecord", b =>
-                {
-                    b.HasOne("Prime.Api.Models.AppUser", "CreatedBy")
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("CreatedBy");
-                });
-
             modelBuilder.Entity("Prime.Api.Models.Client", b =>
                 {
                     b.HasOne("Prime.Api.Models.AppUser", "CreatedByUser")
@@ -656,120 +620,6 @@ namespace Prime.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedByUser");
-                });
-
-            modelBuilder.Entity("Prime.Api.Models.Notification", b =>
-                {
-                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
-                        .WithMany()
-                        .HasForeignKey("RequisitionId")
-                        .OnDelete(DeleteBehavior.Cascade);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "RecipientUser")
-                        .WithMany()
-                        .HasForeignKey("RecipientUserId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("Requisition");
-
-                    b.Navigation("RecipientUser");
-                });
-
-            modelBuilder.Entity("Prime.Api.Models.Plant", b =>
-                {
-                    b.HasOne("Prime.Api.Models.Client", "Client")
-                        .WithMany("Plants")
-                        .HasForeignKey("ClientId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Client");
-                });
-
-            modelBuilder.Entity("Prime.Api.Models.PurchaseRequisition", b =>
-                {
-                    b.HasOne("Prime.Api.Models.AppUser", "ApprovedBy")
-                        .WithMany()
-                        .HasForeignKey("ApprovedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "ArchivedBy")
-                        .WithMany()
-                        .HasForeignKey("ArchivedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "CreatedBy")
-                        .WithMany()
-                        .HasForeignKey("CreatedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "DeclinedBy")
-                        .WithMany()
-                        .HasForeignKey("DeclinedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "OutcomeRecordedBy")
-                        .WithMany()
-                        .HasForeignKey("OutcomeRecordedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.Plant", "Plant")
-                        .WithMany("Requisitions")
-                        .HasForeignKey("PlantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
-                    b.HasOne("Prime.Api.Models.AppUser", "ProcessedBy")
-                        .WithMany()
-                        .HasForeignKey("ProcessedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "RevisedBy")
-                        .WithMany()
-                        .HasForeignKey("RevisedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.AppUser", "SubmittedBy")
-                        .WithMany()
-                        .HasForeignKey("SubmittedById")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.Navigation("ApprovedBy");
-
-                    b.Navigation("ArchivedBy");
-
-                    b.Navigation("CreatedBy");
-
-                    b.Navigation("DeclinedBy");
-
-                    b.Navigation("OutcomeRecordedBy");
-
-                    b.Navigation("Plant");
-
-                    b.Navigation("ProcessedBy");
-
-                    b.Navigation("RevisedBy");
-
-                    b.Navigation("SubmittedBy");
-
-                });
-
-            modelBuilder.Entity("Prime.Api.Models.RequisitionAttachment", b =>
-                {
-                    b.HasOne("Prime.Api.Models.ClientResponseRound", "ClientResponseRound")
-                        .WithMany("Attachments")
-                        .HasForeignKey("ClientResponseRoundId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
-                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
-                        .WithMany("Attachments")
-                        .HasForeignKey("RequisitionId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("ClientResponseRound");
-
-                    b.Navigation("Requisition");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
@@ -795,8 +645,118 @@ namespace Prime.Api.Migrations
                     b.Navigation("Requisition");
 
                     b.Navigation("SubmittedBy");
+                });
 
-                    b.Navigation("Attachments");
+            modelBuilder.Entity("Prime.Api.Models.DatabaseBackupRecord", b =>
+                {
+                    b.HasOne("Prime.Api.Models.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("CreatedBy");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.Notification", b =>
+                {
+                    b.HasOne("Prime.Api.Models.AppUser", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
+                        .WithMany()
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Cascade);
+
+                    b.Navigation("RecipientUser");
+
+                    b.Navigation("Requisition");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.PurchaseRequisition", b =>
+                {
+                    b.HasOne("Prime.Api.Models.AppUser", "ApprovedBy")
+                        .WithMany()
+                        .HasForeignKey("ApprovedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "ArchivedBy")
+                        .WithMany()
+                        .HasForeignKey("ArchivedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.Client", "Client")
+                        .WithMany("Requisitions")
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Prime.Api.Models.AppUser", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "DeclinedBy")
+                        .WithMany()
+                        .HasForeignKey("DeclinedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "OutcomeRecordedBy")
+                        .WithMany()
+                        .HasForeignKey("OutcomeRecordedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "ProcessedBy")
+                        .WithMany()
+                        .HasForeignKey("ProcessedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "RevisedBy")
+                        .WithMany()
+                        .HasForeignKey("RevisedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.AppUser", "SubmittedBy")
+                        .WithMany()
+                        .HasForeignKey("SubmittedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ApprovedBy");
+
+                    b.Navigation("ArchivedBy");
+
+                    b.Navigation("Client");
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("DeclinedBy");
+
+                    b.Navigation("OutcomeRecordedBy");
+
+                    b.Navigation("ProcessedBy");
+
+                    b.Navigation("RevisedBy");
+
+                    b.Navigation("SubmittedBy");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.RequisitionAttachment", b =>
+                {
+                    b.HasOne("Prime.Api.Models.ClientResponseRound", "ClientResponseRound")
+                        .WithMany("Attachments")
+                        .HasForeignKey("ClientResponseRoundId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
+                        .WithMany("Attachments")
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ClientResponseRound");
+
+                    b.Navigation("Requisition");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.RequisitionAuditLog", b =>
@@ -854,12 +814,12 @@ namespace Prime.Api.Migrations
 
             modelBuilder.Entity("Prime.Api.Models.Client", b =>
                 {
-                    b.Navigation("Plants");
+                    b.Navigation("Requisitions");
                 });
 
-            modelBuilder.Entity("Prime.Api.Models.Plant", b =>
+            modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
                 {
-                    b.Navigation("Requisitions");
+                    b.Navigation("Attachments");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.PurchaseRequisition", b =>

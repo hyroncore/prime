@@ -170,7 +170,7 @@ export function RequisitionsPage() {
 
     const patch: Parameters<typeof setFilter>[0] = {
       search: '',
-      plantId: null,
+      clientId: null,
       sectorCode: null,
       status: null,
       workflowStatus: null,
@@ -472,7 +472,7 @@ export function RequisitionsPage() {
             <Label htmlFor="requisition-search">البحث</Label>
             <Input
               id="requisition-search"
-              placeholder="الرقم أو المرجع أو الموضوع أو العميل"
+              placeholder="الرقم أو المرجع أو الموضوع أو العميل أو الجهة"
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
               className="pointer-coarse:[&_input]:h-11"
@@ -669,10 +669,18 @@ export function RequisitionsPage() {
                       <TableCell>
                         {renderIdentifier(row)}
                       </TableCell>
-                      <TableCell className="max-w-64 whitespace-normal">
-                        <p className="line-clamp-2 break-words font-medium leading-5" title={row.clientName}>
-                          {row.clientName}
-                        </p>
+                      <TableCell className="max-w-64">
+                        <div className="flex min-w-0 flex-col">
+                          <p className="truncate font-medium leading-5" title={row.clientName}>
+                            {row.clientName}
+                          </p>
+                          <p
+                            className="truncate text-xs leading-5 text-muted-foreground"
+                            title={row.clientCompanyName}
+                          >
+                            {row.clientCompanyName}
+                          </p>
+                        </div>
                       </TableCell>
                       {isEmployee ? (
                         <>
@@ -724,9 +732,20 @@ export function RequisitionsPage() {
                         {row.title}
                       </p>
                     )}
-                    <p className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground">
-                      {row.clientName}
-                    </p>
+                    <div className="min-w-0 space-y-0.5">
+                      <p
+                        className="truncate text-xs font-medium leading-5 text-foreground"
+                        title={row.clientName}
+                      >
+                        {row.clientName}
+                      </p>
+                      <p
+                        className="truncate text-xs leading-5 text-muted-foreground"
+                        title={row.clientCompanyName}
+                      >
+                        {row.clientCompanyName}
+                      </p>
+                    </div>
                   </div>
                   <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                     <div className="flex items-center gap-1.5">

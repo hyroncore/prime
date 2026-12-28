@@ -116,16 +116,14 @@ public sealed class AdminControllerTests : IDisposable
     [Fact]
     public async Task GetSystemHealth_DoesNotExposeRequisitionDerivedCounts()
     {
-        var client = new Client { Name = "Client", Code = "CL" };
-        var plant = new Plant { Name = "Plant", Code = "PL", Client = client };
-        client.Plants.Add(plant);
+        var client = new Client { Name = "Plant", CompanyName = "Company" };
         _db.Clients.Add(client);
         await _db.SaveChangesAsync();
         var requisition = new PurchaseRequisition
         {
             Identifier = "PL-03-00001",
             ExternalRef = "REF-1",
-            PlantId = plant.Id,
+            ClientId = client.Id,
             SectorCode = "03",
             Title = "Requisition",
             DueDate = DateTime.UtcNow.AddDays(5),

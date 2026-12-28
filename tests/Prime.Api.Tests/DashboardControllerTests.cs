@@ -17,7 +17,7 @@ public sealed class DashboardControllerTests : IDisposable
     private readonly SqliteConnection _connection;
     private readonly PrimeDbContext _db;
     private readonly DashboardController _controller;
-    private readonly int _plantId;
+    private readonly int _clientId;
 
     public DashboardControllerTests()
     {
@@ -48,13 +48,10 @@ public sealed class DashboardControllerTests : IDisposable
             PasswordHash = "dummy", IsActive = true,
         };
         _db.Users.AddRange(manager, userOne, userTwo, unrelated);
-        var client = new Client { Name = "Test Client" };
+        var client = new Client { Name = "Test Client", CompanyName = "Test Company" };
         _db.Clients.Add(client);
         _db.SaveChanges();
-        var plant = new Plant { Name = "Test Plant", Code = "TP", ClientId = client.Id };
-        _db.Plants.Add(plant);
-        _db.SaveChanges();
-        _plantId = plant.Id;
+        _clientId = client.Id;
 
         _controller = new DashboardController(
             _db,
@@ -114,7 +111,7 @@ public sealed class DashboardControllerTests : IDisposable
     {
         Identifier = identifier,
         ExternalRef = identifier,
-        PlantId = _plantId,
+        ClientId = _clientId,
         SectorCode = "03",
         Title = identifier,
         DueDate = DateTime.UtcNow.AddDays(5),

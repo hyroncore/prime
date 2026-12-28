@@ -11,7 +11,7 @@ public record UrgentRequisitionDto(
     string Identifier,
     string Title,
     string ClientName,
-    string PlantName,
+    string ClientCompanyName,
     DateTime DueDate,
     string Status,
     int DaysLeft,
@@ -28,38 +28,20 @@ public record UserRecentActivityDto(
     DateTime CreatedAt,
     string? ActorDisplayName);
 
-public record PlantDto(
+public record ClientDto(
     int Id,
-    int ClientId,
-    string ClientName,
-    string PlantName,
-    string ShortCode);
-
-public record PlantDetailDto(
-    int Id,
-    string PlantName,
-    string ShortCode,
-    int ClientId,
-    string ClientName,
-    string? ClientContactName,
-    string? ClientContactPhone,
+    string Name,
+    string CompanyName,
+    bool IsActive,
+    string? PrimaryContactName,
+    string? PrimaryContactPhone,
+    string? Email,
+    DateTime CreatedAt,
     int OpenRequisitions,
     int TotalRequisitions,
     int WonCount,
     int LostCount,
     double WinRate);
-
-public record ClientDto(
-    int Id,
-    string Name,
-    string Code,
-    string? Type,
-    string? PrimaryContactName,
-    string? PrimaryContactPhone,
-    DateTime CreatedAt,
-    List<PlantDto> Plants,
-    int OpenRequisitions,
-    int TotalWon);
 
 public record RecentUserDto(
     int Id,
@@ -150,7 +132,6 @@ public record AdminDashboardStatsDto(
     int UserCount,
     int TotalClients,
     int ActiveClients,
-    int TotalPlants,
     List<RecentUserDto> RecentUsers,
     List<TopClientDto> TopClients);
 
@@ -162,7 +143,6 @@ public record TableCountsDto(
     int Users,
     int ActiveUsers,
     int Clients,
-    int Plants,
     int Requisitions,
     int AuditLogs,
     int Attachments,

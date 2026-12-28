@@ -26,7 +26,7 @@ type RequestRowProps = {
   identifier: string
   title: string
   clientName: string
-  plantName: string
+  clientCompanyName: string
   status: WorkflowStatus
   date: string
   dateLabel: string
@@ -39,7 +39,7 @@ function RequestRow({
   identifier,
   title,
   clientName,
-  plantName,
+  clientCompanyName,
   status,
   date,
   dateLabel,
@@ -60,7 +60,7 @@ function RequestRow({
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{title}</span>
           <span className="mt-0.5 block truncate text-xs text-muted-foreground">
-            {clientName} · {plantName}
+            {clientName} · {clientCompanyName}
           </span>
         </span>
         <span className="shrink-0">
@@ -282,7 +282,7 @@ export function ManagerDashboardPage() {
                       identifier={request.identifier}
                       title={request.title}
                       clientName={request.clientName}
-                      plantName={request.plantName}
+                      clientCompanyName={request.clientCompanyName}
                       status={request.status}
                       date={formatDateShort(request.dueDate)}
                       dateLabel={urgency.label}

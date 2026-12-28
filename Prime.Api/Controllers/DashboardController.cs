@@ -69,8 +69,8 @@ public class DashboardController : ControllerBase
                     r.Id,
                     r.Identifier,
                     r.Title,
-                    ClientName = r.Plant!.Client!.Name,
-                    PlantName = r.Plant.Name,
+                    ClientName = r.Client!.Name,
+                    ClientCompanyName = r.Client.CompanyName,
                     r.DueDate,
                     r.Status
                 })
@@ -80,7 +80,7 @@ public class DashboardController : ControllerBase
                 r.Identifier,
                 r.Title,
                 r.ClientName,
-                r.PlantName,
+                r.ClientCompanyName,
                 r.DueDate,
                 r.Status,
                 (int)Math.Ceiling((r.DueDate - now).TotalDays))).ToList();
@@ -102,7 +102,7 @@ public class DashboardController : ControllerBase
                 group.Open)).ToList();
 
             var clientRows = await requisitions
-                .GroupBy(r => new { r.Plant!.ClientId, r.Plant.Client!.Name })
+                .GroupBy(r => new { r.ClientId, r.Client!.Name })
                 .Select(group => new
                 {
                     group.Key.ClientId,
@@ -116,7 +116,7 @@ public class DashboardController : ControllerBase
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
                 .Select(r => new
                 {
-                    r.Plant!.ClientId,
+                    r.ClientId,
                     Outcome = r.ClientResponses
                         .OrderByDescending(response => response.SubmittedAt)
                         .Select(response => response.Status)
@@ -141,14 +141,14 @@ public class DashboardController : ControllerBase
                 {
                     var managerId = GetCurrentUserId();
                     usersQuery = usersQuery.Where(u => u.Id == managerId || u.ManagerId == managerId);
-                    var scopedClientIds = requisitions.Select(r => r.Plant!.ClientId);
+                    var scopedClientIds = requisitions.Select(r => r.ClientId);
                     clientsQuery = clientsQuery.Where(c => scopedClientIds.Contains(c.Id));
                 }
                 else
                 {
                     var userId = GetCurrentUserId();
                     usersQuery = usersQuery.Where(u => u.Id == userId);
-                    var scopedClientIds = requisitions.Select(r => r.Plant!.ClientId);
+                    var scopedClientIds = requisitions.Select(r => r.ClientId);
                     clientsQuery = clientsQuery.Where(c => scopedClientIds.Contains(c.Id));
                 }
             }
@@ -158,7 +158,7 @@ public class DashboardController : ControllerBase
             var totalClients = await clientsQuery.CountAsync();
             var activeClients = await requisitions
                 .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
-                .Select(r => r.Plant!.ClientId)
+                .Select(r => r.ClientId)
                 .Distinct()
                 .CountAsync();
             var recentUsers = await usersQuery
@@ -261,8 +261,8 @@ public class DashboardController : ControllerBase
                     r.Id,
                     r.Identifier,
                     r.Title,
-                    ClientName = r.Plant!.Client!.Name,
-                    PlantName = r.Plant.Name,
+                    ClientName = r.Client!.Name,
+                    ClientCompanyName = r.Client.CompanyName,
                     r.DueDate,
                     r.Status,
                     LatestResponseStatus = r.ClientResponses
@@ -281,7 +281,7 @@ public class DashboardController : ControllerBase
                 r.Identifier,
                 r.Title,
                 r.ClientName,
-                r.PlantName,
+                r.ClientCompanyName,
                 r.DueDate,
                 r.Status,
                 (int)Math.Ceiling((r.DueDate - now).TotalDays),
@@ -384,7 +384,6 @@ public class DashboardController : ControllerBase
             var managerCount = usersByRole.GetValueOrDefault(managerRole)?.Total ?? 0;
             var userCount = usersByRole.GetValueOrDefault(userRole)?.Total ?? 0;
             var totalClients = await _db.Clients.CountAsync();
-            var totalPlants = await _db.Plants.CountAsync();
 
             // Admin dashboard must not expose requisition-derived data.
             const int activeClients = 0;
@@ -411,7 +410,6 @@ public class DashboardController : ControllerBase
                 userCount,
                 totalClients,
                 activeClients,
-                totalPlants,
                 recentUsers,
                 topClients));
         }
@@ -480,8 +478,8 @@ public class DashboardController : ControllerBase
                     r.Id,
                     r.Identifier,
                     r.Title,
-                    ClientName = r.Plant!.Client!.Name,
-                    PlantName = r.Plant.Name,
+                    ClientName = r.Client!.Name,
+                    ClientCompanyName = r.Client.CompanyName,
                     r.DueDate,
                     r.Status
                 })
@@ -491,7 +489,7 @@ public class DashboardController : ControllerBase
                 r.Identifier,
                 r.Title,
                 r.ClientName,
-                r.PlantName,
+                r.ClientCompanyName,
                 r.DueDate,
                 r.Status,
                 (int)Math.Ceiling((r.DueDate - now).TotalDays))).ToList();

@@ -465,7 +465,7 @@ export function RequisitionDetailPage() {
           </div>
           <p className="text-base font-medium">{detail.title}</p>
           <p className="text-sm text-muted-foreground">
-            {detail.clientName} · {detail.plantName}
+            {detail.clientName} · {detail.clientCompanyName}
           </p>
           <p className="text-xs text-muted-foreground">
             الموظف المسؤول: {detail.assignedEmployeeName ?? '—'}
@@ -568,7 +568,7 @@ export function RequisitionDetailPage() {
           <Field label="تاريخ الاستحقاق" value={formatDate(detail.dueDate)} />
           <Field label="الموظف المسؤول" value={detail.assignedEmployeeName ?? '—'} />
           <Field label="العميل" value={detail.clientName} />
-          <Field label="المصنع" value={`${detail.plantName} [${detail.plantShortCode}]`} />
+          <Field label="الجهة" value={detail.clientCompanyName} />
           <Field label="القسم" value={`${detail.sectorCode} - ${detail.sectorName}`} />
           <Field label="تاريخ الإنشاء" value={formatDate(detail.createdAt)} />
           <Field label="آخر تحديث" value={formatDate(detail.updatedAt ?? detail.createdAt)} />

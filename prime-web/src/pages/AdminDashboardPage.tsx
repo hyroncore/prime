@@ -39,7 +39,6 @@ function getTotalRecords(health: SystemHealthDto | null) {
   return (
     tableCounts.users +
     tableCounts.clients +
-    tableCounts.plants +
     tableCounts.notifications +
     tableCounts.permissions +
     tableCounts.rolePermissions +
@@ -309,10 +308,10 @@ export function AdminDashboardPage() {
       description: 'حسابات مسجلة في النظام',
     },
     {
-      label: 'الشركات',
+      label: 'العملاء',
       value: adminStats?.totalClients ?? null,
       loading: statsLoading,
-      description: 'الجهات المسجلة',
+      description: 'العملاء المسجلون',
     },
     {
       label: 'إجمالي السجلات',

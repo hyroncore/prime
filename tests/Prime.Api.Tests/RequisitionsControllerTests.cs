@@ -20,7 +20,7 @@ public sealed class RequisitionsControllerTests : IDisposable
     private readonly PrimeDbContext _db;
     private readonly RequisitionsController _controller;
     private readonly string _contentRoot;
-    private int _plantId;
+    private int _clientId;
 
     public RequisitionsControllerTests()
     {
@@ -82,15 +82,13 @@ public sealed class RequisitionsControllerTests : IDisposable
         };
     }
 
-    private async Task<int> SeedPlantAsync()
+    private async Task<int> SeedClientAsync()
     {
-        var client = new Client { Name = "جهة اختبار" };
-        var plant = new Plant { Name = "مصنع اختبار", Code = "TT", Client = client };
-        client.Plants.Add(plant);
+        var client = new Client { Name = "مصنع اختبار", CompanyName = "جهة اختبار" };
         _db.Clients.Add(client);
         await _db.SaveChangesAsync();
-        _plantId = plant.Id;
-        return plant.Id;
+        _clientId = client.Id;
+        return client.Id;
     }
 
     private async Task<PurchaseRequisition> SeedRequisitionAsync(
@@ -100,12 +98,12 @@ public sealed class RequisitionsControllerTests : IDisposable
         string? externalRef = null,
         string? title = null)
     {
-        if (_plantId == 0) await SeedPlantAsync();
+        if (_clientId == 0) await SeedClientAsync();
         var requisition = new PurchaseRequisition
         {
             Identifier = identifier ?? $"TT-03-{_db.PurchaseRequisitions.Count() + 1:D4}",
             ExternalRef = externalRef ?? "REF-1",
-            PlantId = _plantId,
+            ClientId = _clientId,
             SectorCode = "03",
             Title = title ?? "طلب اختبار",
             DueDate = DateTime.UtcNow.AddDays(7),
@@ -130,17 +128,17 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task CreateUsesPerSectorSequenceAndDoesNotReuseDeletedIdentifiers()
     {
-        var plantId = await SeedPlantAsync();
-        var otherPlant = new Plant { Name = "مصنع آخر", Code = "ZZ", ClientId = _db.Plants.Single(p => p.Id == plantId).ClientId };
-        _db.Plants.Add(otherPlant);
+        var clientId = await SeedClientAsync();
+        var otherClient = new Client { Name = "مصنع آخر", CompanyName = "جهة اختبار" };
+        _db.Clients.Add(otherClient);
         await _db.SaveChangesAsync();
 
         var first = await _controller.Create(new CreateRequisitionRequest(
-            "SAME-CUSTOMER-REF", plantId, "03", "طلب أول", DateTime.UtcNow.AddDays(5), null));
+            "SAME-CUSTOMER-REF", clientId, "03", "طلب أول", DateTime.UtcNow.AddDays(5), null));
         var second = await _controller.Create(new CreateRequisitionRequest(
-            "SAME-CUSTOMER-REF", otherPlant.Id, "03", "طلب ثان", DateTime.UtcNow.AddDays(5), null));
+            "SAME-CUSTOMER-REF", otherClient.Id, "03", "طلب ثان", DateTime.UtcNow.AddDays(5), null));
         var otherSector = await _controller.Create(new CreateRequisitionRequest(
-            "OTHER-REF", plantId, "10", "طلب ثالث", DateTime.UtcNow.AddDays(5), null));
+            "OTHER-REF", clientId, "10", "طلب ثالث", DateTime.UtcNow.AddDays(5), null));
 
         var firstDto = Dto(first);
         var secondDto = Dto(second);
@@ -155,7 +153,7 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<NoContentResult>(await _controller.Delete(firstDto.Id));
         SetCurrentUser(1, UserRoles.User);
         var afterDelete = await _controller.Create(new CreateRequisitionRequest(
-            "AFTER-DELETE", plantId, "03", "طلب رابع", DateTime.UtcNow.AddDays(5), null));
+            "AFTER-DELETE", clientId, "03", "طلب رابع", DateTime.UtcNow.AddDays(5), null));
         Assert.Equal("S-03-00003", Dto(afterDelete).Identifier);
     }
 
@@ -168,7 +166,7 @@ public sealed class RequisitionsControllerTests : IDisposable
             externalRef: "CUST-REF-42",
             title: "مضخة هيدروليكية فريدة");
 
-        foreach (var term in new[] { "S-03-00001", "CUST-REF-42", "مضخة", "جهة اختبار" })
+        foreach (var term in new[] { "S-03-00001", "CUST-REF-42", "مضخة", "مصنع اختبار", "جهة اختبار" })
         {
             var listResult = await _controller.List(search: term);
             var page = Assert.IsType<PagedResultDto<RequisitionDto>>(
@@ -180,6 +178,55 @@ public sealed class RequisitionsControllerTests : IDisposable
                 Assert.IsType<OkObjectResult>(statsResult.Result).Value);
             Assert.Equal(1, stats.TotalCount);
         }
+    }
+
+    [Fact]
+    public async Task InactiveClientCannotBeUsedForNewRequisitionButExistingRequisitionStillDisplaysIt()
+    {
+        var clientId = await SeedClientAsync();
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var client = await _db.Clients.FindAsync(clientId);
+        client!.IsActive = false;
+        await _db.SaveChangesAsync();
+
+        var created = await _controller.Create(new CreateRequisitionRequest(
+            "NEW-REF", clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null));
+        Assert.IsType<BadRequestObjectResult>(created.Result);
+
+        var detail = Dto(await _controller.GetById(requisition.Id));
+        Assert.Equal("مصنع اختبار", detail.ClientName);
+        Assert.Equal("جهة اختبار", detail.ClientCompanyName);
+
+        var list = Assert.IsType<PagedResultDto<RequisitionDto>>(
+            Assert.IsType<OkObjectResult>((await _controller.List()).Result).Value);
+        var item = Assert.Single(list.Items);
+        Assert.Equal("مصنع اختبار", item.ClientName);
+        Assert.Equal("جهة اختبار", item.ClientCompanyName);
+    }
+
+    [Fact]
+    public async Task EditAllowsKeepingExistingInactiveClientButRejectsSwitchingToAnotherInactiveClient()
+    {
+        var clientId = await SeedClientAsync();
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var existing = await _db.Clients.FindAsync(clientId);
+        existing!.IsActive = false;
+        var otherInactive = new Client
+        {
+            Name = "عميل آخر",
+            CompanyName = "جهة أخرى",
+            IsActive = false,
+        };
+        _db.Clients.Add(otherInactive);
+        await _db.SaveChangesAsync();
+
+        var keep = await _controller.Update(requisition.Id, new UpdateRequisitionRequest(
+            "REF-1", clientId, "03", "Updated", DateTime.UtcNow.AddDays(5), null));
+        Assert.IsType<OkObjectResult>(keep.Result);
+
+        var switchResult = await _controller.Update(requisition.Id, new UpdateRequisitionRequest(
+            "REF-1", otherInactive.Id, "03", "Updated", DateTime.UtcNow.AddDays(5), null));
+        Assert.IsType<BadRequestObjectResult>(switchResult.Result);
     }
 
     private static RequisitionDto Dto(ActionResult<RequisitionDto> result) =>
@@ -219,10 +266,10 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<ForbidResult>((await _controller.Stats()).Result);
         Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
         Assert.IsType<ForbidResult>((await _controller.Create(
-            new CreateRequisitionRequest("REF", _plantId, "03", "Title", DateTime.UtcNow.AddDays(5), null))).Result);
+            new CreateRequisitionRequest("REF", _clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null))).Result);
         Assert.IsType<ForbidResult>((await _controller.Update(
             requisition.Id,
-            new UpdateRequisitionRequest("REF", _plantId, "03", "Title", DateTime.UtcNow.AddDays(5), null, null))).Result);
+            new UpdateRequisitionRequest("REF", _clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null, null))).Result);
         Assert.IsType<ForbidResult>(await _controller.Delete(requisition.Id));
         Assert.IsType<ForbidResult>((await _controller.SubmitForReview(
             requisition.Id, new SubmitForReviewRequest("Notes"))).Result);
@@ -605,11 +652,11 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task ManagerCanCreateSubmitAndReviewOwnRequisition()
     {
-        var plantId = await SeedPlantAsync();
+        var clientId = await SeedClientAsync();
         SetCurrentUser(2, UserRoles.Manager);
 
         var created = await _controller.Create(new CreateRequisitionRequest(
-            "MGR-REF", plantId, "03", "Manager request", DateTime.UtcNow.AddDays(5), null));
+            "MGR-REF", clientId, "03", "Manager request", DateTime.UtcNow.AddDays(5), null));
         var requisition = Dto(created);
         Assert.Equal(2, requisition.CreatedById);
 

@@ -75,7 +75,7 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
               <TableCell className="max-w-[360px]">
                 <p className="truncate text-sm font-semibold">{request.title}</p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {request.clientName} · {request.plantName}
+                  {request.clientName} · {request.clientCompanyName}
                 </p>
                 {request.reviewType && (
                   <p className="mt-0.5 text-xs text-muted-foreground">

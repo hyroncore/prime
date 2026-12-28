@@ -69,7 +69,6 @@ public class AdminController : ControllerBase
                 CAST((SELECT COUNT(*) FROM "Users") AS INTEGER) AS "Users",
                 CAST((SELECT COUNT(*) FROM "Users" WHERE "IsActive" = TRUE) AS INTEGER) AS "ActiveUsers",
                 CAST((SELECT COUNT(*) FROM "Clients") AS INTEGER) AS "Clients",
-                CAST((SELECT COUNT(*) FROM "Plants") AS INTEGER) AS "Plants",
                 CAST((SELECT COUNT(*) FROM "PurchaseRequisitions") AS INTEGER) AS "Requisitions",
                 CAST((SELECT COUNT(*) FROM "RequisitionAuditLogs") AS INTEGER) AS "AuditLogs",
                 CAST((SELECT COUNT(*) FROM "RequisitionAttachments") AS INTEGER) AS "Attachments",

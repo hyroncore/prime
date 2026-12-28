@@ -28,7 +28,7 @@ public class RequisitionsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<PagedResultDto<RequisitionDto>>> List(
         [FromQuery] string? search = null,
-        [FromQuery] int? plantId = null,
+        [FromQuery] int? clientId = null,
         [FromQuery] string? sectorCode = null,
         [FromQuery] string? status = null,
         [FromQuery] string? requestStatus = null,
@@ -55,10 +55,11 @@ public class RequisitionsController : ControllerBase
                 r.Identifier.Contains(term) ||
                 r.ExternalRef.Contains(term) ||
                 r.Title.Contains(term) ||
-                r.Plant!.Client!.Name.Contains(term));
+                r.Client!.Name.Contains(term) ||
+                r.Client.CompanyName.Contains(term));
         }
 
-        if (plantId.HasValue) query = query.Where(r => r.PlantId == plantId.Value);
+        if (clientId.HasValue) query = query.Where(r => r.ClientId == clientId.Value);
         if (!string.IsNullOrWhiteSpace(sectorCode)) query = query.Where(r => r.SectorCode == sectorCode);
 
         var lifecycleFilter = requestStatus ?? status;
@@ -146,8 +147,8 @@ public class RequisitionsController : ControllerBase
         {
             ("identifier", false) => query.OrderBy(r => r.Identifier).ThenBy(r => r.Id),
             ("identifier", true) => query.OrderByDescending(r => r.Identifier).ThenByDescending(r => r.Id),
-            ("clientname", false) => query.OrderBy(r => r.Plant!.Client!.Name).ThenBy(r => r.Id),
-            ("clientname", true) => query.OrderByDescending(r => r.Plant!.Client!.Name).ThenByDescending(r => r.Id),
+            ("clientname", false) => query.OrderBy(r => r.Client!.Name).ThenBy(r => r.Id),
+            ("clientname", true) => query.OrderByDescending(r => r.Client!.Name).ThenByDescending(r => r.Id),
             ("requeststatus", false) => query.OrderBy(r => r.RequestStatus).ThenBy(r => r.Id),
             ("requeststatus", true) => query.OrderByDescending(r => r.RequestStatus).ThenByDescending(r => r.Id),
             ("workflowstatus", false) => query.OrderBy(r => r.Status).ThenBy(r => r.Id),
@@ -169,7 +170,7 @@ public class RequisitionsController : ControllerBase
         };
 
         var requisitions = await ordered
-            .Include(r => r.Plant)!.ThenInclude(p => p!.Client)
+            .Include(r => r.Client)
             .Include(r => r.CreatedBy)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
@@ -185,7 +186,7 @@ public class RequisitionsController : ControllerBase
     [HttpGet("stats")]
     public async Task<ActionResult<RequisitionStatsDto>> Stats(
         [FromQuery] string? search = null,
-        [FromQuery] int? plantId = null,
+        [FromQuery] int? clientId = null,
         [FromQuery] string? sectorCode = null,
         [FromQuery] string? status = null,
         [FromQuery] string? workflowStatus = null)
@@ -199,9 +200,10 @@ public class RequisitionsController : ControllerBase
                 r.Identifier.Contains(term) ||
                 r.ExternalRef.Contains(term) ||
                 r.Title.Contains(term) ||
-                r.Plant!.Client!.Name.Contains(term));
+                r.Client!.Name.Contains(term) ||
+                r.Client.CompanyName.Contains(term));
         }
-        if (plantId.HasValue) query = query.Where(r => r.PlantId == plantId.Value);
+        if (clientId.HasValue) query = query.Where(r => r.ClientId == clientId.Value);
         if (!string.IsNullOrWhiteSpace(sectorCode)) query = query.Where(r => r.SectorCode == sectorCode);
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -249,10 +251,10 @@ public class RequisitionsController : ControllerBase
     public async Task<ActionResult<RequisitionDto>> Create([FromBody] CreateRequisitionRequest request)
     {
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
-        var plant = await _db.Plants
-            .Include(p => p.Client)
-            .FirstOrDefaultAsync(p => p.Id == request.PlantId);
-        if (plant is null) return BadRequest(new { message = "Invalid plant." });
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == request.ClientId);
+        if (client is null) return BadRequest(new { message = "عميل غير صالح." });
+        if (!client.IsActive)
+            return BadRequest(new { message = "لا يمكن اختيار عميل غير نشط." });
         if (!Sectors.IsValid(request.SectorCode))
             return BadRequest(new { message = "قسم غير صالح. يجب أن يكون الرمز بين 01 و 10." });
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -268,7 +270,7 @@ public class RequisitionsController : ControllerBase
         {
             Identifier = identifier,
             ExternalRef = request.ExternalRef.Trim(),
-            PlantId = plant.Id,
+            ClientId = client.Id,
             SectorCode = request.SectorCode,
             Title = request.Title.Trim(),
             DueDate = DateTime.SpecifyKind(request.DueDate.Date, DateTimeKind.Utc),
@@ -287,7 +289,7 @@ public class RequisitionsController : ControllerBase
         await _db.SaveChangesAsync();
         AddAudit(requisition, "Created", null, requisition.Status, $"تم إنشاء الطلب بالمعرف {identifier}", now);
         await _db.SaveChangesAsync();
-        requisition.Plant = plant;
+        requisition.Client = client;
         requisition.CreatedBy = await _db.Users.FindAsync(requisition.CreatedById);
 
         return CreatedAtAction(nameof(GetById), new { id = requisition.Id }, ToDto(requisition));
@@ -644,8 +646,10 @@ public class RequisitionsController : ControllerBase
             requisition.Status is not (nameof(WorkflowStatus.Draft) or nameof(WorkflowStatus.InProgress)))
             return BadRequest(new { message = "Only active Draft or In Progress requests can be edited." });
 
-        var plant = await _db.Plants.Include(p => p.Client).FirstOrDefaultAsync(p => p.Id == request.PlantId);
-        if (plant is null) return BadRequest(new { message = "Invalid plant." });
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == request.ClientId);
+        if (client is null) return BadRequest(new { message = "عميل غير صالح." });
+        if (!client.IsActive && requisition.ClientId != client.Id)
+            return BadRequest(new { message = "لا يمكن اختيار عميل غير نشط." });
         if (!Sectors.IsValid(request.SectorCode))
             return BadRequest(new { message = "قسم غير صالح. يجب أن يكون الرمز بين 01 و 10." });
         if (string.IsNullOrWhiteSpace(request.Title))
@@ -657,7 +661,7 @@ public class RequisitionsController : ControllerBase
         var oldIdentifier = requisition.Identifier;
         var previousStatus = requisition.Status;
         requisition.ExternalRef = request.ExternalRef.Trim();
-        requisition.PlantId = plant.Id;
+        requisition.ClientId = client.Id;
         if (requisition.SectorCode != request.SectorCode)
         {
             var (identifier, _) = await RequisitionCodeGenerator.NextIdentifierAsync(_db, request.SectorCode);
@@ -681,7 +685,7 @@ public class RequisitionsController : ControllerBase
                 : "تم تعديل بيانات الطلب",
             now);
         await _db.SaveChangesAsync();
-        requisition.Plant = plant;
+        requisition.Client = client;
         return Ok(ToDto(requisition));
     }
 
@@ -718,7 +722,7 @@ public class RequisitionsController : ControllerBase
 
     private Task<PurchaseRequisition?> GetFullRequisitionAsync(int id) =>
         _db.PurchaseRequisitions
-            .Include(r => r.Plant)!.ThenInclude(p => p!.Client)
+            .Include(r => r.Client)
             .Include(r => r.CreatedBy)
             .Include(r => r.AuditLogs).ThenInclude(a => a.ActorUser)
             .Include(r => r.Attachments)
@@ -831,11 +835,9 @@ public class RequisitionsController : ControllerBase
         requisition.Id,
         requisition.Identifier,
         requisition.ExternalRef,
-        requisition.PlantId,
-        requisition.Plant?.Name ?? string.Empty,
-        requisition.Plant?.Code ?? string.Empty,
-        requisition.Plant?.ClientId ?? 0,
-        requisition.Plant?.Client?.Name ?? string.Empty,
+        requisition.ClientId,
+        requisition.Client?.Name ?? string.Empty,
+        requisition.Client?.CompanyName ?? string.Empty,
         requisition.SectorCode,
         Sectors.GetName(requisition.SectorCode),
         requisition.Title,

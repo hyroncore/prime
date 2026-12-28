@@ -42,11 +42,9 @@ export interface RequisitionDto {
   id: number
   identifier: string
   externalRef: string
-  plantId: number
-  plantName: string
-  plantShortCode: string
   clientId: number
   clientName: string
+  clientCompanyName: string
   sectorCode: string
   sectorName: string
   title: string
@@ -75,40 +73,20 @@ export interface PagedResultDto<T> {
   pageSize: number
 }
 
-export interface PlantDto {
+export interface ClientDto {
   id: number
-  clientId: number
-  clientName: string
-  plantName: string
-  shortCode: string
-}
-
-export interface PlantDetailDto {
-  id: number
-  plantName: string
-  shortCode: string
-  clientId: number
-  clientName: string
-  clientContactName: string | null
-  clientContactPhone: string | null
+  name: string
+  companyName: string
+  isActive: boolean
+  primaryContactName: string | null
+  primaryContactPhone: string | null
+  email: string | null
+  createdAt: string
   openRequisitions: number
   totalRequisitions: number
   wonCount: number
   lostCount: number
   winRate: number
-}
-
-export interface ClientDto {
-  id: number
-  name: string
-  code: string
-  type: string | null
-  primaryContactName: string | null
-  primaryContactPhone: string | null
-  createdAt: string
-  plants: PlantDto[]
-  openRequisitions: number
-  totalWon: number
 }
 
 export interface SectorDto {
@@ -121,7 +99,7 @@ export interface UrgentRequisitionDto {
   identifier: string
   title: string
   clientName: string
-  plantName: string
+  clientCompanyName: string
   dueDate: string
   status: WorkflowStatus
   daysLeft: number
@@ -189,7 +167,6 @@ export interface AdminDashboardStatsDto {
   userCount: number
   totalClients: number
   activeClients: number
-  totalPlants: number
   recentUsers: RecentUserDto[]
   topClients: TopClientDto[]
 }
@@ -220,7 +197,7 @@ export interface DashboardStatsDto {
 
 export interface CreateRequisitionRequest {
   externalRef: string
-  plantId: number
+  clientId: number
   sectorCode: string
   title: string
   dueDate: string
@@ -230,7 +207,7 @@ export interface CreateRequisitionRequest {
 
 export interface UpdateRequisitionRequest {
   externalRef: string
-  plantId: number
+  clientId: number
   sectorCode: string
   title: string
   dueDate: string
@@ -240,25 +217,20 @@ export interface UpdateRequisitionRequest {
 
 export interface CreateClientRequest {
   name: string
-  code: string
-  type?: string | null
+  companyName: string
+  isActive?: boolean
   primaryContactName?: string | null
   primaryContactPhone?: string | null
-  plants?: { plantName: string; shortCode: string }[]
+  email?: string | null
 }
 
 export interface UpdateClientRequest {
   name: string
-  code: string
-  type?: string | null
+  companyName: string
+  isActive?: boolean | null
   primaryContactName?: string | null
   primaryContactPhone?: string | null
-}
-
-export interface UpdatePlantRequest {
-  plantName: string
-  shortCode: string
-  clientId: number
+  email?: string | null
 }
 
 export interface NotificationDto {
@@ -341,7 +313,6 @@ export interface TableCountsDto {
   users: number
   activeUsers: number
   clients: number
-  plants: number
   requisitions: number
   auditLogs: number
   attachments: number

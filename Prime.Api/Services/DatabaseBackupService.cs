@@ -72,19 +72,12 @@ public class DatabaseBackupService
                 {
                     c.Id,
                     c.Name,
+                    c.CompanyName,
+                    c.IsActive,
                     c.PrimaryContactName,
                     c.PrimaryContactPhone,
+                    c.Email,
                     c.CreatedAt
-                })
-                .ToListAsync(ct), ct);
-
-            tableCounts["Plants"] = await BackupTableAsync(writer, "Plants", () => _db.Plants
-                .Select(p => new 
-                {
-                    p.Id,
-                    p.ClientId,
-                    p.Name,
-                    p.Code
                 })
                 .ToListAsync(ct), ct);
 
@@ -94,7 +87,7 @@ public class DatabaseBackupService
                     r.Id,
                     r.Identifier,
                     r.ExternalRef,
-                    r.PlantId,
+                    r.ClientId,
                     r.SectorCode,
                     r.Title,
                     r.DueDate,

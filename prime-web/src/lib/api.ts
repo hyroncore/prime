@@ -14,7 +14,6 @@ import type {
   NotificationsListDto,
   PermissionMatrixDto,
   PagedResultDto,
-  PlantDetailDto,
   RequisitionDto,
   RequisitionStatsDto,
   ClientResponseStatus,
@@ -22,7 +21,6 @@ import type {
   SectorDto,
   SystemHealthDto,
   UpdateClientRequest,
-  UpdatePlantRequest,
   UpdatePermissionsRequest,
   UpdateRequisitionRequest,
   UpdateUserRequest,
@@ -146,7 +144,7 @@ export const api = {
   requisitions: {
     list: (params?: {
       search?: string
-      plantId?: number
+      clientId?: number
       sectorCode?: string
       status?: string
       workflowStatus?: string
@@ -165,7 +163,7 @@ export const api = {
     }): Promise<PagedResultDto<RequisitionDto>> => {
       const qs = new URLSearchParams()
       if (params?.search) qs.set('search', params.search)
-      if (params?.plantId) qs.set('plantId', String(params.plantId))
+      if (params?.clientId) qs.set('clientId', String(params.clientId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
       if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
@@ -186,14 +184,14 @@ export const api = {
     },
     stats: (params?: {
       search?: string
-      plantId?: number
+      clientId?: number
       sectorCode?: string
       status?: string
       workflowStatus?: string
     }) => {
       const qs = new URLSearchParams()
       if (params?.search) qs.set('search', params.search)
-      if (params?.plantId) qs.set('plantId', String(params.plantId))
+      if (params?.clientId) qs.set('clientId', String(params.clientId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
       if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
@@ -287,25 +285,6 @@ export const api = {
       }),
     remove: (id: number) =>
       request<void>(`/clients/${id}`, {
-        method: 'DELETE',
-      }),
-  },
-
-  plants: {
-    list: () => request<PlantDetailDto[]>('/plants'),
-    detail: (id: number) => request<PlantDetailDto>(`/plants/${id}`),
-    create: (body: UpdatePlantRequest) =>
-      request<PlantDetailDto>('/plants', {
-        method: 'POST',
-        body: JSON.stringify(body),
-      }),
-    update: (id: number, body: UpdatePlantRequest) =>
-      request<void>(`/plants/${id}`, {
-        method: 'PUT',
-        body: JSON.stringify(body),
-      }),
-    remove: (id: number) =>
-      request<void>(`/plants/${id}`, {
         method: 'DELETE',
       }),
   },

@@ -10,7 +10,6 @@ public class PrimeDbContext : DbContext
     }
 
     public DbSet<Client> Clients => Set<Client>();
-    public DbSet<Plant> Plants => Set<Plant>();
     public DbSet<RequisitionSequence> RequisitionSequences => Set<RequisitionSequence>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
@@ -28,27 +27,15 @@ public class PrimeDbContext : DbContext
         modelBuilder.Entity<Client>(entity =>
         {
             entity.Property(c => c.Name).IsRequired();
-            entity.Property(c => c.Code).IsRequired().HasMaxLength(50);
-            entity.Property(c => c.Type).HasMaxLength(100);
+            entity.Property(c => c.CompanyName).IsRequired();
+            entity.Property(c => c.IsActive).HasDefaultValue(true);
             entity.Property(c => c.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.HasIndex(c => c.Code).IsUnique();
+            entity.HasIndex(c => new { c.Name, c.CompanyName }).IsUnique();
 
             entity.HasOne(c => c.CreatedByUser)
                   .WithMany()
                   .HasForeignKey(c => c.CreatedByUserId)
                   .OnDelete(DeleteBehavior.SetNull);
-        });
-
-        modelBuilder.Entity<Plant>(entity =>
-        {
-            entity.Property(p => p.Name).IsRequired();
-            entity.Property(p => p.Code).IsRequired();
-            entity.HasIndex(p => p.Code).IsUnique();
-            entity.HasOne(p => p.Client)
-                  .WithMany(c => c.Plants)
-                  .HasForeignKey(p => p.ClientId)
-                  .OnDelete(DeleteBehavior.Cascade);
-
         });
 
         modelBuilder.Entity<RequisitionSequence>(entity =>
@@ -70,9 +57,9 @@ public class PrimeDbContext : DbContext
             entity.Property(r => r.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(r => new { r.RequestStatus, r.Status });
 
-            entity.HasOne(r => r.Plant)
-                  .WithMany(p => p.Requisitions)
-                  .HasForeignKey(r => r.PlantId)
+            entity.HasOne(r => r.Client)
+                  .WithMany(c => c.Requisitions)
+                  .HasForeignKey(r => r.ClientId)
                   .OnDelete(DeleteBehavior.Restrict);
 
             entity.HasMany(r => r.AuditLogs)

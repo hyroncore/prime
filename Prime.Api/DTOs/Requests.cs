@@ -2,7 +2,7 @@ namespace Prime.Api.DTOs;
 
 public record CreateRequisitionRequest(
     string ExternalRef,
-    int PlantId,
+    int ClientId,
     string SectorCode,
     string Title,
     DateTime DueDate,
@@ -15,31 +15,23 @@ public record UpdateStatusRequest(
 
 public record CreateClientRequest(
     string Name,
-    string Code,
-    string? Type = null,
+    string CompanyName,
+    bool? IsActive = null,
     string? PrimaryContactName = null,
     string? PrimaryContactPhone = null,
-    List<CreatePlantRequest>? Plants = null);
-
-public record CreatePlantRequest(
-    string PlantName,
-    string ShortCode);
-
-public record UpdatePlantRequest(
-    string PlantName,
-    string ShortCode,
-    int ClientId);
+    string? Email = null);
 
 public record UpdateClientRequest(
     string Name,
-    string Code,
-    string? Type,
-    string? PrimaryContactName,
-    string? PrimaryContactPhone);
+    string CompanyName,
+    bool? IsActive = null,
+    string? PrimaryContactName = null,
+    string? PrimaryContactPhone = null,
+    string? Email = null);
 
 public record UpdateRequisitionRequest(
     string ExternalRef,
-    int PlantId,
+    int ClientId,
     string SectorCode,
     string Title,
     DateTime DueDate,

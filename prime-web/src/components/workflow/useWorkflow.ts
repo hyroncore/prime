@@ -27,7 +27,7 @@ interface UseWorkflowReturn {
 
 const DEFAULT_FILTERS: WorkflowFilters = {
   search: '',
-  plantId: null,
+  clientId: null,
   sectorCode: null,
   from: null,
   to: null,
@@ -45,10 +45,10 @@ function readPositiveInteger(value: string | null, fallback: number) {
 }
 
 function readFilters(params: URLSearchParams): WorkflowFilters {
-  const plantId = Number(params.get('plantId'))
+  const clientId = Number(params.get('clientId'))
   return {
     search: params.get('search') ?? '',
-    plantId: Number.isInteger(plantId) && plantId > 0 ? plantId : null,
+    clientId: Number.isInteger(clientId) && clientId > 0 ? clientId : null,
     sectorCode: params.get('sectorCode') || null,
     from: params.get('from') || null,
     to: params.get('to') || null,
@@ -93,7 +93,7 @@ export function useWorkflow(): UseWorkflowReturn {
       params.set('page', String(nextPage))
       params.set('pageSize', String(nextPageSize))
       if (nextFilters.search) params.set('search', nextFilters.search)
-      if (nextFilters.plantId) params.set('plantId', String(nextFilters.plantId))
+      if (nextFilters.clientId) params.set('clientId', String(nextFilters.clientId))
       if (nextFilters.sectorCode) params.set('sectorCode', nextFilters.sectorCode)
       if (nextFilters.from) params.set('from', nextFilters.from)
       if (nextFilters.to) params.set('to', nextFilters.to)
@@ -109,7 +109,7 @@ export function useWorkflow(): UseWorkflowReturn {
     try {
       const response = await api.requisitions.list({
         search: filters.search.trim() || undefined,
-        plantId: filters.plantId ?? undefined,
+        clientId: filters.clientId ?? undefined,
         sectorCode: filters.sectorCode ?? undefined,
         from: filters.from ?? undefined,
         to: filters.to ?? undefined,

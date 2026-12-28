@@ -12,9 +12,9 @@ public class PurchaseRequisition
     [Required]
     public string ExternalRef { get; set; } = string.Empty;
 
-    public int PlantId { get; set; }
+    public int ClientId { get; set; }
 
-    public Plant? Plant { get; set; }
+    public Client? Client { get; set; }
 
     [Required]
     public string SectorCode { get; set; } = string.Empty;

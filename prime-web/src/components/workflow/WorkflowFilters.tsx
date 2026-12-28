@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
 import { Card, CardContent } from '@/components/ui/card'
@@ -28,11 +29,20 @@ function parseDate(value: string | null) {
 }
 
 export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersProps) {
-  const plants = useAppStore((state) => state.plants)
+  const clients = useAppStore((state) => state.clients)
+  const fetchClients = useAppStore((state) => state.fetchClients)
   const sectors = useAppStore((state) => state.sectors)
   const hasFilters = Object.values(values).some((value) => value !== null && value !== '')
   const fromDate = parseDate(values.from)
   const toDate = parseDate(values.to)
+
+  useEffect(() => {
+    if (clients.length === 0) {
+      void fetchClients().catch(() => {
+        // filter options are best-effort
+      })
+    }
+  }, [clients.length, fetchClients])
 
   return (
     <Card className="shadow-none">
@@ -50,30 +60,30 @@ export function WorkflowFilters({ values, onChange, onClear }: WorkflowFiltersPr
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="workflow-plant" className="text-xs font-bold">
-            المصنع
+          <Label htmlFor="workflow-client" className="text-xs font-bold">
+            العميل
           </Label>
           <Select
-            value={values.plantId ? String(values.plantId) : ALL_VALUE}
+            value={values.clientId ? String(values.clientId) : ALL_VALUE}
             onValueChange={(value) =>
-              onChange({ plantId: value === ALL_VALUE ? null : Number(value) })
+              onChange({ clientId: value === ALL_VALUE ? null : Number(value) })
             }
             itemToStringLabel={(value) => {
-              if (value === ALL_VALUE) return 'كل المصانع'
-              const plant = plants.find((item) => String(item.id) === String(value))
-              return plant
-                ? `${plant.plantName} [${plant.shortCode}]`
+              if (value === ALL_VALUE) return 'كل العملاء'
+              const client = clients.find((item) => String(item.id) === String(value))
+              return client
+                ? `${client.name} — ${client.companyName}`
                 : String(value ?? '')
             }}
           >
-            <SelectTrigger id="workflow-plant">
-              <SelectValue placeholder="كل المصانع" />
+            <SelectTrigger id="workflow-client">
+              <SelectValue placeholder="كل العملاء" />
             </SelectTrigger>
             <SelectPopup>
-              <SelectItem value={ALL_VALUE}>كل المصانع</SelectItem>
-              {plants.map((plant) => (
-                <SelectItem key={plant.id} value={String(plant.id)}>
-                  {plant.plantName} [{plant.shortCode}]
+              <SelectItem value={ALL_VALUE}>كل العملاء</SelectItem>
+              {clients.map((client) => (
+                <SelectItem key={client.id} value={String(client.id)}>
+                  {client.name} — {client.companyName}
                 </SelectItem>
               ))}
             </SelectPopup>

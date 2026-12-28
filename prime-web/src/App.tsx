@@ -2,7 +2,6 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { useEffect, useState, lazy, Suspense } from 'react'
 import { ClientFormDialog } from '@/components/ClientFormDialog'
 import { Header } from '@/components/layout/Header'
-import { PlantFormDialog } from '@/components/PlantFormDialog'
 import { RequisitionDrawer } from '@/components/RequisitionDrawer'
 import { Sidebar } from '@/components/Sidebar'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
@@ -232,7 +231,6 @@ export default function App() {
             </SidebarInset>
 
             <ClientFormDialog />
-            <PlantFormDialog />
             <RequisitionDrawer />
             <Toaster />
           </SidebarProvider>

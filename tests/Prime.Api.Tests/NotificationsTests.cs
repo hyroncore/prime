@@ -42,14 +42,11 @@ public class NotificationsTests : IDisposable
         DateTime? dueDate = null,
         int sequence = 1)
     {
-        var client = new Client { Name = "جهة اختبار", Code = $"C{sequence}" };
-        var plant = new Plant
+        var client = new Client
         {
-            Name = "مصنع اختبار",
-            Code = sequence == 1 ? "TT" : $"TT{sequence}",
-            Client = client,
+            Name = $"عميل اختبار {sequence}",
+            CompanyName = "جهة اختبار",
         };
-        client.Plants.Add(plant);
         _db.Clients.Add(client);
         await _db.SaveChangesAsync();
 
@@ -57,7 +54,7 @@ public class NotificationsTests : IDisposable
         {
             Identifier = $"LB-03-000{sequence}",
             ExternalRef = $"SL75-2026-{sequence}",
-            PlantId = plant.Id,
+            ClientId = client.Id,
             SectorCode = "03",
             Title = "توريد قطع غيار",
             RequestStatus = nameof(RequestStatus.Active),

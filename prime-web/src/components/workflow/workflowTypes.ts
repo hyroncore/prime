@@ -4,7 +4,7 @@ export type WorkflowActionType = 'approve' | 'changes-required' | 'reject'
 
 export interface WorkflowFilters {
   search: string
-  plantId: number | null
+  clientId: number | null
   sectorCode: string | null
   from: string | null
   to: string | null

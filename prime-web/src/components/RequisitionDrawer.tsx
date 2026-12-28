@@ -48,10 +48,7 @@ export function RequisitionDrawer() {
         <SheetPanel>
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
             <DetailRow label="العميل" value={requisition.clientName} />
-            <DetailRow
-              label="المصنع"
-              value={`${requisition.plantName} [${requisition.plantShortCode}]`}
-            />
+            <DetailRow label="الجهة" value={requisition.clientCompanyName} />
             <DetailRow
               label="القسم"
               value={`${requisition.sectorCode} - ${requisition.sectorName}`}

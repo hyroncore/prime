@@ -10,7 +10,7 @@ public class NotificationRulesTests
         Id = id,
         Identifier = $"LB-03-{id:D4}",
         ExternalRef = "SL75-2026",
-        PlantId = 1,
+        ClientId = 1,
         SectorCode = "03",
         Title = "توريد قطع غيار",
         RequestStatus = nameof(RequestStatus.Active),

@@ -23,26 +23,30 @@ public class ClientsController : ControllerBase
     [HttpGet]
     public async Task<ActionResult<List<ClientDto>>> List()
     {
-        var query = _db.Clients
-            .Include(c => c.Plants)
-            .AsQueryable();
-
-        var clients = await query
+        var clients = await _db.Clients
             .OrderBy(c => c.Name)
+            .ThenBy(c => c.CompanyName)
             .ToListAsync();
 
         var requisitionCounts = await _db.PurchaseRequisitions
-            .GroupBy(r => r.Plant!.ClientId)
+            .GroupBy(r => r.ClientId)
             .Select(group => new
             {
                 ClientId = group.Key,
                 Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active)),
+                Total = group.Count(),
                 Won = group.Count(r =>
                     r.RequestStatus == nameof(RequestStatus.Completed) &&
                     r.ClientResponses
                         .OrderByDescending(response => response.SubmittedAt)
                         .Select(response => response.Status)
-                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved))
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved)),
+                Lost = group.Count(r =>
+                    r.RequestStatus == nameof(RequestStatus.Completed) &&
+                    r.ClientResponses
+                        .OrderByDescending(response => response.SubmittedAt)
+                        .Select(response => response.Status)
+                        .FirstOrDefault() == nameof(ClientResponseStatus.Rejected))
             })
             .ToDictionaryAsync(count => count.ClientId);
 
@@ -54,18 +58,17 @@ public class ClientsController : ControllerBase
             return new ClientDto(
                 c.Id,
                 c.Name,
-                c.Code,
-                c.Type,
+                c.CompanyName,
+                c.IsActive,
                 c.PrimaryContactName,
                 c.PrimaryContactPhone,
+                c.Email,
                 c.CreatedAt,
-                c.Plants
-                    .OrderBy(p => p.Name)
-                    .ThenBy(p => p.Code)
-                    .Select(p => new PlantDto(p.Id, p.ClientId, c.Name, p.Name, p.Code))
-                    .ToList(),
                 isAdmin ? 0 : counts?.Open ?? 0,
-                isAdmin ? 0 : counts?.Won ?? 0);
+                isAdmin ? 0 : counts?.Total ?? 0,
+                isAdmin ? 0 : counts?.Won ?? 0,
+                isAdmin ? 0 : counts?.Lost ?? 0,
+                0);
         }).ToList();
 
         return Ok(result);
@@ -77,24 +80,21 @@ public class ClientsController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.Name))
         {
-            return BadRequest(new { message = "اسم الجهة مطلوب." });
+            return BadRequest(new { message = "اسم العميل مطلوب." });
         }
 
-        if (string.IsNullOrWhiteSpace(request.Code))
+        if (string.IsNullOrWhiteSpace(request.CompanyName))
         {
-            return BadRequest(new { message = "كود الجهة مطلوب." });
+            return BadRequest(new { message = "الجهة مطلوبة." });
         }
 
-        var existing = await _db.Clients.AnyAsync(c => c.Name == request.Name.Trim());
-        if (existing)
+        var name = request.Name.Trim();
+        var companyName = request.CompanyName.Trim();
+        var duplicate = await _db.Clients.AnyAsync(c =>
+            c.Name == name && c.CompanyName == companyName);
+        if (duplicate)
         {
-            return BadRequest(new { message = "يوجد جهة بهذا الاسم مسبقاً." });
-        }
-
-        var codeExists = await _db.Clients.AnyAsync(c => c.Code == request.Code.Trim().ToUpperInvariant());
-        if (codeExists)
-        {
-            return BadRequest(new { message = "يوجد جهة بهذا الكود مسبقاً." });
+            return BadRequest(new { message = "يوجد عميل بهذا الاسم لنفس الجهة مسبقاً." });
         }
 
         var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
@@ -102,11 +102,12 @@ public class ClientsController : ControllerBase
 
         var client = new Client
         {
-            Name = request.Name.Trim(),
-            Code = request.Code.Trim().ToUpperInvariant(),
-            Type = request.Type?.Trim(),
-            PrimaryContactName = request.PrimaryContactName?.Trim(),
-            PrimaryContactPhone = request.PrimaryContactPhone?.Trim(),
+            Name = name,
+            CompanyName = companyName,
+            IsActive = request.IsActive ?? true,
+            PrimaryContactName = NullIfWhiteSpace(request.PrimaryContactName),
+            PrimaryContactPhone = NullIfWhiteSpace(request.PrimaryContactPhone),
+            Email = NullIfWhiteSpace(request.Email),
             CreatedByUserId = userId > 0 ? userId : null
         };
 
@@ -116,12 +117,15 @@ public class ClientsController : ControllerBase
         var dto = new ClientDto(
             client.Id,
             client.Name,
-            client.Code,
-            client.Type,
+            client.CompanyName,
+            client.IsActive,
             client.PrimaryContactName,
             client.PrimaryContactPhone,
+            client.Email,
             client.CreatedAt,
-            new List<PlantDto>(),
+            0,
+            0,
+            0,
             0,
             0);
 
@@ -137,31 +141,29 @@ public class ClientsController : ControllerBase
 
         if (string.IsNullOrWhiteSpace(request.Name))
         {
-            return BadRequest(new { message = "Client name is required." });
+            return BadRequest(new { message = "اسم العميل مطلوب." });
         }
 
-        if (string.IsNullOrWhiteSpace(request.Code))
+        if (string.IsNullOrWhiteSpace(request.CompanyName))
         {
-            return BadRequest(new { message = "Client code is required." });
+            return BadRequest(new { message = "الجهة مطلوبة." });
         }
 
-        var existing = await _db.Clients.AnyAsync(c => c.Name == request.Name.Trim() && c.Id != id);
-        if (existing)
+        var name = request.Name.Trim();
+        var companyName = request.CompanyName.Trim();
+        var duplicate = await _db.Clients.AnyAsync(c =>
+            c.Id != id && c.Name == name && c.CompanyName == companyName);
+        if (duplicate)
         {
-            return BadRequest(new { message = "يوجد جهة بهذا الاسم مسبقاً." });
+            return BadRequest(new { message = "يوجد عميل بهذا الاسم لنفس الجهة مسبقاً." });
         }
 
-        var codeExists = await _db.Clients.AnyAsync(c => c.Code == request.Code.Trim().ToUpperInvariant() && c.Id != id);
-        if (codeExists)
-        {
-            return BadRequest(new { message = "يوجد جهة بهذا الكود مسبقاً." });
-        }
-
-        client.Name = request.Name.Trim();
-        client.Code = request.Code.Trim().ToUpperInvariant();
-        client.Type = request.Type?.Trim();
-        client.PrimaryContactName = request.PrimaryContactName?.Trim();
-        client.PrimaryContactPhone = request.PrimaryContactPhone?.Trim();
+        client.Name = name;
+        client.CompanyName = companyName;
+        if (request.IsActive.HasValue) client.IsActive = request.IsActive.Value;
+        client.PrimaryContactName = NullIfWhiteSpace(request.PrimaryContactName);
+        client.PrimaryContactPhone = NullIfWhiteSpace(request.PrimaryContactPhone);
+        client.Email = NullIfWhiteSpace(request.Email);
         await _db.SaveChangesAsync();
 
         return NoContent();
@@ -174,10 +176,10 @@ public class ClientsController : ControllerBase
         var client = await _db.Clients.FindAsync(id);
         if (client == null) return NotFound();
 
-        var hasPlants = await _db.Plants.AnyAsync(p => p.ClientId == id);
-        if (hasPlants)
+        var hasRequisitions = await _db.PurchaseRequisitions.AnyAsync(r => r.ClientId == id);
+        if (hasRequisitions)
         {
-            return BadRequest(new { message = "لا يمكن حذف الجهة لوجود عملاء مرتبطين بها. انقل العملاء إلى جهة أخرى أو احذفهم أولاً." });
+            return BadRequest(new { message = "لا يمكن حذف العميل لوجود طلبات مرتبطة به." });
         }
 
         _db.Clients.Remove(client);
@@ -185,4 +187,7 @@ public class ClientsController : ControllerBase
 
         return NoContent();
     }
+
+    private static string? NullIfWhiteSpace(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

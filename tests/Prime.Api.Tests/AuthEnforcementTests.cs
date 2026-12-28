@@ -30,7 +30,6 @@ public class AuthEnforcementTests
 
     [Theory]
     [InlineData(typeof(ClientsController))]
-    [InlineData(typeof(PlantsController))]
     [InlineData(typeof(UsersController))]
     public void DeleteAction_RequiresAdminRole(Type controllerType)
     {
@@ -78,20 +77,19 @@ public class AuthEnforcementTests
         Assert.NotNull(auth);
         Assert.Equal(UserRoles.Manager, auth.Roles);
     }
-
     [Fact]
-    public void PlantWriteActions_RequireAdminRole()
+    public void ClientWriteActions_RequireAdminRole()
     {
         var expectations = new[]
         {
-            nameof(PlantsController.Create),
-            nameof(PlantsController.Update),
-            nameof(PlantsController.Delete),
+            nameof(ClientsController.Create),
+            nameof(ClientsController.Update),
+            nameof(ClientsController.Delete),
         };
 
         foreach (var methodName in expectations)
         {
-            var method = typeof(PlantsController).GetMethod(methodName)!;
+            var method = typeof(ClientsController).GetMethod(methodName)!;
             var auth = method.GetCustomAttribute<AuthorizeAttribute>();
             Assert.NotNull(auth);
             Assert.Equal(UserRoles.Admin, auth.Roles);

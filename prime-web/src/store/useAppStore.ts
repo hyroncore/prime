@@ -9,7 +9,6 @@ import type {
   ManagerDashboardStatsDto,
   NotificationDto,
   PermissionMatrixDto,
-  PlantDetailDto,
   RequisitionDto,
   RequisitionStatsDto,
   SectorDto,
@@ -20,7 +19,7 @@ import type {
 
 interface RequisitionFilters {
   search: string
-  plantId: number | null
+  clientId: number | null
   sectorCode: string | null
   status: string | null
   workflowStatus: string | null
@@ -60,15 +59,11 @@ interface AppState {
   requisitionSort: { key: RequisitionSortKey; direction: 'asc' | 'desc' } | null
   clients: ClientDto[]
   clientsLoading: boolean
-  plants: PlantDetailDto[]
-  plantsLoading: boolean
   sectors: SectorDto[]
 
   activeRequisition: RequisitionDto | null
   drawerOpen: boolean
   clientDialogOpen: boolean
-  plantDialogOpen: boolean
-  editingPlant: PlantDetailDto | null
   editingClient: ClientDto | null
 
   filters: RequisitionFilters
@@ -83,15 +78,12 @@ interface AppState {
   fetchRequisitions: (page?: number) => Promise<void>
   fetchStats: () => Promise<void>
   fetchClients: () => Promise<void>
-  fetchPlants: () => Promise<void>
   fetchSectors: () => Promise<void>
 
   openDrawer: (id: number) => Promise<void>
   closeDrawer: () => void
   openClientDialog: () => void
   closeClientDialog: () => void
-  openPlantDialog: (plant: PlantDetailDto) => void
-  closePlantDialog: () => void
   openClientEditDialog: (client: ClientDto) => void
 
   setFilter: (patch: Partial<RequisitionFilters>) => void
@@ -113,14 +105,11 @@ interface AppState {
   createUser: (data: UserFormValues) => Promise<UserDto>
   updateClient: (id: number, body: Parameters<typeof api.clients.update>[1]) => Promise<void>
   deleteClient: (id: number) => Promise<void>
-  createPlant: (body: Parameters<typeof api.plants.create>[0]) => Promise<PlantDetailDto>
-  updatePlant: (id: number, body: Parameters<typeof api.plants.update>[1]) => Promise<void>
-  deletePlant: (id: number) => Promise<void>
 }
 
 const initialFilters: RequisitionFilters = {
   search: '',
-  plantId: null,
+  clientId: null,
   sectorCode: null,
   status: null,
   workflowStatus: null,
@@ -136,7 +125,6 @@ let searchTimer: ReturnType<typeof setTimeout> | undefined
 let listSeq = 0
 let requisitionRequest: { key: string; promise: Promise<void> } | null = null
 let clientRequest: Promise<void> | null = null
-let plantRequest: Promise<void> | null = null
 
 export const useAppStore = create<AppState>((set, get) => ({
   loading: false,
@@ -157,15 +145,11 @@ export const useAppStore = create<AppState>((set, get) => ({
   requisitionSort: null,
   clients: [],
   clientsLoading: false,
-  plants: [],
-  plantsLoading: false,
   sectors: SECTORS,
 
   activeRequisition: null,
   drawerOpen: false,
   clientDialogOpen: false,
-  plantDialogOpen: false,
-  editingPlant: null,
   editingClient: null,
 
   filters: { ...initialFilters },
@@ -191,7 +175,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         const [requisitions, kpiStats] = await Promise.all([
           api.requisitions.list({
             search: filters.search || undefined,
-            plantId: filters.plantId ?? undefined,
+            clientId: filters.clientId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
             workflowStatus: filters.workflowStatus ?? undefined,
@@ -208,7 +192,7 @@ export const useAppStore = create<AppState>((set, get) => ({
           }),
           api.requisitions.stats({
             search: filters.search || undefined,
-            plantId: filters.plantId ?? undefined,
+            clientId: filters.clientId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
             workflowStatus: filters.workflowStatus ?? undefined,
@@ -254,23 +238,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  fetchPlants: async () => {
-    if (plantRequest) return plantRequest
-    plantRequest = (async () => {
-      set({ plantsLoading: true })
-      try {
-        set({ plants: await api.plants.list() })
-      } finally {
-        set({ plantsLoading: false })
-      }
-    })()
-    try {
-      await plantRequest
-    } finally {
-      plantRequest = null
-    }
-  },
-
   fetchSectors: async () => {
     try {
       const sectors = await api.sectors.list()
@@ -296,12 +263,6 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   openClientDialog: () => set({ clientDialogOpen: true, editingClient: null }),
   closeClientDialog: () => set({ clientDialogOpen: false, editingClient: null }),
-  openPlantDialog: async (plant) => {
-    const { clients, fetchClients } = get()
-    if (clients.length === 0) await fetchClients()
-    set({ plantDialogOpen: true, editingPlant: plant })
-  },
-  closePlantDialog: () => set({ plantDialogOpen: false, editingPlant: null }),
   openClientEditDialog: (client) =>
     set({ clientDialogOpen: true, editingClient: client }),
 
@@ -406,7 +367,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   createClient: async (body) => {
     const client = await api.clients.create(body)
-    await Promise.all([get().fetchClients(), get().fetchPlants()])
+    await get().fetchClients()
     return client
   },
 
@@ -428,27 +389,11 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   updateClient: async (id, body) => {
     await api.clients.update(id, body)
-    await Promise.all([get().fetchClients(), get().fetchPlants()])
+    await get().fetchClients()
   },
 
   deleteClient: async (id) => {
     await api.clients.remove(id)
-    await Promise.all([get().fetchClients(), get().fetchPlants()])
-  },
-
-  createPlant: async (body) => {
-    const plant = await api.plants.create(body)
-    await Promise.all([get().fetchPlants(), get().fetchClients()])
-    return plant
-  },
-
-  updatePlant: async (id, body) => {
-    await api.plants.update(id, body)
-    await Promise.all([get().fetchPlants(), get().fetchClients()])
-  },
-
-  deletePlant: async (id) => {
-    await api.plants.remove(id)
-    await Promise.all([get().fetchPlants(), get().fetchClients()])
+    await get().fetchClients()
   },
 }))
