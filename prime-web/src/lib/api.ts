@@ -1,3 +1,4 @@
+import { AUTH_TOKEN_KEY, clearPersistedAuth } from '@/store/persistence'
 import type {
   AdminDashboardStatsDto,
   AttachmentDto,
@@ -32,7 +33,7 @@ import type {
 
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api'
 
-export const AUTH_TOKEN_KEY = 'prime.auth.token'
+export { AUTH_TOKEN_KEY }
 
 function getToken(): string | null {
   try {
@@ -43,12 +44,7 @@ function getToken(): string | null {
 }
 
 function clearSession() {
-  try {
-    localStorage.removeItem(AUTH_TOKEN_KEY)
-    localStorage.removeItem('prime.auth')
-  } catch {
-    // ignore storage errors
-  }
+  clearPersistedAuth()
   window.location.assign('/login')
 }
 

@@ -16,7 +16,7 @@ import {
 import { formatDateShort, getUrgencyMeta } from '@/lib/format'
 import type { WorkflowStatus } from '@/lib/types'
 import { api } from '@/lib/api'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 const MAX_VISIBLE_REQUESTS = 5
 const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')

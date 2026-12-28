@@ -35,8 +35,7 @@ import {
   WORKFLOW_STATUS_META,
 } from '@/lib/format'
 import type { AttachmentDto, ClientResponseRoundDto, ClientResponseStatus, RequisitionDto, WorkflowStatus } from '@/lib/types'
-import { useAppStore } from '@/store/useAppStore'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 const WORKFLOW_STAGES: WorkflowStatus[] = ['Draft', 'InReview', 'InProgress', 'SentToClient', 'Archived']
 const CLIENT_RESPONSE_LABELS: Record<ClientResponseStatus, string> = {
@@ -85,8 +84,8 @@ export function RequisitionDetailPage() {
   const requisitionId = Number(id)
 
   const deleteRequisition = useAppStore((s) => s.deleteRequisition)
-  const role = useAuthStore((s) => s.user?.role)
-  const currentUserId = useAuthStore((s) => s.user?.id)
+  const role = useAppStore((s) => s.user?.role)
+  const currentUserId = useAppStore((s) => s.user?.id)
 
   const { toast } = useToast()
 

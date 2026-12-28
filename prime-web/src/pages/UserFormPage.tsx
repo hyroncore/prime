@@ -22,7 +22,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast'
 import type { UserRole } from '@/lib/types'
 import { api } from '@/lib/api'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 import { USER_EDIT_FORM_TEXT } from '@/components/users/userEditFormConstants'
 import { userEditSchema, type UserEditFormValues } from '@/components/users/userEditSchema'
 import { ManagerAssignmentSelect } from '@/components/users/ManagerAssignmentSelect'
@@ -33,8 +33,8 @@ export function UserFormPage() {
   const navigate = useNavigate()
   const { id } = useParams()
   const userId = Number(id)
-  const currentUser = useAuthStore((state) => state.user)
-  const updateUser = useAuthStore((state) => state.updateUser)
+  const currentUser = useAppStore((state) => state.user)
+  const updateUser = useAppStore((state) => state.updateUser)
   const { toast } = useToast()
 
   const [username, setUsername] = useState('')

@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/table'
 import { StatusBadge } from '@/components/StatusBadge'
 import { WORKFLOW_STATUS_META } from '@/lib/format'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 import type { RequisitionDto } from '@/lib/types'
 import type { TabKey, WorkflowActionType } from './workflowTypes'
 

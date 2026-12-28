@@ -21,7 +21,7 @@ import { useToast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/format'
 import type { BackupHistoryResponseDto, SystemHealthDto } from '@/lib/types'
 import { api } from '@/lib/api'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 

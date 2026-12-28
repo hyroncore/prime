@@ -6,7 +6,7 @@ import { ChangePasswordDialog } from '@/components/ChangePasswordDialog'
 import { formatRelativeTime } from '@/lib/format'
 import { format } from 'date-fns'
 import { ar } from 'date-fns/locale'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 function roleLabel(role?: string) {
   switch (role) {
@@ -22,8 +22,8 @@ function roleLabel(role?: string) {
 }
 
 export function AccountPage() {
-  const user = useAuthStore((s) => s.user)
-  const logout = useAuthStore((s) => s.logout)
+  const user = useAppStore((s) => s.user)
+  const logout = useAppStore((s) => s.logout)
   const [passwordDialogOpen, setPasswordDialogOpen] = useState(false)
 
   const handleLogout = () => {

@@ -1,8 +1,8 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 export function DashboardRedirect() {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   const location = useLocation()
 
   if (!role) return <Navigate to="/login" replace state={{ from: location }} />

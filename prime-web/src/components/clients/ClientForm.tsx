@@ -21,7 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { useToast } from '@/hooks/use-toast'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 import type { ClientDto } from '@/lib/types'
 import { CLIENT_FORM_TEXT } from './clientFormConstants'
 import { clientSchema, type ClientFormValues } from './clientSchema'

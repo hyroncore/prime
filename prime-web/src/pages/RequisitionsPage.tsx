@@ -56,8 +56,7 @@ import {
   STATUS_OPTIONS,
   WORKFLOW_STATUS_META,
 } from '@/lib/format'
-import { useAppStore } from '@/store/useAppStore'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 import type { RequisitionDto } from '@/lib/types'
 
 type SortKey =
@@ -122,8 +121,8 @@ export function RequisitionsPage() {
   const openDrawer = useAppStore((s) => s.openDrawer)
   const deleteRequisition = useAppStore((s) => s.deleteRequisition)
   const kpiStats = useAppStore((s) => s.kpiStats)
-  const role = useAuthStore((s) => s.user?.role)
-  const currentUserId = useAuthStore((s) => s.user?.id)
+  const role = useAppStore((s) => s.user?.role)
+  const currentUserId = useAppStore((s) => s.user?.id)
   const isEmployee = role === 'User'
   const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 

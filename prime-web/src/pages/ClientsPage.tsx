@@ -22,23 +22,23 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useToast } from '@/hooks/use-toast'
-import { useAppStore } from '@/store/useAppStore'
-import { useAuthStore } from '@/store/useAuthStore'
+import { ClientFormDialog } from '@/components/ClientFormDialog'
+import { useAppStore } from '@/store'
 import type { ClientDto } from '@/lib/types'
 
 export function ClientsPage() {
   const navigate = useNavigate()
   const clients = useAppStore((state) => state.clients)
   const loading = useAppStore((state) => state.clientsLoading)
-  const openClientEditDialog = useAppStore((state) => state.openClientEditDialog)
   const deleteClient = useAppStore((state) => state.deleteClient)
   const fetchClients = useAppStore((state) => state.fetchClients)
-  const role = useAuthStore((state) => state.user?.role)
+  const role = useAppStore((state) => state.user?.role)
   const isAdmin = role === 'Admin'
   const { toast } = useToast()
 
   const [searchTerm, setSearchTerm] = useState('')
   const [deleteTarget, setDeleteTarget] = useState<ClientDto | null>(null)
+  const [editingClient, setEditingClient] = useState<ClientDto | null>(null)
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -265,7 +265,7 @@ export function ClientsPage() {
                               type="button"
                               variant="ghost"
                               size="sm"
-                              onClick={() => openClientEditDialog(client)}
+                              onClick={() => setEditingClient(client)}
                             >
                               تعديل
                             </Button>
@@ -328,6 +328,12 @@ export function ClientsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <ClientFormDialog
+        open={editingClient != null}
+        client={editingClient}
+        onClose={() => setEditingClient(null)}
+      />
     </div>
   )
 }

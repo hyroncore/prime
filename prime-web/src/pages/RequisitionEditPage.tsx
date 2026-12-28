@@ -30,7 +30,7 @@ import { useArrowFieldNavigation } from '@/hooks/useArrowFieldNavigation'
 import { api } from '@/lib/api'
 import { toDateKey } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 interface FormValues {
   clientId: string

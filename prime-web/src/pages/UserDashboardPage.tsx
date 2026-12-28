@@ -14,8 +14,7 @@ import {
 import { formatDateShort, formatRelativeTime, getUrgencyMeta, toDateKey, WORKFLOW_STATUS_META, AUDIT_ACTION_META } from '@/lib/format'
 import { api } from '@/lib/api'
 import type { RequisitionDto, UserRecentActivityDto, UrgentRequisitionDto } from '@/lib/types'
-import { useAppStore } from '@/store/useAppStore'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 
@@ -68,7 +67,7 @@ function DashboardSkeleton() {
 
 export function UserDashboardPage() {
   const navigate = useNavigate()
-  const user = useAuthStore((state) => state.user)
+  const user = useAppStore((state) => state.user)
   const userStats = useAppStore((state) => state.userStats)
   const setUserStats = useAppStore((state) => state.setUserStats)
   const [activities, setActivities] = useState<UserRecentActivityDto[]>([])

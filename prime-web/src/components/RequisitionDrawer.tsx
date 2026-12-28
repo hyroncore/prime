@@ -16,7 +16,7 @@ import {
   formatIdentifier,
   getWorkflowStatusLabel,
 } from '@/lib/format'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 export function RequisitionDrawer() {
   const navigate = useNavigate()

@@ -13,7 +13,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { formatDate, toDateKey } from '@/lib/format'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 import type { WorkflowFilters as WorkflowFilterValues } from './workflowTypes'
 
 interface WorkflowFiltersProps {

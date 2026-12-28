@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { BellIcon } from '@phosphor-icons/react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 import { HEADER_TEXT } from './constants'
 
 export function NotificationsMenu() {

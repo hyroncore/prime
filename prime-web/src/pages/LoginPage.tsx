@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { EyeIcon, EyeSlashIcon } from '@phosphor-icons/react'
 import { useToast } from '@/hooks/use-toast'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 import { Input } from '@/components/ui/input'
 
 export function LoginPage() {
-  const login = useAuthStore((s) => s.login)
+  const login = useAppStore((s) => s.login)
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)

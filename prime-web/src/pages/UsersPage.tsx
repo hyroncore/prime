@@ -40,7 +40,7 @@ import {
 import { useToast } from '@/hooks/use-toast'
 import { formatRelativeTime } from '@/lib/format'
 import type { UserDto } from '@/lib/types'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 type SortKey = 'username' | 'displayName' | 'role' | 'isActive' | 'lastLoginAt'
 type SortDir = 'asc' | 'desc' | null
@@ -62,11 +62,11 @@ function roleLabel(role: UserDto['role']) {
 
 export function UsersPage() {
   const navigate = useNavigate()
-  const users = useAuthStore((s) => s.users)
-  const fetchUsers = useAuthStore((s) => s.fetchUsers)
-  const resetUserPassword = useAuthStore((s) => s.resetUserPassword)
-  const deleteUser = useAuthStore((s) => s.deleteUser)
-  const currentUser = useAuthStore((s) => s.user)
+  const users = useAppStore((s) => s.users)
+  const fetchUsers = useAppStore((s) => s.fetchUsers)
+  const resetUserPassword = useAppStore((s) => s.resetUserPassword)
+  const deleteUser = useAppStore((s) => s.deleteUser)
+  const currentUser = useAppStore((s) => s.user)
 
   const { toast } = useToast()
 

@@ -35,7 +35,7 @@ import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'
 import { formatBytes, toDateKey, validateAttachment } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 interface FormValues {
   clientId: string

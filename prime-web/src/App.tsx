@@ -1,6 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useEffect, useState, lazy, Suspense } from 'react'
-import { ClientFormDialog } from '@/components/ClientFormDialog'
 import { Header } from '@/components/layout/Header'
 import { RequisitionDrawer } from '@/components/RequisitionDrawer'
 import { Sidebar } from '@/components/Sidebar'
@@ -8,8 +7,7 @@ import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { Toaster } from '@/components/ui/toaster'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { LoginPage } from '@/pages/LoginPage'
-import { useAuthStore } from '@/store/useAuthStore'
-import { applyTheme, useSettingsStore } from '@/store/useSettingsStore'
+import { applyTheme, useAppStore } from '@/store'
 
 const DashboardRedirect = lazy(() => import('@/components/DashboardRedirect').then(m => ({ default: m.DashboardRedirect })))
 const UserDashboardPage = lazy(() => import('@/pages/UserDashboardPage').then(m => ({ default: m.UserDashboardPage })))
@@ -37,7 +35,7 @@ function PageSkeleton() {
 }
 
 function ThemeEngine() {
-  const theme = useSettingsStore((s) => s.theme)
+  const theme = useAppStore((s) => s.theme)
 
   useEffect(() => {
     applyTheme(theme)
@@ -53,9 +51,9 @@ function ThemeEngine() {
 }
 
 function AuthGate({ children }: { children: React.ReactNode }) {
-  const token = useAuthStore((s) => s.token)
-  const fetchMe = useAuthStore((s) => s.fetchMe)
-  const logout = useAuthStore((s) => s.logout)
+  const token = useAppStore((s) => s.token)
+  const fetchMe = useAppStore((s) => s.fetchMe)
+  const logout = useAppStore((s) => s.logout)
   const [checking, setChecking] = useState(Boolean(token))
 
   useEffect(() => {
@@ -89,25 +87,25 @@ function AuthGate({ children }: { children: React.ReactNode }) {
 }
 
 function RequireAdmin({ children }: { children: React.ReactNode }) {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   if (role !== 'Admin') return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequireManager({ children }: { children: React.ReactNode }) {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   if (role !== 'Manager') return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequireUser({ children }: { children: React.ReactNode }) {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   if (role !== 'User') return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
 function RequireStaff({ children }: { children: React.ReactNode }) {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   if (role !== 'Manager' && role !== 'User') return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
@@ -230,7 +228,6 @@ export default function App() {
               </div>
             </SidebarInset>
 
-            <ClientFormDialog />
             <RequisitionDrawer />
             <Toaster />
           </SidebarProvider>

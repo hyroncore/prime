@@ -25,7 +25,7 @@ import {
   SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 type NavItem = {
   to: string
@@ -83,7 +83,7 @@ function SidebarCollapseButton() {
 }
 
 export function Sidebar() {
-  const role = useAuthStore((s) => s.user?.role)
+  const role = useAppStore((s) => s.user?.role)
   const { pathname } = useLocation()
 
   const sections =

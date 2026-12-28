@@ -10,7 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 import { HEADER_TEXT } from './constants'
 import { ThemeToggle } from './ThemeToggle'
 
@@ -25,8 +25,8 @@ function getInitial(displayName: string): string {
 }
 
 export function UserMenu({ open, onOpenChange }: UserMenuProps) {
-  const user = useAuthStore((state) => state.user)
-  const logout = useAuthStore((state) => state.logout)
+  const user = useAppStore((state) => state.user)
+  const logout = useAppStore((state) => state.logout)
   const navigate = useNavigate()
 
   if (!user) return null

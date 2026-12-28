@@ -10,7 +10,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 
 export function ChangePasswordDialog({
   open,
@@ -19,7 +19,7 @@ export function ChangePasswordDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
-  const changePassword = useAuthStore((s) => s.changePassword)
+  const changePassword = useAppStore((s) => s.changePassword)
   const { toast } = useToast()
 
   const [currentPassword, setCurrentPassword] = useState('')

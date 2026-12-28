@@ -7,7 +7,7 @@ import {
   BreadcrumbSeparator,
 } from '@/components/ui/breadcrumb'
 import { requisitionsPageLabel } from '@/lib/format'
-import { useAuthStore } from '@/store/useAuthStore'
+import { useAppStore } from '@/store'
 import { HEADER_TEXT } from './constants'
 
 interface Crumb {
@@ -74,7 +74,7 @@ function getBreadcrumbs(pathname: string, requisitionsLabel: string): Crumb[] {
 
 export function Breadcrumbs() {
   const { pathname } = useLocation()
-  const role = useAuthStore((state) => state.user?.role)
+  const role = useAppStore((state) => state.user?.role)
   const items = getBreadcrumbs(pathname, requisitionsPageLabel(role))
 
   return (

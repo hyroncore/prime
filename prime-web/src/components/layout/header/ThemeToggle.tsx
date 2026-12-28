@@ -1,6 +1,6 @@
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { HEADER_TEXT } from './constants'
-import { useSettingsStore, type ThemePreference } from '@/store/useSettingsStore'
+import { useAppStore, type ThemePreference } from '@/store'
 
 const options: { value: ThemePreference; label: string }[] = [
   { value: 'light', label: HEADER_TEXT.themeLight },
@@ -13,8 +13,8 @@ function isThemePreference(value: string): value is ThemePreference {
 }
 
 export function ThemeToggle() {
-  const theme = useSettingsStore((state) => state.theme)
-  const setTheme = useSettingsStore((state) => state.setTheme)
+  const theme = useAppStore((state) => state.theme)
+  const setTheme = useAppStore((state) => state.setTheme)
 
   return (
     <div className="space-y-2 px-2 py-2">

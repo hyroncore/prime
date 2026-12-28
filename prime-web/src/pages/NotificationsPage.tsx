@@ -6,7 +6,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { formatDateTime } from '@/lib/format'
 import { api } from '@/lib/api'
 import type { NotificationDto } from '@/lib/types'
-import { useAppStore } from '@/store/useAppStore'
+import { useAppStore } from '@/store'
 
 export function NotificationsPage() {
   const navigate = useNavigate()
