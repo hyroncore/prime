@@ -21,141 +21,63 @@ namespace Prime.Api.Migrations
                 "\"PurchaseRequisitions\", \"RequisitionSequences\" " +
                 "RESTART IDENTITY CASCADE;");
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_ClientResponseRounds_Users_RecordedById",
-                table: "ClientResponseRounds");
+            // Legacy drops use raw idempotent SQL instead of generated Drop*
+            // operations. In particular, the FK created by
+            // SeparateRequestWorkflowAndClientResponses was declared with a
+            // 68-character name, which PostgreSQL truncated to 63 characters,
+            // so EF's generated truncated (~) name does not match it.
+            migrationBuilder.Sql(
+                """
+                ALTER TABLE "ClientResponseRounds"
+                    DROP CONSTRAINT IF EXISTS "FK_ClientResponseRounds_Users_RecordedById";
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_ApprovedById",
-                table: "PurchaseRequisitions");
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_ApprovedById";
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_DeclinedById";
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_OutcomeRecordedById";
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_ProcessedById";
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_RevisedById";
+                ALTER TABLE "PurchaseRequisitions"
+                    DROP CONSTRAINT IF EXISTS "FK_PurchaseRequisitions_Users_SubmittedById";
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_DeclinedById",
-                table: "PurchaseRequisitions");
+                ALTER TABLE "RequisitionAttachments"
+                    DROP CONSTRAINT IF EXISTS "FK_RequisitionAttachments_ClientResponseRounds_ClientResponseRoundId";
+                ALTER TABLE "RequisitionAttachments"
+                    DROP CONSTRAINT IF EXISTS "FK_RequisitionAttachments_ClientResponseRounds_ClientResponseR~";
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_OutcomeRecordedById",
-                table: "PurchaseRequisitions");
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_ApprovedById";
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_DeclinedById";
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_OutcomeRecordedById";
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_ProcessedById";
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_RequestStatus_Status";
+                DROP INDEX IF EXISTS "IX_PurchaseRequisitions_RevisedById";
+                DROP INDEX IF EXISTS "IX_ClientResponseRounds_RecordedById";
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_ProcessedById",
-                table: "PurchaseRequisitions");
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "ApprovedById";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "CancelledAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "CompletedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "DeclinedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "DeclinedById";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "InternalApprovedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "IsInternallyApproved";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "OutcomeRecordedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "OutcomeRecordedById";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "ProcessedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "ProcessedById";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "ReviewType";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "RevisedAt";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "RevisedById";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "RevisionNotes";
+                ALTER TABLE "PurchaseRequisitions" DROP COLUMN IF EXISTS "Status";
 
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_RevisedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_PurchaseRequisitions_Users_SubmittedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropForeignKey(
-                name: "FK_RequisitionAttachments_ClientResponseRounds_ClientResponseR~",
-                table: "RequisitionAttachments");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_ApprovedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_DeclinedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_OutcomeRecordedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_ProcessedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_RequestStatus_Status",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_PurchaseRequisitions_RevisedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropIndex(
-                name: "IX_ClientResponseRounds_RecordedById",
-                table: "ClientResponseRounds");
-
-            migrationBuilder.DropColumn(
-                name: "ApprovedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "CancelledAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "CompletedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "DeclinedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "DeclinedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "InternalApprovedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "IsInternallyApproved",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "OutcomeRecordedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "OutcomeRecordedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "ProcessedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "ProcessedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "ReviewType",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "RevisedAt",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "RevisedById",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "RevisionNotes",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "Status",
-                table: "PurchaseRequisitions");
-
-            migrationBuilder.DropColumn(
-                name: "RecordedById",
-                table: "ClientResponseRounds");
-
-            migrationBuilder.DropColumn(
-                name: "ResponseDate",
-                table: "ClientResponseRounds");
-
-            migrationBuilder.DropColumn(
-                name: "Status",
-                table: "ClientResponseRounds");
+                ALTER TABLE "ClientResponseRounds" DROP COLUMN IF EXISTS "RecordedById";
+                ALTER TABLE "ClientResponseRounds" DROP COLUMN IF EXISTS "ResponseDate";
+                ALTER TABLE "ClientResponseRounds" DROP COLUMN IF EXISTS "Status";
+                """);
 
             migrationBuilder.RenameColumn(
                 name: "ClientResponseRoundId",

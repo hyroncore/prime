@@ -37,5 +37,18 @@ public class MigrationTests
         Assert.DoesNotContain(
             builder.Operations,
             operation => operation is InsertDataOperation or UpdateDataOperation);
+
+        Assert.DoesNotContain(
+            builder.Operations,
+            operation => operation is DropForeignKeyOperation or DropIndexOperation or DropColumnOperation);
+
+        var drops = Assert.Single(
+            builder.Operations.OfType<SqlOperation>(),
+            operation => operation.Sql.Contains("DROP CONSTRAINT IF EXISTS", StringComparison.Ordinal));
+        Assert.Contains(
+            "DROP CONSTRAINT IF EXISTS \"FK_RequisitionAttachments_ClientResponseRounds_ClientResponseRoundId\"",
+            drops.Sql);
+        Assert.Contains("DROP INDEX IF EXISTS \"IX_ClientResponseRounds_RecordedById\"", drops.Sql);
+        Assert.Contains("DROP COLUMN IF EXISTS \"Status\"", drops.Sql);
     }
 }
