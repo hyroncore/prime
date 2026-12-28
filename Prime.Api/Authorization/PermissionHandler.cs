@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Prime.Api.Data;
+using Prime.Api.Services;
 
 namespace Prime.Api.Authorization;
 
@@ -18,10 +19,19 @@ public class PermissionHandler : AuthorizationHandler<PermissionRequirement>
 
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionRequirement requirement)
     {
-        var userId = _httpContext.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (string.IsNullOrEmpty(userId)) return;
+        var userIdValue = _httpContext.HttpContext?.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!int.TryParse(userIdValue, out var userId)) return;
 
-        var permissions = await GetEffectivePermissionsAsync(int.Parse(userId));
+        var role = await _db.Users
+            .Where(u => u.Id == userId)
+            .Select(u => u.Role)
+            .FirstOrDefaultAsync();
+        if (string.IsNullOrEmpty(role)) return;
+
+        if (role == UserRoles.Admin && requirement.PermissionKey.StartsWith("req:", StringComparison.Ordinal))
+            return;
+
+        var permissions = await GetEffectivePermissionsAsync(userId);
 
         if (permissions.Contains(requirement.PermissionKey))
             context.Succeed(requirement);
@@ -50,6 +60,12 @@ public class PermissionHandler : AuthorizationHandler<PermissionRequirement>
         {
             if (p.IsGranted) perms.Add(p.Key);
             else perms.Remove(p.Key);
+        }
+
+        var isAdmin = await _db.Users.AnyAsync(u => u.Id == userId && u.Role == UserRoles.Admin);
+        if (isAdmin)
+        {
+            perms.RemoveWhere(key => key.StartsWith("req:", StringComparison.Ordinal));
         }
 
         return perms;

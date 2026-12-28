@@ -31,7 +31,6 @@ public class AuthEnforcementTests
     [Theory]
     [InlineData(typeof(ClientsController))]
     [InlineData(typeof(PlantsController))]
-    [InlineData(typeof(AttachmentsController))]
     [InlineData(typeof(UsersController))]
     public void DeleteAction_RequiresAdminRole(Type controllerType)
     {
@@ -42,6 +41,42 @@ public class AuthEnforcementTests
         var auth = deleteAction.GetCustomAttribute<AuthorizeAttribute>();
         Assert.NotNull(auth);
         Assert.Equal(UserRoles.Admin, auth.Roles);
+    }
+
+    [Fact]
+    public void AttachmentDelete_RequiresEditPermissionInsteadOfAdminRole()
+    {
+        var deleteAction = typeof(AttachmentsController)
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public)
+            .Single(method => method.GetCustomAttribute<HttpDeleteAttribute>() is not null);
+
+        var auth = deleteAction.GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(auth);
+        Assert.Equal("req:edit", auth.Policy);
+        Assert.Null(auth.Roles);
+    }
+
+    [Fact]
+    public void RequisitionsController_ExcludesAdminRole()
+    {
+        var auth = typeof(RequisitionsController)
+            .GetCustomAttributes<AuthorizeAttribute>()
+            .Single();
+
+        Assert.NotNull(auth.Roles);
+        var roles = auth.Roles.Split(',', StringSplitOptions.TrimEntries);
+        Assert.Contains(UserRoles.Manager, roles);
+        Assert.Contains(UserRoles.User, roles);
+        Assert.DoesNotContain(UserRoles.Admin, roles);
+    }
+
+    [Fact]
+    public void ManagerDashboardStats_RequiresManagerRoleOnly()
+    {
+        var action = typeof(DashboardController).GetMethod(nameof(DashboardController.GetManagerStats))!;
+        var auth = action.GetCustomAttribute<AuthorizeAttribute>();
+        Assert.NotNull(auth);
+        Assert.Equal(UserRoles.Manager, auth.Roles);
     }
 
     [Fact]

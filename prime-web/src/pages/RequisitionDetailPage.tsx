@@ -87,7 +87,6 @@ export function RequisitionDetailPage() {
   const deleteRequisition = useAppStore((s) => s.deleteRequisition)
   const role = useAuthStore((s) => s.user?.role)
   const currentUserId = useAuthStore((s) => s.user?.id)
-  const isAdmin = role === 'Admin'
 
   const { toast } = useToast()
 
@@ -400,7 +399,7 @@ export function RequisitionDetailPage() {
   const isOwner = detail.createdById === currentUserId
   const isResponsibleManager = detail.responsibleManagerId === currentUserId
   const isActive = detail.requestStatus === 'Active'
-  const isManagerReviewer = role === 'Admin' || (role === 'Manager' && isResponsibleManager)
+  const isManagerReviewer = role === 'Manager' && isResponsibleManager
   const clientResponseRounds = detail.clientResponses ?? []
   const requisitionAttachments = (detail.attachments ?? []).filter(
     (attachment) => attachment.clientResponseRoundId == null,
@@ -429,12 +428,12 @@ export function RequisitionDetailPage() {
   const canCancel = role === 'Manager' && isResponsibleManager && isActive
   const canEdit =
     permissions.includes('req:edit') &&
-    (isAdmin || isOwner || (role === 'Manager' && isResponsibleManager)) &&
+    (isOwner || (role === 'Manager' && isResponsibleManager)) &&
     isActive &&
     (detail.workflowStatus === 'Draft' || detail.workflowStatus === 'InProgress')
   const canDelete =
     permissions.includes('req:delete') &&
-    (isAdmin || (role === 'Manager' && isResponsibleManager)) &&
+    (isOwner || (role === 'Manager' && isResponsibleManager)) &&
     isActive &&
     detail.workflowStatus === 'Draft'
   const hasWorkflowAction =
@@ -746,7 +745,7 @@ export function RequisitionDetailPage() {
                       >
                         تحميل
                       </a>
-                      {isAdmin && (
+                      {canEdit && (
                         <Button
                           type="button"
                           variant="ghost"

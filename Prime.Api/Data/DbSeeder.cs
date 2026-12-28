@@ -132,12 +132,42 @@ public static class DbSeeder
         }
         db.SaveChanges();
 
+        // Admin supervises the system only and must never retain requisition permissions.
+        var adminReqRolePermissions = db.RolePermissions
+            .Include(rp => rp.Permission)
+            .Where(rp => rp.Role == UserRoles.Admin)
+            .ToList()
+            .Where(rp => rp.Permission is not null &&
+                         rp.Permission.Key.StartsWith("req:", StringComparison.Ordinal))
+            .ToList();
+        if (adminReqRolePermissions.Count > 0)
+        {
+            db.RolePermissions.RemoveRange(adminReqRolePermissions);
+        }
+
+        var adminUserIds = db.Users
+            .Where(u => u.Role == UserRoles.Admin)
+            .Select(u => u.Id)
+            .ToList();
+        var adminReqOverrides = db.UserPermissions
+            .Include(up => up.Permission)
+            .Where(up => adminUserIds.Contains(up.UserId))
+            .ToList()
+            .Where(up => up.Permission is not null &&
+                         up.Permission.Key.StartsWith("req:", StringComparison.Ordinal))
+            .ToList();
+        if (adminReqOverrides.Count > 0)
+        {
+            db.UserPermissions.RemoveRange(adminReqOverrides);
+        }
+        db.SaveChanges();
+
         // Seed default role permissions
         var defaults = new Dictionary<string, string[]>
         {
-            ["Admin"] = new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit" },
+            ["Admin"] = new[] { "admin:manage_system" },
             ["Manager"] = new[] { "req:create", "req:edit", "req:delete", "req:review_action" },
-            ["User"] = new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit" }
+            ["User"] = new[] { "req:create", "req:edit", "req:delete", "req:submit_review", "req:request_submit" }
         };
 
         foreach (var (role, perms) in defaults)
@@ -145,9 +175,15 @@ public static class DbSeeder
             foreach (var permKey in perms)
             {
                 var perm = db.Permissions.First(p => p.Key == permKey);
-                if (!db.RolePermissions.Any(rp => rp.Role == role && rp.PermissionId == perm.Id))
+                var existing = db.RolePermissions
+                    .FirstOrDefault(rp => rp.Role == role && rp.PermissionId == perm.Id);
+                if (existing is null)
                 {
                     db.RolePermissions.Add(new RolePermission { Role = role, PermissionId = perm.Id, IsGranted = true });
+                }
+                else if (role == UserRoles.User && permKey == "req:delete" && !existing.IsGranted)
+                {
+                    existing.IsGranted = true;
                 }
             }
         }

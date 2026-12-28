@@ -25,6 +25,7 @@ public class DashboardController : ControllerBase
     [HttpGet("stats")]
     public async Task<ActionResult<DashboardStatsDto>> GetStats()
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         try
         {
             var requisitions = RequisitionAccess.ApplyScope(
@@ -194,6 +195,7 @@ public class DashboardController : ControllerBase
     [Authorize]
     public async Task<ActionResult<UserDashboardStatsDto>> GetUserStats()
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         try
         {
             var userId = GetCurrentUserId();
@@ -324,6 +326,7 @@ public class DashboardController : ControllerBase
     public async Task<ActionResult<List<UserRecentActivityDto>>> GetUserActivity(
         [FromQuery] int limit = 8)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         try
         {
             var userId = GetCurrentUserId();
@@ -383,11 +386,9 @@ public class DashboardController : ControllerBase
             var totalClients = await _db.Clients.CountAsync();
             var totalPlants = await _db.Plants.CountAsync();
 
-            var activeClients = await _db.PurchaseRequisitions
-                .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
-                .Select(r => r.Plant!.ClientId)
-                .Distinct()
-                .CountAsync();
+            // Admin dashboard must not expose requisition-derived data.
+            const int activeClients = 0;
+            var topClients = new List<TopClientDto>();
 
             var recentUsers = await _db.Users
                 .OrderByDescending(u => u.CreatedAt)
@@ -400,40 +401,6 @@ public class DashboardController : ControllerBase
                     u.IsActive,
                     u.LastLoginAt))
                 .ToListAsync();
-
-            var topClientRows = await _db.PurchaseRequisitions
-                .GroupBy(r => new { r.Plant!.ClientId, r.Plant.Client!.Name })
-                .Select(group => new
-                {
-                    group.Key.ClientId,
-                    ClientName = group.Key.Name,
-                    Total = group.Count()
-                })
-                .OrderByDescending(group => group.Total)
-                .Take(5)
-                .ToListAsync();
-            var topClientIds = topClientRows.Select(group => group.ClientId).ToList();
-            var topClientWins = await _db.PurchaseRequisitions
-                .Where(r =>
-                    topClientIds.Contains(r.Plant!.ClientId) &&
-                    r.RequestStatus == nameof(RequestStatus.Completed))
-                .Select(r => new
-                {
-                    r.Plant!.ClientId,
-                    Outcome = r.ClientResponses
-                        .OrderByDescending(response => response.SubmittedAt)
-                        .Select(response => response.Status)
-                        .FirstOrDefault()
-                })
-                .Where(r => r.Outcome == nameof(ClientResponseStatus.Approved))
-                .GroupBy(r => r.ClientId)
-                .Select(group => new { ClientId = group.Key, Won = group.Count() })
-                .ToDictionaryAsync(group => group.ClientId, group => group.Won);
-            var topClients = topClientRows.Select(group => new TopClientDto(
-                group.ClientId,
-                group.ClientName,
-                group.Total,
-                topClientWins.GetValueOrDefault(group.ClientId))).ToList();
 
             return Ok(new AdminDashboardStatsDto(
                 totalUsers,
@@ -456,27 +423,23 @@ public class DashboardController : ControllerBase
     }
 
     [HttpGet("manager-stats")]
-    [Authorize(Roles = "Manager,Admin")]
+    [Authorize(Roles = "Manager")]
     public async Task<ActionResult<ManagerDashboardStatsDto>> GetManagerStats()
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         try
         {
             var userId = GetCurrentUserId();
-            var isAdmin = User.IsInRole(UserRoles.Admin);
 
             var teamUsers = await _db.Users
                 .Where(u => u.IsActive
                     && u.Role == UserRoles.User
-                    && (isAdmin || u.ManagerId == userId))
+                    && u.ManagerId == userId)
                 .ToListAsync();
             var teamUserIds = teamUsers.Select(u => u.Id).ToList();
 
-            IQueryable<PurchaseRequisition> requisitionsQuery = _db.PurchaseRequisitions;
-            if (!isAdmin)
-            {
-                requisitionsQuery = requisitionsQuery
-                    .Where(r => r.CreatedById.HasValue && teamUserIds.Contains(r.CreatedById.Value));
-            }
+            var requisitionsQuery = _db.PurchaseRequisitions
+                .Where(r => r.CreatedById.HasValue && teamUserIds.Contains(r.CreatedById.Value));
 
             var teamRows = await requisitionsQuery
                 .Select(r => new
@@ -586,14 +549,12 @@ public class DashboardController : ControllerBase
     [Authorize(Policy = "req:review_action")]
     public async Task<ActionResult<WorkflowCountsDto>> GetWorkflowCounts()
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         try
         {
-            IQueryable<PurchaseRequisition> query = _db.PurchaseRequisitions;
-            if (User.IsInRole(UserRoles.Manager) && !User.IsInRole(UserRoles.Admin))
-            {
-                var managerId = GetCurrentUserId();
-                query = query.Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
-            }
+            var managerId = GetCurrentUserId();
+            var query = _db.PurchaseRequisitions
+                .Where(r => r.CreatedBy != null && r.CreatedBy.ManagerId == managerId);
 
             var reviewCount = await query
                 .Where(r =>

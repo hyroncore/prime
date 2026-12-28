@@ -21,9 +21,9 @@ public class TokenService(IConfiguration config, TimeProvider time)
         
         string[] rolePermissions = user.Role switch
         {
-            "Admin" => new[] { "admin:manage_system", "req:create", "req:edit", "req:delete", "req:submit_review", "req:review_action", "req:request_submit" },
+            "Admin" => new[] { "admin:manage_system" },
             "Manager" => new[] { "req:create", "req:edit", "req:delete", "req:review_action" },
-            "User" => new[] { "req:create", "req:edit", "req:submit_review", "req:request_submit" },
+            "User" => new[] { "req:create", "req:edit", "req:delete", "req:submit_review", "req:request_submit" },
             _ => Array.Empty<string>()
         };
 

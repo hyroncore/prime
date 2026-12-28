@@ -124,7 +124,6 @@ export function RequisitionsPage() {
   const kpiStats = useAppStore((s) => s.kpiStats)
   const role = useAuthStore((s) => s.user?.role)
   const currentUserId = useAuthStore((s) => s.user?.id)
-  const isAdmin = role === 'Admin'
   const isEmployee = role === 'User'
   const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 
@@ -358,8 +357,7 @@ export function RequisitionsPage() {
             عرض التفاصيل
           </DropdownMenuItem>
           {canEditRequest &&
-            (isAdmin ||
-              row.createdById === currentUserId ||
+            (row.createdById === currentUserId ||
               (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
             row.requestStatus === 'Active' &&
             (row.workflowStatus === 'Draft' || row.workflowStatus === 'InProgress') && (
@@ -373,7 +371,8 @@ export function RequisitionsPage() {
             </DropdownMenuItem>
           )}
           {canDeleteRequest &&
-            (isAdmin || (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+            (row.createdById === currentUserId ||
+              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
             row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
             <>
               <DropdownMenuSeparator />

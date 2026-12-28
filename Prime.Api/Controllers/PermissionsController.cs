@@ -43,6 +43,10 @@ public class PermissionsController : ControllerBase
                     .Where(rp => rp.Role == role && rp.PermissionId == p.Id)
                     .Select(rp => rp.IsGranted)
                     .FirstOrDefault();
+                if (role == UserRoles.Admin && p.Key.StartsWith("req:", StringComparison.Ordinal))
+                {
+                    granted = false;
+                }
                 
                 cells.Add(new PermissionCellDto(p.Id, p.Key, granted));
             }
@@ -63,16 +67,24 @@ public class PermissionsController : ControllerBase
 
         foreach (var perm in request.Permissions)
         {
+            var permission = await _db.Permissions.FindAsync(perm.PermissionId);
+            var isGranted = perm.IsGranted;
+            if (role == UserRoles.Admin &&
+                permission?.Key.StartsWith("req:", StringComparison.Ordinal) == true)
+            {
+                isGranted = false;
+            }
+
             var rp = await _db.RolePermissions
                 .FirstOrDefaultAsync(rp => rp.Role == role && rp.PermissionId == perm.PermissionId);
 
             if (rp == null)
             {
-                _db.RolePermissions.Add(new RolePermission { Role = role, PermissionId = perm.PermissionId, IsGranted = perm.IsGranted });
+                _db.RolePermissions.Add(new RolePermission { Role = role, PermissionId = perm.PermissionId, IsGranted = isGranted });
             }
             else
             {
-                rp.IsGranted = perm.IsGranted;
+                rp.IsGranted = isGranted;
             }
         }
         await _db.SaveChangesAsync();
@@ -88,16 +100,24 @@ public class PermissionsController : ControllerBase
 
         foreach (var perm in request.Permissions)
         {
+            var permission = await _db.Permissions.FindAsync(perm.PermissionId);
+            var isGranted = perm.IsGranted;
+            if (user.Role == UserRoles.Admin &&
+                permission?.Key.StartsWith("req:", StringComparison.Ordinal) == true)
+            {
+                isGranted = false;
+            }
+
             var up = await _db.UserPermissions
                 .FirstOrDefaultAsync(up => up.UserId == userId && up.PermissionId == perm.PermissionId);
 
             if (up == null)
             {
-                _db.UserPermissions.Add(new UserPermission { UserId = userId, PermissionId = perm.PermissionId, IsGranted = perm.IsGranted });
+                _db.UserPermissions.Add(new UserPermission { UserId = userId, PermissionId = perm.PermissionId, IsGranted = isGranted });
             }
             else
             {
-                up.IsGranted = perm.IsGranted;
+                up.IsGranted = isGranted;
             }
         }
         await _db.SaveChangesAsync();

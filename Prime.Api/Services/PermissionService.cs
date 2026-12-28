@@ -29,9 +29,11 @@ public class PermissionService
             .Distinct()
             .ToDictionary(
                 r => r,
-                r => _db.RolePermissions
-                    .Where(rp => rp.Role == r && rp.IsGranted)
-                    .Include(rp => rp.Permission)
+                r => rolePerms
+                    .Where(rp => rp.Role == r &&
+                        rp.IsGranted &&
+                        !(r == UserRoles.Admin &&
+                          rp.Permission.Key.StartsWith("req:", StringComparison.Ordinal)))
                     .Select(rp => rp.Permission.Key)
                     .ToList()
             );
@@ -60,6 +62,12 @@ public class PermissionService
         {
             if (p.IsGranted) perms.Add(p.Key);
             else perms.Remove(p.Key);
+        }
+
+        var isAdmin = await _db.Users.AnyAsync(u => u.Id == userId && u.Role == UserRoles.Admin);
+        if (isAdmin)
+        {
+            perms.RemoveWhere(key => key.StartsWith("req:", StringComparison.Ordinal));
         }
 
         return perms;

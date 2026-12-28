@@ -203,7 +203,62 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
 
         SetCurrentUser(12, UserRoles.Admin);
-        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
+    }
+
+    [Fact]
+    public async Task AdminGetsForbidOnEveryRequisitionAction()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);
+        requisition.ReviewType = nameof(RequisitionReviewType.InitialReview);
+        await _db.SaveChangesAsync();
+        await SeedScopedAccessUsersAsync();
+        SetCurrentUser(12, UserRoles.Admin);
+
+        Assert.IsType<ForbidResult>((await _controller.List()).Result);
+        Assert.IsType<ForbidResult>((await _controller.Stats()).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetById(requisition.Id)).Result);
+        Assert.IsType<ForbidResult>((await _controller.Create(
+            new CreateRequisitionRequest("REF", _plantId, "03", "Title", DateTime.UtcNow.AddDays(5), null))).Result);
+        Assert.IsType<ForbidResult>((await _controller.Update(
+            requisition.Id,
+            new UpdateRequisitionRequest("REF", _plantId, "03", "Title", DateTime.UtcNow.AddDays(5), null, null))).Result);
+        Assert.IsType<ForbidResult>(await _controller.Delete(requisition.Id));
+        Assert.IsType<ForbidResult>((await _controller.SubmitForReview(
+            requisition.Id, new SubmitForReviewRequest("Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved), DateTime.UtcNow, "Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.SubmitRevisedWork(
+            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.Complete(
+            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.Cancel(
+            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
+    }
+
+    [Fact]
+    public async Task UserCanDeleteOwnActiveDraftOnly()
+    {
+        var ownDraft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        Assert.IsType<NoContentResult>(await _controller.Delete(ownDraft.Id));
+
+        var ownInProgress = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownInProgress.Id));
+
+        var ownCancelledDraft = await SeedRequisitionAsync(WorkflowStatus.Draft, RequestStatus.Cancelled);
+        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownCancelledDraft.Id));
+
+        await SeedScopedAccessUsersAsync();
+        var otherDraft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        otherDraft.CreatedById = 10;
+        await _db.SaveChangesAsync();
+        Assert.IsType<ForbidResult>(await _controller.Delete(otherDraft.Id));
     }
 
     [Fact]
@@ -239,8 +294,42 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
 
         SetCurrentUser(attachments, 12, UserRoles.Admin);
-        Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
-        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+        Assert.IsType<ForbidResult>((await attachments.Upload(requisition.Id, PdfFile("admin.pdf"))).Result);
+        Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
+        Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
+        Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
+    }
+
+    [Fact]
+    public async Task AttachmentDeleteFollowsEditRightsAndStatusLimits()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        await SeedScopedAccessUsersAsync();
+        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+
+        SetCurrentUser(attachments, 1, UserRoles.User);
+        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"));
+        var uploadedDto = Assert.IsType<AttachmentDto>(
+            Assert.IsType<CreatedAtActionResult>(uploaded.Result).Value);
+
+        SetCurrentUser(attachments, 10, UserRoles.User);
+        Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 11, UserRoles.Manager);
+        Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 12, UserRoles.Admin);
+        Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
+
+        SetCurrentUser(attachments, 2, UserRoles.Manager);
+        requisition.Status = nameof(WorkflowStatus.SentToClient);
+        await _db.SaveChangesAsync();
+        Assert.IsType<BadRequestObjectResult>(await attachments.Delete(uploadedDto.Id));
+
+        requisition.Status = nameof(WorkflowStatus.Draft);
+        await _db.SaveChangesAsync();
+        Assert.IsType<NoContentResult>(await attachments.Delete(uploadedDto.Id));
+        Assert.Empty(await _db.RequisitionAttachments.ToListAsync());
     }
 
     private async Task SeedScopedAccessUsersAsync()

@@ -176,13 +176,32 @@ public sealed class DashboardControllerTests : IDisposable
         Assert.Equal(1, unrelatedStats.NewCount);
 
         SetCurrentUser(1, UserRoles.Admin);
-        var adminStats = Assert.IsType<DashboardStatsDto>(
-            Assert.IsType<OkObjectResult>((await _controller.GetStats()).Result).Value);
-        Assert.Equal(8, adminStats.TotalCount);
-        Assert.Equal(4, adminStats.OpenCount);
-        Assert.Equal(1, adminStats.NewCount);
-        Assert.Equal(3, adminStats.ReviewCount);
-        Assert.Equal(4, adminStats.TotalUsers);
+        Assert.IsType<ForbidResult>((await _controller.GetStats()).Result);
+    }
+
+    [Fact]
+    public async Task AdminGetsForbidOnEveryRequisitionDashboardEndpoint()
+    {
+        SetCurrentUser(1, UserRoles.Admin);
+
+        Assert.IsType<ForbidResult>((await _controller.GetStats()).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetUserStats()).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetUserActivity()).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetManagerStats()).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetWorkflowCounts()).Result);
+    }
+
+    [Fact]
+    public async Task GetAdminStatsDoesNotExposeRequisitionDerivedData()
+    {
+        SetCurrentUser(1, UserRoles.Admin);
+
+        var response = Assert.IsType<AdminDashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetAdminStats()).Result).Value);
+
+        Assert.Equal(4, response.TotalUsers);
+        Assert.Equal(0, response.ActiveClients);
+        Assert.Empty(response.TopClients);
     }
 
     [Fact]

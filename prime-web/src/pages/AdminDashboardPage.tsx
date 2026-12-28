@@ -35,16 +35,13 @@ function getTotalRecords(health: SystemHealthDto | null) {
   if (!health) return null
   const { tableCounts } = health
   // Active users are already included in the total user count.
+  // Requisition-derived counts are not shown on the Admin dashboard.
   return (
     tableCounts.users +
     tableCounts.clients +
     tableCounts.plants +
-    tableCounts.requisitions +
-    tableCounts.auditLogs +
-    tableCounts.attachments +
     tableCounts.notifications +
     tableCounts.permissions +
-    tableCounts.requisitionSequences +
     tableCounts.rolePermissions +
     tableCounts.userPermissions +
     tableCounts.backupRecords
@@ -553,7 +550,7 @@ export function AdminDashboardPage() {
         </Card>
       </section>
 
-      <div className="grid gap-5 xl:grid-cols-2">
+      <div className="grid gap-5">
         <section aria-labelledby="users-heading" className="min-w-0">
           <Card className="h-full overflow-hidden shadow-none">
             <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
@@ -620,58 +617,6 @@ export function AdminDashboardPage() {
               <CardContent className="flex min-h-32 items-center justify-center p-5 text-center sm:p-6">
                 <p className="text-sm text-muted-foreground">
                   {statsError ? 'تعذر تحميل بيانات المستخدمين.' : 'لا يوجد مستخدمون لعرضهم.'}
-                </p>
-              </CardContent>
-            )}
-          </Card>
-        </section>
-
-        <section aria-labelledby="clients-heading" className="min-w-0">
-          <Card className="h-full overflow-hidden shadow-none">
-            <CardHeader className="border-b border-border/70 px-5 py-5 sm:px-6">
-              <div className="space-y-1">
-                <CardTitle render={<h2 />} id="clients-heading" className="text-base font-semibold">
-                  أكثر الشركات طلباً
-                </CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  الشركات مرتبة حسب عدد الطلبات
-                </p>
-              </div>
-            </CardHeader>
-            {statsLoading && !adminStats ? (
-              <CardContent className="space-y-3 p-5 sm:p-6">
-                {Array.from({ length: 3 }).map((_, index) => (
-                  <Skeleton key={index} className="h-12 w-full rounded-lg" />
-                ))}
-              </CardContent>
-            ) : adminStats?.topClients.length ? (
-              <div className="overflow-x-auto" aria-label="جدول الشركات الأكثر طلباً">
-                <Table className="min-w-[320px]">
-                  <TableCaption className="sr-only">
-                    الشركات وعدد الطلبات المسجلة
-                  </TableCaption>
-                  <TableHeader>
-                    <TableRow className="hover:bg-transparent">
-                      <TableHead scope="col">الشركة</TableHead>
-                      <TableHead scope="col" className="text-center">الطلبات</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {adminStats.topClients.map((client) => (
-                      <TableRow key={client.id}>
-                        <TableCell className="text-sm font-semibold">{client.name}</TableCell>
-                        <TableCell className="text-center text-sm font-semibold tabular-nums">
-                          {numberFormatter.format(client.totalRequisitions)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-            ) : (
-              <CardContent className="flex min-h-32 items-center justify-center p-5 text-center sm:p-6">
-                <p className="text-sm text-muted-foreground">
-                  {statsError ? 'تعذر تحميل بيانات الشركات.' : 'لا توجد بيانات شركات لعرضها.'}
                 </p>
               </CardContent>
             )}

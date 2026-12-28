@@ -48,7 +48,6 @@ const MANAGER_SECTIONS: NavItem[] = [
 
 const ADMIN_SECTIONS: NavItem[] = [
   { to: '/dashboard/admin', label: 'لوحة معلومات النظام', icon: GaugeIcon },
-  { to: '/requisitions', label: 'طلبات الشراء', icon: ClipboardTextIcon },
   { to: '/clients', label: 'العملاء', icon: BuildingsIcon },
   { to: '/users', label: 'المستخدمون', icon: UsersIcon },
 ]

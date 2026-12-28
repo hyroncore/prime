@@ -10,7 +10,7 @@ using Prime.Api.Services;
 namespace Prime.Api.Controllers;
 
 [ApiController]
-[Authorize]
+[Authorize(Roles = "Manager,User")]
 [Route("api/requisitions")]
 public class RequisitionsController : ControllerBase
 {
@@ -46,6 +46,7 @@ public class RequisitionsController : ControllerBase
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -189,6 +190,7 @@ public class RequisitionsController : ControllerBase
         [FromQuery] string? status = null,
         [FromQuery] string? workflowStatus = null)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -235,6 +237,7 @@ public class RequisitionsController : ControllerBase
     [HttpGet("{id:int}")]
     public async Task<ActionResult<RequisitionDto>> GetById(int id)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!RequisitionAccess.CanAccess(requisition, User)) return Forbid();
@@ -245,6 +248,7 @@ public class RequisitionsController : ControllerBase
     [Authorize(Policy = "req:create")]
     public async Task<ActionResult<RequisitionDto>> Create([FromBody] CreateRequisitionRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var plant = await _db.Plants
             .Include(p => p.Client)
             .FirstOrDefaultAsync(p => p.Id == request.PlantId);
@@ -295,6 +299,7 @@ public class RequisitionsController : ControllerBase
         int id,
         [FromBody] SubmitForReviewRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -324,6 +329,7 @@ public class RequisitionsController : ControllerBase
         int id,
         [FromBody] ReviewActionRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
@@ -416,6 +422,7 @@ public class RequisitionsController : ControllerBase
         int id,
         [FromBody] RequestSubmitRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -449,6 +456,7 @@ public class RequisitionsController : ControllerBase
         int id,
         [FromBody] RecordClientResponseRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -521,6 +529,7 @@ public class RequisitionsController : ControllerBase
         int id,
         [FromBody] RequestSubmitRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -563,6 +572,7 @@ public class RequisitionsController : ControllerBase
     [Authorize(Policy = "req:request_submit")]
     public async Task<ActionResult<RequisitionDto>> Complete(int id, [FromBody] RequestSubmitRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -597,6 +607,7 @@ public class RequisitionsController : ControllerBase
     [Authorize(Roles = "Manager")]
     public async Task<ActionResult<RequisitionDto>> Cancel(int id, [FromBody] RequestSubmitRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!User.IsInRole(UserRoles.Manager) || !IsResponsibleManager(requisition)) return Forbid();
@@ -625,6 +636,7 @@ public class RequisitionsController : ControllerBase
     [Authorize(Policy = "req:edit")]
     public async Task<ActionResult<RequisitionDto>> Update(int id, [FromBody] UpdateRequisitionRequest request)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition) && !CanManageRequisition(requisition)) return Forbid();
@@ -677,14 +689,15 @@ public class RequisitionsController : ControllerBase
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await _db.PurchaseRequisitions
             .Include(r => r.Attachments)
             .FirstOrDefaultAsync(r => r.Id == id);
         if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition) && !CanManageRequisition(requisition)) return Forbid();
         if (requisition.Status != nameof(WorkflowStatus.Draft) ||
             requisition.RequestStatus != nameof(RequestStatus.Active))
             return BadRequest(new { message = "Only active Draft requests can be deleted." });
-        if (!CanManageRequisition(requisition)) return Forbid();
 
         var paths = requisition.Attachments
             .Select(a => Path.Combine(_env.ContentRootPath, "uploads", "requisitions", id.ToString(), a.StoredFileName))
@@ -800,8 +813,7 @@ public class RequisitionsController : ControllerBase
         requisition.CreatedBy?.ManagerId == GetCurrentUserId();
 
     private bool CanManageRequisition(PurchaseRequisition requisition) =>
-        User.IsInRole(UserRoles.Admin) ||
-        (User.IsInRole(UserRoles.Manager) && IsResponsibleManager(requisition));
+        User.IsInRole(UserRoles.Manager) && IsResponsibleManager(requisition);
 
     private int GetCurrentUserId()
     {

@@ -39,6 +39,7 @@ public class AttachmentsController : ControllerBase
         IFormFile file,
         [FromForm] int? clientResponseRoundId = null)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await _db.PurchaseRequisitions
             .Include(r => r.CreatedBy)
             .FirstOrDefaultAsync(r => r.Id == id);
@@ -134,6 +135,7 @@ public class AttachmentsController : ControllerBase
     [HttpGet("requisitions/{id:int}/attachments")]
     public async Task<ActionResult<List<AttachmentDto>>> List(int id)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await _db.PurchaseRequisitions
             .Include(r => r.CreatedBy)
             .FirstOrDefaultAsync(r => r.Id == id);
@@ -158,6 +160,7 @@ public class AttachmentsController : ControllerBase
     [HttpGet("attachments/{id:int}/download")]
     public async Task<IActionResult> Download(int id)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var attachment = await _db.RequisitionAttachments
             .Include(a => a.Requisition)!
                 .ThenInclude(r => r!.CreatedBy)
@@ -189,16 +192,39 @@ public class AttachmentsController : ControllerBase
         return PhysicalFile(path, attachment.ContentType, attachment.FileName);
     }
 
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = "req:edit")]
     [HttpDelete("attachments/{id:int}")]
     public async Task<IActionResult> Delete(int id)
     {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var attachment = await _db.RequisitionAttachments
+            .Include(a => a.Requisition)!
+                .ThenInclude(r => r!.CreatedBy)
             .FirstOrDefaultAsync(a => a.Id == id);
 
         if (attachment is null)
         {
             return NotFound();
+        }
+
+        var requisition = attachment.Requisition;
+        if (requisition is null)
+        {
+            return Forbid();
+        }
+
+        var currentUserId = GetCurrentUserId();
+        var canEdit = requisition.CreatedById == currentUserId ||
+            (User.IsInRole(UserRoles.Manager) && requisition.CreatedBy?.ManagerId == currentUserId);
+        if (!canEdit)
+        {
+            return Forbid();
+        }
+
+        if (requisition.RequestStatus != nameof(Models.RequestStatus.Active) ||
+            requisition.Status is not (nameof(Models.WorkflowStatus.Draft) or nameof(Models.WorkflowStatus.InProgress)))
+        {
+            return BadRequest(new { message = "Only attachments on active Draft or In Progress requests can be deleted." });
         }
 
         _db.RequisitionAttachments.Remove(attachment);

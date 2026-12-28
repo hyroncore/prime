@@ -11,7 +11,7 @@ public static class RequisitionAccess
     {
         if (user.IsInRole(UserRoles.Admin))
         {
-            return query;
+            return query.Where(_ => false);
         }
 
         if (user.IsInRole(UserRoles.Manager))
@@ -31,7 +31,7 @@ public static class RequisitionAccess
 
     public static bool CanAccess(PurchaseRequisition requisition, ClaimsPrincipal user)
     {
-        if (user.IsInRole(UserRoles.Admin)) return true;
+        if (user.IsInRole(UserRoles.Admin)) return false;
 
         if (user.IsInRole(UserRoles.Manager))
         {

@@ -1,6 +1,10 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Prime.Api.Authorization;
 using Prime.Api.Data;
 using Prime.Api.Models;
 using Prime.Api.Services;
@@ -109,6 +113,129 @@ public class DbSeederTests : IDisposable
         Assert.Contains("req:edit", managerPermissions);
         Assert.Contains("req:delete", managerPermissions);
         Assert.Contains("req:review_action", managerPermissions);
+    }
+
+    [Fact]
+    public void Seed_AdminHasNoRequisitionPermissions()
+    {
+        DbSeeder.Seed(_db);
+
+        var adminPermissions = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.Admin && rp.IsGranted)
+            .Select(rp => rp.Permission!.Key)
+            .ToList();
+
+        Assert.Contains("admin:manage_system", adminPermissions);
+        Assert.DoesNotContain(adminPermissions, key => key.StartsWith("req:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Seed_UserDefaultsIncludeDeletePermission()
+    {
+        DbSeeder.Seed(_db);
+
+        var userPermissions = _db.RolePermissions
+            .Where(rp => rp.Role == UserRoles.User && rp.IsGranted)
+            .Select(rp => rp.Permission!.Key)
+            .ToList();
+
+        Assert.Contains("req:create", userPermissions);
+        Assert.Contains("req:edit", userPermissions);
+        Assert.Contains("req:delete", userPermissions);
+        Assert.Contains("req:submit_review", userPermissions);
+        Assert.Contains("req:request_submit", userPermissions);
+    }
+
+    [Fact]
+    public async Task Seed_ExistingDatabaseRemovesAdminRequisitionGrantsAndAddsUserDelete()
+    {
+        DbSeeder.Seed(_db);
+        var admin = _db.Users.Single(u => u.Username == "admin");
+        var userDelete = _db.Permissions.Single(p => p.Key == "req:delete");
+        var adminEdit = _db.Permissions.Single(p => p.Key == "req:edit");
+
+        // Simulate a legacy database that granted requisition permissions to Admin
+        // and had not yet granted req:delete to User.
+        _db.RolePermissions.RemoveRange(_db.RolePermissions.Where(rp =>
+            rp.Role == UserRoles.User && rp.PermissionId == userDelete.Id));
+        _db.RolePermissions.AddRange(
+            new RolePermission { Role = UserRoles.Admin, PermissionId = userDelete.Id, IsGranted = true },
+            new RolePermission { Role = UserRoles.Admin, PermissionId = adminEdit.Id, IsGranted = true });
+        _db.UserPermissions.Add(new UserPermission
+        {
+            UserId = admin.Id,
+            PermissionId = adminEdit.Id,
+            IsGranted = true,
+        });
+        _db.SaveChanges();
+
+        DbSeeder.Seed(_db);
+
+        var adminRolePermissions = _db.RolePermissions
+            .Include(rp => rp.Permission)
+            .Where(rp => rp.Role == UserRoles.Admin && rp.IsGranted)
+            .ToList();
+        Assert.DoesNotContain(adminRolePermissions, rp =>
+            rp.Permission!.Key.StartsWith("req:", StringComparison.Ordinal));
+        var adminOverrides = _db.UserPermissions
+            .Include(up => up.Permission)
+            .Where(up => up.UserId == admin.Id)
+            .ToList();
+        Assert.DoesNotContain(adminOverrides, up =>
+            up.Permission!.Key.StartsWith("req:", StringComparison.Ordinal));
+        Assert.True(_db.RolePermissions.Any(rp =>
+            rp.Role == UserRoles.User &&
+            rp.PermissionId == userDelete.Id &&
+            rp.IsGranted));
+
+        // Even if an override is added afterwards, the central service denies Admin req:*.
+        _db.UserPermissions.Add(new UserPermission
+        {
+            UserId = admin.Id,
+            PermissionId = adminEdit.Id,
+            IsGranted = true,
+        });
+        await _db.SaveChangesAsync();
+
+        var permissionService = new PermissionService(_db);
+        var effective = await permissionService.GetEffectivePermissionsAsync(admin.Id);
+        Assert.Contains("admin:manage_system", effective);
+        Assert.DoesNotContain(effective, key => key.StartsWith("req:", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task PermissionHandler_DeniesAdminRequisitionPermissionEvenWithOverride()
+    {
+        DbSeeder.Seed(_db);
+        var admin = _db.Users.Single(u => u.Username == "admin");
+        var editPermission = _db.Permissions.Single(p => p.Key == "req:edit");
+        _db.UserPermissions.Add(new UserPermission
+        {
+            UserId = admin.Id,
+            PermissionId = editPermission.Id,
+            IsGranted = true,
+        });
+        await _db.SaveChangesAsync();
+
+        var httpContext = new DefaultHttpContext
+        {
+            User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+            {
+                new Claim(ClaimTypes.NameIdentifier, admin.Id.ToString()),
+                new Claim(ClaimTypes.Role, UserRoles.Admin),
+            }, "tests")),
+        };
+        var accessor = new HttpContextAccessor { HttpContext = httpContext };
+        var handler = new PermissionHandler(_db, accessor);
+        var requirement = new PermissionRequirement("req:edit");
+        var context = new AuthorizationHandlerContext(
+            new[] { requirement },
+            httpContext.User,
+            resource: null);
+
+        await ((IAuthorizationHandler)handler).HandleAsync(context);
+
+        Assert.False(context.HasSucceeded);
     }
 
     [Fact]

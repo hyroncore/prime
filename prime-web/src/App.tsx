@@ -97,7 +97,19 @@ function RequireAdmin({ children }: { children: React.ReactNode }) {
 
 function RequireManager({ children }: { children: React.ReactNode }) {
   const role = useAuthStore((s) => s.user?.role)
-  if (role !== 'Manager' && role !== 'Admin') return <Navigate to="/dashboard" replace />
+  if (role !== 'Manager') return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+function RequireUser({ children }: { children: React.ReactNode }) {
+  const role = useAuthStore((s) => s.user?.role)
+  if (role !== 'User') return <Navigate to="/dashboard" replace />
+  return <>{children}</>
+}
+
+function RequireStaff({ children }: { children: React.ReactNode }) {
+  const role = useAuthStore((s) => s.user?.role)
+  if (role !== 'Manager' && role !== 'User') return <Navigate to="/dashboard" replace />
   return <>{children}</>
 }
 
@@ -115,14 +127,63 @@ export default function App() {
                 <Routes>
                 <Route path="/" element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Suspense fallback={<PageSkeleton />}> <DashboardRedirect /> </Suspense>} />
-                <Route path="/dashboard/user" element={<Suspense fallback={<PageSkeleton />}> <UserDashboardPage /> </Suspense>} />
-                <Route path="/dashboard/manager" element={<Suspense fallback={<PageSkeleton />}> <ManagerDashboardPage /> </Suspense>} />
+                <Route
+                  path="/dashboard/user"
+                  element={
+                    <RequireUser>
+                      <Suspense fallback={<PageSkeleton />}> <UserDashboardPage /> </Suspense>
+                    </RequireUser>
+                  }
+                />
+                <Route
+                  path="/dashboard/manager"
+                  element={
+                    <RequireManager>
+                      <Suspense fallback={<PageSkeleton />}> <ManagerDashboardPage /> </Suspense>
+                    </RequireManager>
+                  }
+                />
                 <Route path="/dashboard/admin" element={<Suspense fallback={<PageSkeleton />}> <AdminDashboardPage /> </Suspense>} />
-                <Route path="/requisitions" element={<Suspense fallback={<PageSkeleton />}> <RequisitionsPage /> </Suspense>} />
-                <Route path="/requisitions/new" element={<Suspense fallback={<PageSkeleton />}> <NewRequisitionPage /> </Suspense>} />
-                <Route path="/requisitions/:id" element={<Suspense fallback={<PageSkeleton />}> <RequisitionDetailPage /> </Suspense>} />
-                <Route path="/requisitions/:id/edit" element={<Suspense fallback={<PageSkeleton />}> <RequisitionEditPage /> </Suspense>} />
-                <Route path="/requisitions/:id/print" element={<Suspense fallback={<PageSkeleton />}> <RequisitionPrintPage /> </Suspense>} />
+                <Route
+                  path="/requisitions"
+                  element={
+                    <RequireStaff>
+                      <Suspense fallback={<PageSkeleton />}> <RequisitionsPage /> </Suspense>
+                    </RequireStaff>
+                  }
+                />
+                <Route
+                  path="/requisitions/new"
+                  element={
+                    <RequireStaff>
+                      <Suspense fallback={<PageSkeleton />}> <NewRequisitionPage /> </Suspense>
+                    </RequireStaff>
+                  }
+                />
+                <Route
+                  path="/requisitions/:id"
+                  element={
+                    <RequireStaff>
+                      <Suspense fallback={<PageSkeleton />}> <RequisitionDetailPage /> </Suspense>
+                    </RequireStaff>
+                  }
+                />
+                <Route
+                  path="/requisitions/:id/edit"
+                  element={
+                    <RequireStaff>
+                      <Suspense fallback={<PageSkeleton />}> <RequisitionEditPage /> </Suspense>
+                    </RequireStaff>
+                  }
+                />
+                <Route
+                  path="/requisitions/:id/print"
+                  element={
+                    <RequireStaff>
+                      <Suspense fallback={<PageSkeleton />}> <RequisitionPrintPage /> </Suspense>
+                    </RequireStaff>
+                  }
+                />
                 <Route path="/clients" element={<Suspense fallback={<PageSkeleton />}> <ClientsPage /> </Suspense>} />
                 <Route
                   path="/clients/new"
