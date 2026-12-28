@@ -35,18 +35,10 @@ public class ClientsController : ControllerBase
                 ClientId = group.Key,
                 Open = group.Count(r => r.RequestStatus == nameof(RequestStatus.Active)),
                 Total = group.Count(),
-                Won = group.Count(r =>
-                    r.RequestStatus == nameof(RequestStatus.Completed) &&
-                    r.ClientResponses
-                        .OrderByDescending(response => response.SubmittedAt)
-                        .Select(response => response.Status)
-                        .FirstOrDefault() == nameof(ClientResponseStatus.Approved)),
+                Won = group.Count(r => r.RequestStatus == nameof(RequestStatus.Completed)),
                 Lost = group.Count(r =>
-                    r.RequestStatus == nameof(RequestStatus.Completed) &&
-                    r.ClientResponses
-                        .OrderByDescending(response => response.SubmittedAt)
-                        .Select(response => response.Status)
-                        .FirstOrDefault() == nameof(ClientResponseStatus.Rejected))
+                    r.RequestStatus == nameof(RequestStatus.Cancelled) &&
+                    r.EndReason == nameof(RequestEndReason.ClientRejected))
             })
             .ToDictionaryAsync(count => count.ClientId);
 

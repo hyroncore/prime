@@ -58,7 +58,6 @@ public sealed class ClientsControllerTests : IDisposable
             SectorCode = "03",
             Title = "Requisition",
             RequestStatus = nameof(RequestStatus.Active),
-            Status = nameof(WorkflowStatus.Draft),
             DueDate = DateTime.UtcNow.AddDays(5),
         });
         _db.SaveChanges();

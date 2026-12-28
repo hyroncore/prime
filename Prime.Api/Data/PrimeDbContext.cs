@@ -12,9 +12,12 @@ public class PrimeDbContext : DbContext
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<RequisitionSequence> RequisitionSequences => Set<RequisitionSequence>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
+    public DbSet<OfferPart> OfferParts => Set<OfferPart>();
+    public DbSet<OfferPartVersion> OfferPartVersions => Set<OfferPartVersion>();
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
     public DbSet<RequisitionAttachment> RequisitionAttachments => Set<RequisitionAttachment>();
     public DbSet<ClientResponseRound> ClientResponseRounds => Set<ClientResponseRound>();
+    public DbSet<ClientPartResponse> ClientPartResponses => Set<ClientPartResponse>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Permission> Permissions => Set<Permission>();
@@ -52,10 +55,10 @@ public class PrimeDbContext : DbContext
             entity.Property(r => r.SectorCode).IsRequired();
             entity.Property(r => r.Title).IsRequired();
             entity.Property(r => r.RequestStatus).IsRequired().HasDefaultValue(nameof(RequestStatus.Active));
-            entity.Property(r => r.Status).IsRequired().HasDefaultValue(nameof(WorkflowStatus.Draft));
-            entity.Property(r => r.ReviewType).HasMaxLength(40);
+            entity.Property(r => r.OfferMode).HasMaxLength(20);
+            entity.Property(r => r.EndReason).HasMaxLength(30);
             entity.Property(r => r.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.HasIndex(r => new { r.RequestStatus, r.Status });
+            entity.HasIndex(r => new { r.RequestStatus, r.OfferMode });
 
             entity.HasOne(r => r.Client)
                   .WithMany(c => c.Requisitions)
@@ -67,9 +70,14 @@ public class PrimeDbContext : DbContext
                   .HasForeignKey(a => a.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasMany(r => r.ClientResponses)
-                  .WithOne(response => response.Requisition)
-                  .HasForeignKey(response => response.RequisitionId)
+            entity.HasMany(r => r.Parts)
+                  .WithOne(p => p.Requisition)
+                  .HasForeignKey(p => p.RequisitionId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(r => r.ClientResponseRounds)
+                  .WithOne(round => round.Requisition)
+                  .HasForeignKey(round => round.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
 
             entity.HasOne(r => r.CreatedBy)
@@ -77,40 +85,56 @@ public class PrimeDbContext : DbContext
                   .HasForeignKey(r => r.CreatedById)
                   .OnDelete(DeleteBehavior.SetNull);
 
-            entity.HasOne(r => r.ApprovedBy)
+            entity.HasOne(r => r.EndedBy)
                   .WithMany()
-                  .HasForeignKey(r => r.ApprovedById)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(r => r.SubmittedBy)
-                  .WithMany()
-                  .HasForeignKey(r => r.SubmittedById)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(r => r.ProcessedBy)
-                  .WithMany()
-                  .HasForeignKey(r => r.ProcessedById)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(r => r.RevisedBy)
-                  .WithMany()
-                  .HasForeignKey(r => r.RevisedById)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(r => r.OutcomeRecordedBy)
-                  .WithMany()
-                  .HasForeignKey(r => r.OutcomeRecordedById)
-                  .OnDelete(DeleteBehavior.SetNull);
-
-            entity.HasOne(r => r.DeclinedBy)
-                  .WithMany()
-                  .HasForeignKey(r => r.DeclinedById)
+                  .HasForeignKey(r => r.EndedById)
                   .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasOne(r => r.ArchivedBy)
                   .WithMany()
                   .HasForeignKey(r => r.ArchivedById)
                   .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<OfferPart>(entity =>
+        {
+            entity.Property(p => p.PartType).IsRequired().HasMaxLength(20);
+            entity.HasIndex(p => new { p.RequisitionId, p.PartType }).IsUnique();
+
+            entity.HasMany(p => p.Versions)
+                  .WithOne(v => v.OfferPart)
+                  .HasForeignKey(v => v.OfferPartId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OfferPartVersion>(entity =>
+        {
+            entity.Property(v => v.WorkflowStatus).IsRequired().HasDefaultValue(nameof(OfferVersionStatus.Draft));
+            entity.Property(v => v.ReviewReason).HasMaxLength(40);
+            entity.Property(v => v.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(v => v.UpdatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(v => new { v.OfferPartId, v.VersionNumber }).IsUnique();
+            entity.HasIndex(v => v.WorkflowStatus);
+
+            entity.HasOne(v => v.SubmittedBy)
+                  .WithMany()
+                  .HasForeignKey(v => v.SubmittedById)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasOne(v => v.ReviewedBy)
+                  .WithMany()
+                  .HasForeignKey(v => v.ReviewedById)
+                  .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(v => v.ClientResponses)
+                  .WithOne(response => response.OfferPartVersion)
+                  .HasForeignKey(response => response.OfferPartVersionId)
+                  .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasMany(v => v.Attachments)
+                  .WithOne(attachment => attachment.OfferPartVersion)
+                  .HasForeignKey(attachment => attachment.OfferPartVersionId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<RequisitionAuditLog>(entity =>
@@ -125,13 +149,23 @@ public class PrimeDbContext : DbContext
 
         modelBuilder.Entity<ClientResponseRound>(entity =>
         {
-            entity.Property(response => response.Status).IsRequired();
-            entity.Property(response => response.SubmittedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.HasIndex(response => new { response.RequisitionId, response.SubmittedAt });
-            entity.HasOne(response => response.SubmittedBy)
+            entity.Property(round => round.SubmittedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.HasIndex(round => new { round.RequisitionId, round.SubmittedAt });
+            entity.HasOne(round => round.SubmittedBy)
                   .WithMany()
-                  .HasForeignKey(response => response.SubmittedById)
+                  .HasForeignKey(round => round.SubmittedById)
                   .OnDelete(DeleteBehavior.SetNull);
+
+            entity.HasMany(round => round.Responses)
+                  .WithOne(response => response.ClientResponseRound)
+                  .HasForeignKey(response => response.ClientResponseRoundId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ClientPartResponse>(entity =>
+        {
+            entity.Property(response => response.Status).IsRequired().HasDefaultValue(nameof(ClientResponseStatus.Pending));
+            entity.HasIndex(response => response.Status);
             entity.HasOne(response => response.RecordedBy)
                   .WithMany()
                   .HasForeignKey(response => response.RecordedById)
@@ -149,9 +183,9 @@ public class PrimeDbContext : DbContext
                   .HasForeignKey(a => a.RequisitionId)
                   .OnDelete(DeleteBehavior.Cascade);
 
-            entity.HasOne(a => a.ClientResponseRound)
+            entity.HasOne(a => a.ClientPartResponse)
                   .WithMany(response => response.Attachments)
-                  .HasForeignKey(a => a.ClientResponseRoundId)
+                  .HasForeignKey(a => a.ClientPartResponseId)
                   .OnDelete(DeleteBehavior.SetNull);
         });
 

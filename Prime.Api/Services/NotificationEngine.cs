@@ -21,6 +21,13 @@ public class NotificationEngine
     {
         var requisitions = await db.PurchaseRequisitions
             .Where(r => r.RequestStatus == nameof(RequestStatus.Active))
+            .Include(r => r.Parts)
+                .ThenInclude(part => part.Versions)
+                    .ThenInclude(version => version.ClientResponses)
+                        .ThenInclude(response => response.ClientResponseRound)
+            .Include(r => r.Parts)
+                .ThenInclude(part => part.Versions)
+                    .ThenInclude(version => version.Attachments)
             .ToListAsync(ct);
 
         var existingKeys = await db.Notifications
@@ -40,7 +47,7 @@ public class NotificationEngine
         {
             var submittedAt = submittedLogs.TryGetValue(requisition.Id, out var at)
                 ? at
-                : requisition.SubmittedAt ?? requisition.CreatedAt;
+                : requisition.CreatedAt;
 
             var candidates = NotificationRules.Evaluate(
                 requisition,

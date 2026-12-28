@@ -8,9 +8,13 @@ public class RequisitionAttachment
 
     public PurchaseRequisition? Requisition { get; set; }
 
-    public int? ClientResponseRoundId { get; set; }
+    public int OfferPartVersionId { get; set; }
 
-    public ClientResponseRound? ClientResponseRound { get; set; }
+    public OfferPartVersion? OfferPartVersion { get; set; }
+
+    public int? ClientPartResponseId { get; set; }
+
+    public ClientPartResponse? ClientPartResponse { get; set; }
 
     public string FileName { get; set; } = string.Empty;
 

@@ -128,11 +128,18 @@ public sealed class AdminControllerTests : IDisposable
             Title = "Requisition",
             DueDate = DateTime.UtcNow.AddDays(5),
         };
+        requisition.Parts.Add(new OfferPart
+        {
+            PartType = nameof(OfferPartType.Technical),
+            Versions = { new OfferPartVersion { VersionNumber = 1 } },
+        });
         _db.PurchaseRequisitions.Add(requisition);
         await _db.SaveChangesAsync();
+        var versionId = await _db.OfferPartVersions.Select(v => v.Id).FirstAsync();
         _db.RequisitionAttachments.Add(new RequisitionAttachment
         {
             RequisitionId = requisition.Id,
+            OfferPartVersionId = versionId,
             FileName = "file.pdf",
             StoredFileName = "stored.pdf",
             ContentType = "application/pdf",
@@ -144,11 +151,18 @@ public sealed class AdminControllerTests : IDisposable
             Action = "Created",
             CreatedAt = DateTime.UtcNow,
         });
-        _db.ClientResponseRounds.Add(new ClientResponseRound
+        var round = new ClientResponseRound
         {
             RequisitionId = requisition.Id,
-            Status = nameof(ClientResponseStatus.Pending),
             SubmittedAt = DateTime.UtcNow,
+        };
+        _db.ClientResponseRounds.Add(round);
+        await _db.SaveChangesAsync();
+        _db.ClientPartResponses.Add(new ClientPartResponse
+        {
+            ClientResponseRoundId = round.Id,
+            OfferPartVersionId = versionId,
+            Status = nameof(ClientResponseStatus.Pending),
         });
         _db.RequisitionSequences.Add(new RequisitionSequence
         {

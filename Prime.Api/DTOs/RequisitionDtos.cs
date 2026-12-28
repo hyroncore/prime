@@ -18,23 +18,58 @@ public record AuditLogDto(
 public record AttachmentDto(
     int Id,
     int RequisitionId,
+    int OfferPartVersionId,
+    int? ClientPartResponseId,
     string FileName,
     string ContentType,
     long SizeBytes,
-    DateTime UploadedAt,
-    int? ClientResponseRoundId = null);
+    DateTime UploadedAt);
 
-public record ClientResponseRoundDto(
+public record OfferPartVersionDto(
     int Id,
-    string Status,
-    DateTime SubmittedAt,
+    int VersionNumber,
+    string? ChangeNote,
+    string WorkflowStatus,
+    string? ReviewReason,
+    DateTime? SubmittedAt,
     int? SubmittedById,
     string? SubmittedByName,
+    string? SubmittedNotes,
+    DateTime? ReviewedAt,
+    int? ReviewedById,
+    string? ReviewedByName,
+    string? ReviewNotes,
+    DateTime? NeedsReviewAt,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    List<AttachmentDto> Attachments);
+
+public record OfferPartDto(
+    int Id,
+    string PartType,
+    List<OfferPartVersionDto> Versions);
+
+public record ClientPartResponseDto(
+    int Id,
+    int ClientResponseRoundId,
+    int OfferPartVersionId,
+    string PartType,
+    int VersionNumber,
+    string Status,
     DateTime? ResponseDate,
     string? Comments,
     int? RecordedById,
     string? RecordedByName,
+    DateTime? RecordedAt,
     List<AttachmentDto> Attachments);
+
+public record ClientResponseRoundDto(
+    int Id,
+    DateTime SubmittedAt,
+    int? SubmittedById,
+    string? SubmittedByName,
+    string? Notes,
+    List<ClientPartResponseDto> Responses);
 
 public record RequisitionDto(
     int Id,
@@ -48,8 +83,10 @@ public record RequisitionDto(
     string Title,
     DateTime DueDate,
     string RequestStatus,
-    string WorkflowStatus,
-    string? ReviewType,
+    string? EndReason,
+    string? OfferMode,
+    string ListStatus,
+    DateTime? EndedAt,
     string? ClientNotes,
     DateTime CreatedAt,
     DateTime ReceivedAt,
@@ -58,9 +95,8 @@ public record RequisitionDto(
     int? CreatedById = null,
     string? AssignedEmployeeName = null,
     int? ResponsibleManagerId = null,
-    List<ClientResponseRoundDto>? ClientResponses = null,
-    DateTime? CompletedAt = null,
-    DateTime? CancelledAt = null,
+    List<OfferPartDto>? Parts = null,
+    List<ClientResponseRoundDto>? ClientResponseRounds = null,
     DateTime? UpdatedAt = null);
 
 public record RequisitionStatsDto(

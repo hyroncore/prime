@@ -50,6 +50,15 @@ public sealed class RequisitionsControllerTests : IDisposable
                 Role = UserRoles.Manager,
                 PasswordHash = "dummy",
                 IsActive = true,
+            },
+            new AppUser
+            {
+                Id = 3,
+                Username = "other-manager",
+                DisplayName = "Other Manager",
+                Role = UserRoles.Manager,
+                PasswordHash = "dummy",
+                IsActive = true,
             });
         _db.SaveChanges();
         _controller = new RequisitionsController(
@@ -76,7 +85,12 @@ public sealed class RequisitionsControllerTests : IDisposable
                 {
                     new Claim(ClaimTypes.NameIdentifier, id.ToString()),
                     new Claim(ClaimTypes.Role, role),
-                    new Claim("display_name", id == 1 ? "Assigned Employee" : "Responsible Manager"),
+                    new Claim("display_name", id switch
+                    {
+                        1 => "Assigned Employee",
+                        2 => "Responsible Manager",
+                        _ => "Other Manager",
+                    }),
                 }, "tests")),
             },
         };
@@ -92,8 +106,10 @@ public sealed class RequisitionsControllerTests : IDisposable
     }
 
     private async Task<PurchaseRequisition> SeedRequisitionAsync(
-        WorkflowStatus workflowStatus,
+        OfferVersionStatus technicalStatus = OfferVersionStatus.Draft,
+        OfferVersionStatus financialStatus = OfferVersionStatus.Draft,
         RequestStatus requestStatus = RequestStatus.Active,
+        OfferMode? offerMode = null,
         string? identifier = null,
         string? externalRef = null,
         string? title = null)
@@ -101,19 +117,106 @@ public sealed class RequisitionsControllerTests : IDisposable
         if (_clientId == 0) await SeedClientAsync();
         var requisition = new PurchaseRequisition
         {
-            Identifier = identifier ?? $"TT-03-{_db.PurchaseRequisitions.Count() + 1:D4}",
+            Identifier = identifier ?? $"S-03-{_db.PurchaseRequisitions.Count() + 1:D5}",
             ExternalRef = externalRef ?? "REF-1",
             ClientId = _clientId,
             SectorCode = "03",
             Title = title ?? "طلب اختبار",
             DueDate = DateTime.UtcNow.AddDays(7),
             RequestStatus = requestStatus.ToString(),
-            Status = workflowStatus.ToString(),
+            OfferMode = offerMode?.ToString(),
             CreatedById = 1,
         };
+        requisition.Parts.Add(BuildPart(OfferPartType.Technical, technicalStatus));
+        requisition.Parts.Add(BuildPart(OfferPartType.Financial, financialStatus));
         _db.PurchaseRequisitions.Add(requisition);
         await _db.SaveChangesAsync();
         return requisition;
+    }
+
+    private static OfferPart BuildPart(OfferPartType type, OfferVersionStatus status) => new()
+    {
+        PartType = type.ToString(),
+        Versions =
+        {
+            new OfferPartVersion
+            {
+                VersionNumber = 1,
+                WorkflowStatus = status.ToString(),
+            },
+        },
+    };
+
+    private async Task<ClientPartResponse> AddResponseAsync(
+        PurchaseRequisition requisition,
+        OfferPartType partType,
+        ClientResponseStatus status)
+    {
+        var version = requisition.Parts
+            .Single(part => part.PartType == partType.ToString())
+            .Versions.Single();
+        var round = new ClientResponseRound
+        {
+            RequisitionId = requisition.Id,
+            SubmittedAt = DateTime.UtcNow.AddMinutes(-1),
+        };
+        _db.ClientResponseRounds.Add(round);
+        await _db.SaveChangesAsync();
+        var response = new ClientPartResponse
+        {
+            ClientResponseRoundId = round.Id,
+            OfferPartVersionId = version.Id,
+            Status = status.ToString(),
+            ResponseDate = status == ClientResponseStatus.Pending ? null : DateTime.UtcNow,
+            RecordedById = status == ClientResponseStatus.Pending ? null : 1,
+        };
+        _db.ClientPartResponses.Add(response);
+        await _db.SaveChangesAsync();
+        return response;
+    }
+
+    private static RequisitionDto Dto(ActionResult<RequisitionDto> result) =>
+        Assert.IsType<RequisitionDto>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
+
+    private static RequisitionDto RequireOk(ActionResult<RequisitionDto> result) => Dto(result);
+
+    private static OfferPartVersionDto Version(RequisitionDto dto, OfferPartType type, int number = 1) =>
+        dto.Parts!.Single(part => part.PartType == type.ToString())
+            .Versions.Single(version => version.VersionNumber == number);
+
+    private async Task<RequisitionDto> CreateAndApproveBothAsync(
+        string externalRef = "REF-1",
+        bool sendToClient = false)
+    {
+        var clientId = _clientId == 0 ? await SeedClientAsync() : _clientId;
+        var created = RequireOk(await _controller.Create(new CreateRequisitionRequest(
+            externalRef, clientId, "03", "طلب اختبار", DateTime.UtcNow.AddDays(5), null)));
+        foreach (var type in new[] { OfferPartType.Technical, OfferPartType.Financial })
+        {
+            var version = Version(created, type);
+            created = RequireOk(await _controller.SubmitVersionForReview(
+                created.Id, type.ToString(), version.Id, new SubmitForReviewRequest("جاهز للمراجعة")));
+        }
+
+        SetCurrentUser(2, UserRoles.Manager);
+        foreach (var type in new[] { OfferPartType.Technical, OfferPartType.Financial })
+        {
+            var version = Version(created, type);
+            created = RequireOk(await _controller.ReviewVersion(
+                created.Id, type.ToString(), version.Id,
+                new ReviewActionRequest("approve", "معتمد")));
+        }
+
+        SetCurrentUser(1, UserRoles.User);
+        if (sendToClient)
+        {
+            created = RequireOk(await _controller.SubmitToClient(
+                created.Id,
+                new SubmitToClientRequest(
+                    new List<string> { nameof(OfferPartType.Technical), nameof(OfferPartType.Financial) },
+                    "تم الإرسال")));
+        }
+        return created;
     }
 
     [Theory]
@@ -160,11 +263,7 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task ListAndStatsSearchMatchAllFourFields()
     {
-        await SeedRequisitionAsync(
-            WorkflowStatus.Draft,
-            identifier: "S-03-00001",
-            externalRef: "CUST-REF-42",
-            title: "مضخة هيدروليكية فريدة");
+        await SeedRequisitionAsync(identifier: "S-03-00001", externalRef: "CUST-REF-42", title: "مضخة هيدروليكية فريدة");
 
         foreach (var term in new[] { "S-03-00001", "CUST-REF-42", "مضخة", "مصنع اختبار", "جهة اختبار" })
         {
@@ -184,7 +283,7 @@ public sealed class RequisitionsControllerTests : IDisposable
     public async Task InactiveClientCannotBeUsedForNewRequisitionButExistingRequisitionStillDisplaysIt()
     {
         var clientId = await SeedClientAsync();
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var requisition = await SeedRequisitionAsync();
         var client = await _db.Clients.FindAsync(clientId);
         client!.IsActive = false;
         await _db.SaveChangesAsync();
@@ -208,7 +307,7 @@ public sealed class RequisitionsControllerTests : IDisposable
     public async Task EditAllowsKeepingExistingInactiveClientButRejectsSwitchingToAnotherInactiveClient()
     {
         var clientId = await SeedClientAsync();
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var requisition = await SeedRequisitionAsync();
         var existing = await _db.Clients.FindAsync(clientId);
         existing!.IsActive = false;
         var otherInactive = new Client
@@ -229,13 +328,10 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<BadRequestObjectResult>(switchResult.Result);
     }
 
-    private static RequisitionDto Dto(ActionResult<RequisitionDto> result) =>
-        Assert.IsType<RequisitionDto>(Assert.IsAssignableFrom<ObjectResult>(result.Result).Value);
-
     [Fact]
     public async Task GetById_UsesTheSameScopeAsTheRequisitionsList()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var requisition = await SeedRequisitionAsync();
         await SeedScopedAccessUsersAsync();
 
         Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
@@ -256,10 +352,10 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task AdminGetsForbidOnEveryRequisitionAction()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);
-        requisition.ReviewType = nameof(RequisitionReviewType.InitialReview);
-        await _db.SaveChangesAsync();
+        var requisition = await SeedRequisitionAsync(OfferVersionStatus.InReview);
         await SeedScopedAccessUsersAsync();
+        var technical = requisition.Parts.Single(part => part.PartType == nameof(OfferPartType.Technical));
+        var version = technical.Versions.Single();
         SetCurrentUser(12, UserRoles.Admin);
 
         Assert.IsType<ForbidResult>((await _controller.List()).Result);
@@ -269,40 +365,44 @@ public sealed class RequisitionsControllerTests : IDisposable
             new CreateRequisitionRequest("REF", _clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null))).Result);
         Assert.IsType<ForbidResult>((await _controller.Update(
             requisition.Id,
-            new UpdateRequisitionRequest("REF", _clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null, null))).Result);
+            new UpdateRequisitionRequest("REF", _clientId, "03", "Title", DateTime.UtcNow.AddDays(5), null))).Result);
         Assert.IsType<ForbidResult>(await _controller.Delete(requisition.Id));
-        Assert.IsType<ForbidResult>((await _controller.SubmitForReview(
-            requisition.Id, new SubmitForReviewRequest("Notes"))).Result);
-        Assert.IsType<ForbidResult>((await _controller.ReviewAction(
-            requisition.Id, new ReviewActionRequest("approve", "Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.CreateVersion(
+            requisition.Id, nameof(OfferPartType.Technical), new CreateVersionRequest("note"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.UpdateVersion(
+            requisition.Id, nameof(OfferPartType.Technical), version.Id, new UpdateVersionRequest("note"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.SubmitVersionForReview(
+            requisition.Id, nameof(OfferPartType.Technical), version.Id,
+            new SubmitForReviewRequest("Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.ReviewVersion(
+            requisition.Id, nameof(OfferPartType.Technical), version.Id,
+            new ReviewActionRequest("approve", "Notes"))).Result);
         Assert.IsType<ForbidResult>((await _controller.SubmitToClient(
-            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
+            requisition.Id, new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical) }, "Notes"))).Result);
         Assert.IsType<ForbidResult>((await _controller.RecordClientResponse(
-            requisition.Id,
+            requisition.Id, 1,
             new RecordClientResponseRequest(
                 nameof(ClientResponseStatus.Approved), DateTime.UtcNow, "Notes"))).Result);
-        Assert.IsType<ForbidResult>((await _controller.SubmitRevisedWork(
-            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
-        Assert.IsType<ForbidResult>((await _controller.Complete(
-            requisition.Id, new RequestSubmitRequest("Notes"))).Result);
         Assert.IsType<ForbidResult>((await _controller.Cancel(
             requisition.Id, new RequestSubmitRequest("Notes"))).Result);
     }
 
     [Fact]
-    public async Task UserCanDeleteOwnActiveDraftOnly()
+    public async Task UserCanDeleteOwnActiveUnsentRequestOnly()
     {
-        var ownDraft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var ownDraft = await SeedRequisitionAsync();
         Assert.IsType<NoContentResult>(await _controller.Delete(ownDraft.Id));
 
-        var ownInProgress = await SeedRequisitionAsync(WorkflowStatus.InProgress);
-        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownInProgress.Id));
+        var ownSent = await SeedRequisitionAsync();
+        await AddResponseAsync(ownSent, OfferPartType.Technical, ClientResponseStatus.Pending);
+        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownSent.Id));
 
-        var ownCancelledDraft = await SeedRequisitionAsync(WorkflowStatus.Draft, RequestStatus.Cancelled);
-        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownCancelledDraft.Id));
+        var ownCancelled = await SeedRequisitionAsync(requestStatus: RequestStatus.Cancelled);
+        Assert.IsType<BadRequestObjectResult>(await _controller.Delete(ownCancelled.Id));
 
         await SeedScopedAccessUsersAsync();
-        var otherDraft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var otherDraft = await SeedRequisitionAsync();
         otherDraft.CreatedById = 10;
         await _db.SaveChangesAsync();
         Assert.IsType<ForbidResult>(await _controller.Delete(otherDraft.Id));
@@ -311,20 +411,24 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task Attachments_UseTheSameScopeAsTheRequisitionsList()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var requisition = await SeedRequisitionAsync();
+        var versionId = requisition.Parts
+            .Single(part => part.PartType == nameof(OfferPartType.Technical))
+            .Versions.Single().Id;
         await SeedScopedAccessUsersAsync();
         var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
 
         SetCurrentUser(attachments, 10, UserRoles.User);
-        var forbiddenUpload = await attachments.Upload(requisition.Id, PdfFile("blocked.pdf"));
+        var forbiddenUpload = await attachments.Upload(requisition.Id, PdfFile("blocked.pdf"), versionId);
         Assert.IsType<ForbidResult>(forbiddenUpload.Result);
         Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
         Assert.Empty(await _db.RequisitionAttachments.ToListAsync());
 
         SetCurrentUser(attachments, 1, UserRoles.User);
-        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"));
+        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"), versionId);
         var created = Assert.IsType<CreatedAtActionResult>(uploaded.Result);
         var uploadedDto = Assert.IsType<AttachmentDto>(created.Value);
+        Assert.Equal(versionId, uploadedDto.OfferPartVersionId);
         var ownerList = Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
         Assert.Single(Assert.IsAssignableFrom<List<AttachmentDto>>(ownerList.Value));
         Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
@@ -341,21 +445,24 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
 
         SetCurrentUser(attachments, 12, UserRoles.Admin);
-        Assert.IsType<ForbidResult>((await attachments.Upload(requisition.Id, PdfFile("admin.pdf"))).Result);
+        Assert.IsType<ForbidResult>((await attachments.Upload(requisition.Id, PdfFile("admin.pdf"), versionId)).Result);
         Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
         Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
         Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
     }
 
     [Fact]
-    public async Task AttachmentDeleteFollowsEditRightsAndStatusLimits()
+    public async Task AttachmentDeleteFollowsEditRightsAndDraftLimits()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var requisition = await SeedRequisitionAsync();
+        var version = requisition.Parts
+            .Single(part => part.PartType == nameof(OfferPartType.Technical))
+            .Versions.Single();
         await SeedScopedAccessUsersAsync();
         var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
 
         SetCurrentUser(attachments, 1, UserRoles.User);
-        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"));
+        var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"), version.Id);
         var uploadedDto = Assert.IsType<AttachmentDto>(
             Assert.IsType<CreatedAtActionResult>(uploaded.Result).Value);
 
@@ -368,12 +475,12 @@ public sealed class RequisitionsControllerTests : IDisposable
         SetCurrentUser(attachments, 12, UserRoles.Admin);
         Assert.IsType<ForbidResult>(await attachments.Delete(uploadedDto.Id));
 
-        SetCurrentUser(attachments, 2, UserRoles.Manager);
-        requisition.Status = nameof(WorkflowStatus.SentToClient);
+        version.WorkflowStatus = nameof(OfferVersionStatus.InReview);
         await _db.SaveChangesAsync();
+        SetCurrentUser(attachments, 2, UserRoles.Manager);
         Assert.IsType<BadRequestObjectResult>(await attachments.Delete(uploadedDto.Id));
 
-        requisition.Status = nameof(WorkflowStatus.Draft);
+        version.WorkflowStatus = nameof(OfferVersionStatus.Draft);
         await _db.SaveChangesAsync();
         Assert.IsType<NoContentResult>(await attachments.Delete(uploadedDto.Id));
         Assert.Empty(await _db.RequisitionAttachments.ToListAsync());
@@ -385,7 +492,7 @@ public sealed class RequisitionsControllerTests : IDisposable
             new AppUser
             {
                 Id = 10,
-                Username = "other-employee",
+                Username = "scoped-employee",
                 DisplayName = "Other Employee",
                 Role = UserRoles.User,
                 PasswordHash = "dummy",
@@ -395,7 +502,7 @@ public sealed class RequisitionsControllerTests : IDisposable
             new AppUser
             {
                 Id = 11,
-                Username = "other-manager",
+                Username = "scoped-manager",
                 DisplayName = "Other Manager",
                 Role = UserRoles.Manager,
                 PasswordHash = "dummy",
@@ -441,8 +548,8 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task EmployeeListOnlyReturnsRequestsAssignedToThatEmployee()
     {
-        var ownRequest = await SeedRequisitionAsync(WorkflowStatus.Draft);
-        var anotherRequest = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var ownRequest = await SeedRequisitionAsync();
+        var anotherRequest = await SeedRequisitionAsync(technicalStatus: OfferVersionStatus.InReview);
         anotherRequest.CreatedById = 2;
         await _db.SaveChangesAsync();
 
@@ -460,27 +567,20 @@ public sealed class RequisitionsControllerTests : IDisposable
     {
         var date = DateTime.UtcNow.Date.AddDays(-2);
         var dueDate = DateTime.UtcNow.Date.AddDays(3);
-        var draft = await SeedRequisitionAsync(WorkflowStatus.Draft);
-        var waitingForClient = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
-        var approvedResponse = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
-        foreach (var request in new[] { draft, waitingForClient, approvedResponse })
+        var draft = await SeedRequisitionAsync();
+        var waitingForClient = await SeedRequisitionAsync(
+            OfferVersionStatus.Approved,
+            offerMode: OfferMode.Split);
+        await AddResponseAsync(waitingForClient, OfferPartType.Technical, ClientResponseStatus.Pending);
+        var readyToSend = await SeedRequisitionAsync(
+            OfferVersionStatus.Approved,
+            OfferVersionStatus.Approved,
+            offerMode: OfferMode.Combined);
+        foreach (var request in new[] { draft, waitingForClient, readyToSend })
         {
             request.CreatedAt = date.AddHours(10);
             request.DueDate = dueDate;
         }
-        _db.ClientResponseRounds.AddRange(
-            new ClientResponseRound
-            {
-                RequisitionId = waitingForClient.Id,
-                Status = nameof(ClientResponseStatus.Pending),
-                SubmittedAt = date,
-            },
-            new ClientResponseRound
-            {
-                RequisitionId = approvedResponse.Id,
-                Status = nameof(ClientResponseStatus.Approved),
-                SubmittedAt = date,
-            });
         await _db.SaveChangesAsync();
 
         var result = await _controller.List(
@@ -493,7 +593,7 @@ public sealed class RequisitionsControllerTests : IDisposable
             Assert.IsType<OkObjectResult>(result.Result).Value);
 
         Assert.Equal(
-            new[] { draft.Id, approvedResponse.Id }.OrderBy(id => id),
+            new[] { draft.Id, readyToSend.Id }.OrderBy(id => id),
             page.Items.Select(item => item.Id).OrderBy(id => id));
         Assert.DoesNotContain(page.Items, item => item.Id == waitingForClient.Id);
     }
@@ -501,266 +601,480 @@ public sealed class RequisitionsControllerTests : IDisposable
     [Fact]
     public async Task WorkflowActions_DoNotCreateNotificationsWhenDisabledByDefault()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
-
-        await _controller.SubmitForReview(
-            requisition.Id,
-            new SubmitForReviewRequest("Ready for manager review"));
-        SetCurrentUser(2, UserRoles.Manager);
-        await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Approved"));
-
+        var requisition = await CreateAndApproveBothAsync();
         Assert.Equal(0, await _db.Notifications.CountAsync());
+        Assert.Equal(OfferListStatus.ReadyToSend.ToString(), requisition.ListStatus);
     }
 
     [Fact]
-    public async Task InitialReviewApprovalMovesDraftThroughReviewIntoProgress()
+    public async Task CombinedFlowCompletesAutomaticallyAfterBothClientApprovals()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var created = await CreateAndApproveBothAsync();
+        Assert.Equal(OfferListStatus.ReadyToSend.ToString(), created.ListStatus);
 
-        var submitted = await _controller.SubmitForReview(
-            requisition.Id,
-            new SubmitForReviewRequest("Ready for manager review"));
+        var sent = RequireOk(await _controller.SubmitToClient(
+            created.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical), nameof(OfferPartType.Financial) },
+                "تم الإرسال")));
+        Assert.Equal(nameof(OfferMode.Combined), sent.OfferMode);
+        Assert.Equal(OfferListStatus.WaitingForClient.ToString(), sent.ListStatus);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        Assert.Equal(2, round.Responses.Count);
 
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(submitted).WorkflowStatus);
-        Assert.Equal(nameof(RequisitionReviewType.InitialReview), Dto(submitted).ReviewType);
-        var submitAudit = await _db.RequisitionAuditLogs.SingleAsync();
-        Assert.Equal(1, submitAudit.ActorUserId);
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+        var financialResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Financial));
 
-        SetCurrentUser(2, UserRoles.Manager);
-        var approved = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Approved"));
+        var afterFirst = RequireOk(await _controller.RecordClientResponse(
+            created.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة فنية")));
+        Assert.Equal(nameof(RequestStatus.Active), afterFirst.RequestStatus);
+        Assert.Equal(OfferListStatus.WaitingForClient.ToString(), afterFirst.ListStatus);
 
-        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(approved).WorkflowStatus);
-        Assert.Null(Dto(approved).ReviewType);
+        var completed = RequireOk(await _controller.RecordClientResponse(
+            created.Id,
+            financialResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة مالية")));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+        Assert.Equal(nameof(RequestEndReason.Completed), completed.EndReason);
+        Assert.Equal(OfferListStatus.Completed.ToString(), completed.ListStatus);
+        Assert.NotNull(completed.EndedAt);
+        Assert.Contains(completed.AuditLogs!, log => log.Action == "RequestCompleted");
     }
 
     [Fact]
-    public async Task ReviewChangesRequiredReturnsRequestToInProgress()
+    public async Task AnyClientRejectionCancelsImmediatelyAndSupersedesSiblingPending()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);
-        requisition.ReviewType = nameof(RequisitionReviewType.InitialReview);
-        await _db.SaveChangesAsync();
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+
+        var rejected = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Rejected),
+                DateTime.UtcNow,
+                "رفض العميل")));
+
+        Assert.Equal(nameof(RequestStatus.Cancelled), rejected.RequestStatus);
+        Assert.Equal(nameof(RequestEndReason.ClientRejected), rejected.EndReason);
+        Assert.Equal(OfferListStatus.ClientRejected.ToString(), rejected.ListStatus);
+        var updatedRound = Assert.Single(rejected.ClientResponseRounds!);
+        Assert.Equal(nameof(ClientResponseStatus.Rejected),
+            updatedRound.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical)).Status);
+        Assert.Equal(nameof(ClientResponseStatus.Superseded),
+            updatedRound.Responses.Single(response => response.PartType == nameof(OfferPartType.Financial)).Status);
+    }
+
+    [Fact]
+    public async Task SplitFinancialSendRequiresTechnicalClientApproval()
+    {
+        var approved = await CreateAndApproveBothAsync();
+        var firstSend = await _controller.SubmitToClient(
+            approved.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Financial) },
+                "مالي فقط"));
+        Assert.IsType<BadRequestObjectResult>(firstSend.Result);
+
+        var sentTechnical = RequireOk(await _controller.SubmitToClient(
+            approved.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical) },
+                "الفني أولاً")));
+        Assert.Equal(nameof(OfferMode.Split), sentTechnical.OfferMode);
+        Assert.Equal(OfferListStatus.WaitingForClient.ToString(), sentTechnical.ListStatus);
+
+        var blockedFinancial = await _controller.SubmitToClient(
+            approved.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Financial) },
+                "قبل موافقة العميل الفنية"));
+        Assert.IsType<BadRequestObjectResult>(blockedFinancial.Result);
+
+        var technicalResponse = Assert.Single(sentTechnical.ClientResponseRounds!)
+            .Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+        var technicalApproved = RequireOk(await _controller.RecordClientResponse(
+            approved.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة فنية")));
+        Assert.Equal(OfferListStatus.ReadyToSend.ToString(), technicalApproved.ListStatus);
+
+        var sentFinancial = RequireOk(await _controller.SubmitToClient(
+            approved.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Financial) },
+                "المالي بعد الموافقة الفنية")));
+        var financialResponse = sentFinancial.ClientResponseRounds!
+            .SelectMany(round => round.Responses)
+            .Single(response =>
+                response.PartType == nameof(OfferPartType.Financial) &&
+                response.Status == nameof(ClientResponseStatus.Pending));
+
+        var completed = RequireOk(await _controller.RecordClientResponse(
+            approved.Id,
+            financialResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة مالية")));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+    }
+
+    [Fact]
+    public async Task DiscountRequestRequiresNewVersionAndResendsOnlyChangedPart()
+    {
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        var financialResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Financial));
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+
+        var discounted = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            financialResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.DiscountRequested),
+                DateTime.UtcNow,
+                "نطلب خصماً")));
+        Assert.Equal(OfferListStatus.WaitingForEmployee.ToString(), discounted.ListStatus);
+        Assert.Equal(
+            nameof(OfferVersionStatus.ChangesRequested),
+            Version(discounted, OfferPartType.Financial).WorkflowStatus);
+
+        var resubmitOld = await _controller.SubmitVersionForReview(
+            sent.Id, nameof(OfferPartType.Financial), Version(discounted, OfferPartType.Financial).Id,
+            new SubmitForReviewRequest("قديم"));
+        Assert.IsType<BadRequestObjectResult>(resubmitOld.Result);
+
+        var newVersion = RequireOk(await _controller.CreateVersion(
+            sent.Id, nameof(OfferPartType.Financial), new CreateVersionRequest("خصم العميل")));
+        var financialV2 = Version(newVersion, OfferPartType.Financial, 2);
+        Assert.Equal(nameof(OfferVersionStatus.Draft), financialV2.WorkflowStatus);
+
+        var submitted = RequireOk(await _controller.SubmitVersionForReview(
+            sent.Id, nameof(OfferPartType.Financial), financialV2.Id,
+            new SubmitForReviewRequest("نسخة بخصم")));
+        Assert.Equal(OfferReviewReasons.DiscountRequested, Version(submitted, OfferPartType.Financial, 2).ReviewReason);
+
         SetCurrentUser(2, UserRoles.Manager);
-
-        var result = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("changes-required", "Please clarify the requested scope."));
-
-        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(result).WorkflowStatus);
-        Assert.Equal(nameof(RequestStatus.Active), Dto(result).RequestStatus);
-
+        var approvedV2 = RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Financial), financialV2.Id,
+            new ReviewActionRequest("approve", "الخصم معتمد")));
         SetCurrentUser(1, UserRoles.User);
-        var directSubmission = await _controller.SubmitToClient(
-            requisition.Id,
-            new RequestSubmitRequest("Skip the revised-work review"));
-        Assert.IsType<BadRequestObjectResult>(directSubmission.Result);
 
-        var revisedWork = await _controller.SubmitRevisedWork(
-            requisition.Id,
-            new RequestSubmitRequest("Updated the requested scope."));
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(revisedWork).WorkflowStatus);
-        Assert.Equal(nameof(RequisitionReviewType.RevisedWorkReview), Dto(revisedWork).ReviewType);
+        var resent = RequireOk(await _controller.SubmitToClient(
+            sent.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Financial) },
+                "إعادة إرسال المالي")));
+        var newRound = resent.ClientResponseRounds!.OrderByDescending(item => item.Id).First();
+        var newFinancialResponse = Assert.Single(newRound.Responses);
+        Assert.Equal(2, newFinancialResponse.VersionNumber);
+        Assert.Equal(nameof(ClientResponseStatus.Pending), newFinancialResponse.Status);
 
-        SetCurrentUser(2, UserRoles.Manager);
-        var approved = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Updated work approved."));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(approved).WorkflowStatus);
+        var approvedFinancial = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            newFinancialResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة بعد الخصم")));
+        Assert.Equal(nameof(RequestStatus.Active), approvedFinancial.RequestStatus);
+
+        var completed = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة فنية")));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
     }
 
     [Fact]
-    public async Task ClientChangeResponseRequiresManagerReviewThenRevisedWorkReviewBeforeResubmission()
+    public async Task TechnicalChangeFlagsFinancialNeedsReviewAndConfirmUnchangedRestoresPendingResponse()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
-        var firstRound = new ClientResponseRound
-        {
-            RequisitionId = requisition.Id,
-            Status = nameof(ClientResponseStatus.Pending),
-            SubmittedAt = DateTime.UtcNow.AddDays(-1),
-            SubmittedById = 1,
-        };
-        _db.ClientResponseRounds.Add(firstRound);
-        await _db.SaveChangesAsync();
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
 
-        var response = await _controller.RecordClientResponse(
-            requisition.Id,
+        var technicalChanges = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            technicalResponse.Id,
             new RecordClientResponseRequest(
                 nameof(ClientResponseStatus.ChangesRequested),
                 DateTime.UtcNow,
-                "Please update the delivery schedule."));
+                "تعديل فني")));
 
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(response).WorkflowStatus);
-        Assert.Equal(nameof(RequisitionReviewType.ClientChangesReview), Dto(response).ReviewType);
-        Assert.Equal(nameof(ClientResponseStatus.ChangesRequested), firstRound.Status);
-        Assert.Equal(1, firstRound.RecordedById);
+        var technicalV2 = RequireOk(await _controller.CreateVersion(
+            sent.Id, nameof(OfferPartType.Technical), new CreateVersionRequest("تعديل فني")));
+        var financial = Version(technicalV2, OfferPartType.Financial);
+        Assert.Equal(nameof(OfferVersionStatus.NeedsReview), financial.WorkflowStatus);
+        Assert.Equal(OfferListStatus.NeedsFinancialReview.ToString(), technicalV2.ListStatus);
+        var financialResponse = technicalV2.ClientResponseRounds!
+            .SelectMany(item => item.Responses)
+            .Single(response => response.PartType == nameof(OfferPartType.Financial));
+        Assert.Equal(nameof(ClientResponseStatus.Superseded), financialResponse.Status);
 
         SetCurrentUser(2, UserRoles.Manager);
-        var changesApproved = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Changes approved for implementation."));
-        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(changesApproved).WorkflowStatus);
+        var confirmed = RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Financial), financial.Id,
+            new ReviewActionRequest("confirm-unchanged", "المالي لم يتغير")));
+        Assert.Equal(nameof(OfferVersionStatus.Approved), Version(confirmed, OfferPartType.Financial).WorkflowStatus);
+        var restoredResponse = confirmed.ClientResponseRounds!
+            .SelectMany(item => item.Responses)
+            .Single(response => response.PartType == nameof(OfferPartType.Financial));
+        Assert.Equal(nameof(ClientResponseStatus.Pending), restoredResponse.Status);
+        Assert.Equal(nameof(RequestStatus.Active), confirmed.RequestStatus);
+        Assert.Equal(OfferListStatus.WaitingForEmployee.ToString(), confirmed.ListStatus);
 
         SetCurrentUser(1, UserRoles.User);
-        var revisedWorkSubmitted = await _controller.SubmitRevisedWork(
-            requisition.Id,
-            new RequestSubmitRequest("Updated delivery schedule."));
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(revisedWorkSubmitted).WorkflowStatus);
-        Assert.Equal(nameof(RequisitionReviewType.RevisedWorkReview), Dto(revisedWorkSubmitted).ReviewType);
+        var technicalV2Version = Version(confirmed, OfferPartType.Technical, 2);
+        var submittedTechnical = RequireOk(await _controller.SubmitVersionForReview(
+            sent.Id, nameof(OfferPartType.Technical), technicalV2Version.Id,
+            new SubmitForReviewRequest("النسخة الفنية الثانية")));
+        SetCurrentUser(2, UserRoles.Manager);
+        var approvedTechnical = RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Technical), technicalV2Version.Id,
+            new ReviewActionRequest("approve", "معتمد")));
+        SetCurrentUser(1, UserRoles.User);
+        var resentTechnical = RequireOk(await _controller.SubmitToClient(
+            sent.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical) },
+                "إعادة إرسال الفني")));
+        var resentResponse = resentTechnical.ClientResponseRounds!
+            .OrderByDescending(item => item.Id)
+            .First()
+            .Responses
+            .Single();
+        var approvedTechnicalResponse = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            resentResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة فنية")));
+        Assert.Equal(nameof(RequestStatus.Active), approvedTechnicalResponse.RequestStatus);
+
+        var completed = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            restoredResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة مالية")));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+    }
+
+    [Fact]
+    public async Task ConfirmUnchangedKeepsEarlierClientApprovalAndCompletesRequest()
+    {
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+        var financialResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Financial));
+
+        RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            financialResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة مالية")));
+        RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.ChangesRequested),
+                DateTime.UtcNow,
+                "تعديل فني")));
+
+        var technicalV2 = RequireOk(await _controller.CreateVersion(
+            sent.Id, nameof(OfferPartType.Technical), new CreateVersionRequest("تعديل فني")));
+        Assert.Equal(OfferListStatus.NeedsFinancialReview.ToString(), technicalV2.ListStatus);
+
+        var technicalVersion = Version(technicalV2, OfferPartType.Technical, 2);
+        RequireOk(await _controller.SubmitVersionForReview(
+            sent.Id, nameof(OfferPartType.Technical), technicalVersion.Id,
+            new SubmitForReviewRequest("النسخة الثانية")));
 
         SetCurrentUser(2, UserRoles.Manager);
-        var revisedWorkApproved = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Revised work approved."));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(revisedWorkApproved).WorkflowStatus);
-        Assert.Equal(2, await _db.ClientResponseRounds.CountAsync());
-        var pendingRound = await _db.ClientResponseRounds
-            .SingleAsync(round => round.Status == nameof(ClientResponseStatus.Pending));
-        Assert.Equal(1, pendingRound.SubmittedById);
-        var approvalAudit = await _db.RequisitionAuditLogs
-            .SingleAsync(log => log.Action == "ReviewApproved" && log.ReviewType == nameof(RequisitionReviewType.RevisedWorkReview));
-        Assert.Equal(2, approvalAudit.ActorUserId);
+        RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Technical), technicalVersion.Id,
+            new ReviewActionRequest("approve", "معتمد")));
+        SetCurrentUser(1, UserRoles.User);
+        var resent = RequireOk(await _controller.SubmitToClient(
+            sent.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical) },
+                "إعادة إرسال الفني")));
+        var resentResponse = resent.ClientResponseRounds!
+            .OrderByDescending(item => item.Id)
+            .First()
+            .Responses
+            .Single();
+        var technicalApproved = RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            resentResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "موافقة فنية")));
+        Assert.Equal(nameof(RequestStatus.Active), technicalApproved.RequestStatus);
+        Assert.Equal(OfferListStatus.NeedsFinancialReview.ToString(), technicalApproved.ListStatus);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var financialVersion = Version(technicalApproved, OfferPartType.Financial);
+        var confirmed = RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Financial), financialVersion.Id,
+            new ReviewActionRequest("confirm-unchanged", "المالي لم يتغير")));
+
+        Assert.Equal(nameof(RequestStatus.Completed), confirmed.RequestStatus);
+        Assert.Equal(nameof(RequestEndReason.Completed), confirmed.EndReason);
+        Assert.Equal(OfferListStatus.Completed.ToString(), confirmed.ListStatus);
+        var keptApproval = confirmed.ClientResponseRounds!
+            .SelectMany(item => item.Responses)
+            .Single(response => response.PartType == nameof(OfferPartType.Financial));
+        Assert.Equal(nameof(ClientResponseStatus.Approved), keptApproval.Status);
     }
 
     [Fact]
-    public async Task RevisedRequestCannotSkipTheManagerReviewGate()
+    public async Task ManagerCanRequireNewFinancialVersionAfterTechnicalChange()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
-        _db.ClientResponseRounds.Add(new ClientResponseRound
-        {
-            RequisitionId = requisition.Id,
-            Status = nameof(ClientResponseStatus.ChangesRequested),
-            SubmittedAt = DateTime.UtcNow.AddDays(-1),
-            ResponseDate = DateTime.UtcNow,
-            RecordedById = 1,
-        });
-        await _db.SaveChangesAsync();
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        var round = Assert.Single(sent.ClientResponseRounds!);
+        var technicalResponse = round.Responses.Single(response => response.PartType == nameof(OfferPartType.Technical));
+        RequireOk(await _controller.RecordClientResponse(
+            sent.Id,
+            technicalResponse.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.ChangesRequested),
+                DateTime.UtcNow,
+                "تعديل فني")));
+        var technicalV2 = RequireOk(await _controller.CreateVersion(
+            sent.Id, nameof(OfferPartType.Technical), new CreateVersionRequest("تعديل فني")));
+        var financialVersion = Version(technicalV2, OfferPartType.Financial);
 
-        var submitToClient = await _controller.SubmitToClient(
-            requisition.Id,
-            new RequestSubmitRequest("Skip review"));
-        Assert.IsType<BadRequestObjectResult>(submitToClient.Result);
+        SetCurrentUser(2, UserRoles.Manager);
+        var changes = RequireOk(await _controller.ReviewVersion(
+            sent.Id, nameof(OfferPartType.Financial), financialVersion.Id,
+            new ReviewActionRequest("changes-required", "يلزم تعديل مالي")));
+        Assert.Equal(nameof(OfferVersionStatus.ChangesRequested),
+            Version(changes, OfferPartType.Financial).WorkflowStatus);
 
-        var missingClientChange = await _controller.SubmitRevisedWork(
-            requisition.Id,
-            new RequestSubmitRequest("Revised work"));
-        Assert.IsType<OkObjectResult>(missingClientChange.Result);
+        SetCurrentUser(1, UserRoles.User);
+        var newVersion = RequireOk(await _controller.CreateVersion(
+            sent.Id, nameof(OfferPartType.Financial), new CreateVersionRequest("تعديل مالي")));
+        var financialV2 = Version(newVersion, OfferPartType.Financial, 2);
+        var submitted = RequireOk(await _controller.SubmitVersionForReview(
+            sent.Id, nameof(OfferPartType.Financial), financialV2.Id,
+            new SubmitForReviewRequest("نسخة مالية جديدة")));
+        Assert.Equal(OfferReviewReasons.FinancialRevision,
+            Version(submitted, OfferPartType.Financial, 2).ReviewReason);
     }
 
     [Fact]
-    public async Task ManagerCanCreateSubmitAndReviewOwnRequisition()
+    public async Task ManagerCanCreateSubmitReviewSendAndCompleteOwnRequest()
     {
         var clientId = await SeedClientAsync();
         SetCurrentUser(2, UserRoles.Manager);
 
-        var created = await _controller.Create(new CreateRequisitionRequest(
-            "MGR-REF", clientId, "03", "Manager request", DateTime.UtcNow.AddDays(5), null));
-        var requisition = Dto(created);
-        Assert.Equal(2, requisition.CreatedById);
+        var created = RequireOk(await _controller.Create(new CreateRequisitionRequest(
+            "MGR-REF", clientId, "03", "Manager request", DateTime.UtcNow.AddDays(5), null)));
+        Assert.Equal(2, created.CreatedById);
 
-        Assert.IsType<OkObjectResult>((await _controller.GetById(requisition.Id)).Result);
-        var list = Assert.IsType<PagedResultDto<RequisitionDto>>(
-            Assert.IsType<OkObjectResult>((await _controller.List()).Result).Value);
-        Assert.Contains(list.Items, item => item.Id == requisition.Id);
+        foreach (var type in new[] { OfferPartType.Technical, OfferPartType.Financial })
+        {
+            var version = Version(created, type);
+            created = RequireOk(await _controller.SubmitVersionForReview(
+                created.Id, type.ToString(), version.Id,
+                new SubmitForReviewRequest("Manager submitted own draft")));
+            created = RequireOk(await _controller.ReviewVersion(
+                created.Id, type.ToString(), version.Id,
+                new ReviewActionRequest("approve", "Self review approved")));
+        }
 
-        var submitted = await _controller.SubmitForReview(
-            requisition.Id,
-            new SubmitForReviewRequest("Manager submitted own draft"));
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(submitted).WorkflowStatus);
-
-        var approved = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("approve", "Self review approved"));
-        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(approved).WorkflowStatus);
-
-        var toClient = await _controller.SubmitToClient(
-            requisition.Id,
-            new RequestSubmitRequest("Sent to client by manager"));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(toClient).WorkflowStatus);
-
-        var recorded = await _controller.RecordClientResponse(
-            requisition.Id,
-            new RecordClientResponseRequest(
-                nameof(ClientResponseStatus.Approved),
-                DateTime.UtcNow,
-                "Approved by client"));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(recorded).WorkflowStatus);
-
-        var completed = await _controller.Complete(
-            requisition.Id,
-            new RequestSubmitRequest("Completed by manager"));
-        Assert.Equal(nameof(RequestStatus.Completed), Dto(completed).RequestStatus);
+        var sent = RequireOk(await _controller.SubmitToClient(
+            created.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical), nameof(OfferPartType.Financial) },
+                "Sent to client by manager")));
+        var responses = Assert.Single(sent.ClientResponseRounds!).Responses;
+        foreach (var response in responses.ToList())
+        {
+            sent = RequireOk(await _controller.RecordClientResponse(
+                created.Id,
+                response.Id,
+                new RecordClientResponseRequest(
+                    nameof(ClientResponseStatus.Approved),
+                    DateTime.UtcNow,
+                    "Approved by client")));
+        }
+        Assert.Equal(nameof(RequestStatus.Completed), sent.RequestStatus);
     }
 
     [Fact]
     public async Task OnlyResponsibleManagerCanReviewTheAssignedRequest()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);
-        requisition.ReviewType = nameof(RequisitionReviewType.InitialReview);
-        _db.Users.Add(new AppUser
-        {
-            Id = 3,
-            Username = "other-manager",
-            DisplayName = "Other Manager",
-            Role = UserRoles.Manager,
-            PasswordHash = "dummy",
-            IsActive = true,
-        });
-        await _db.SaveChangesAsync();
+        var requisition = await SeedRequisitionAsync(OfferVersionStatus.InReview);
+        var version = requisition.Parts
+            .Single(part => part.PartType == nameof(OfferPartType.Technical))
+            .Versions.Single();
         SetCurrentUser(3, UserRoles.Manager);
 
-        var result = await _controller.ReviewAction(
+        var result = await _controller.ReviewVersion(
             requisition.Id,
+            nameof(OfferPartType.Technical),
+            version.Id,
             new ReviewActionRequest("approve", "Not assigned"));
 
         Assert.IsType<ForbidResult>(result.Result);
     }
 
     [Fact]
-    public async Task CompletionRequiresFinalClientResponseAndKeepsLifecycleSeparate()
+    public async Task ManagerCancelClosesActiveRequestAndSupersedesPendingResponses()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
-        var withoutResponse = await _controller.Complete(
-            requisition.Id,
-            new RequestSubmitRequest("Close"));
-        Assert.IsType<BadRequestObjectResult>(withoutResponse.Result);
+        var sent = await CreateAndApproveBothAsync(sendToClient: true);
+        SetCurrentUser(2, UserRoles.Manager);
 
-        _db.ClientResponseRounds.Add(new ClientResponseRound
-        {
-            RequisitionId = requisition.Id,
-            Status = nameof(ClientResponseStatus.Approved),
-            SubmittedAt = DateTime.UtcNow.AddDays(-2),
-            ResponseDate = DateTime.UtcNow.AddDays(-1),
-            RecordedById = 1,
-        });
-        await _db.SaveChangesAsync();
+        var cancelled = RequireOk(await _controller.Cancel(
+            sent.Id, new RequestSubmitRequest("إلغاء إداري")));
 
-        var completed = await _controller.Complete(
-            requisition.Id,
-            new RequestSubmitRequest("All closure actions finished."));
-
-        Assert.Equal(nameof(RequestStatus.Completed), Dto(completed).RequestStatus);
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(completed).WorkflowStatus);
-        Assert.NotNull(Dto(completed).CompletedAt);
+        Assert.Equal(nameof(RequestStatus.Cancelled), cancelled.RequestStatus);
+        Assert.Equal(nameof(RequestEndReason.ManagerCancelled), cancelled.EndReason);
+        Assert.Equal(OfferListStatus.Cancelled.ToString(), cancelled.ListStatus);
+        Assert.All(
+            Assert.Single(cancelled.ClientResponseRounds!).Responses,
+            response => Assert.Equal(nameof(ClientResponseStatus.Superseded), response.Status));
     }
 
     [Fact]
-    public async Task RejectedManagerReviewCancelsRequestWithoutAddingWorkflowStatus()
+    public async Task AttachmentsAreOptionalForSubmitReviewSendAndClientResponses()
     {
-        var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);
-        requisition.ReviewType = nameof(RequisitionReviewType.InitialReview);
-        await _db.SaveChangesAsync();
-        SetCurrentUser(2, UserRoles.Manager);
+        var created = await CreateAndApproveBothAsync();
+        Assert.All(
+            created.Parts!.SelectMany(part => part.Versions),
+            version => Assert.Empty(version.Attachments));
 
-        var result = await _controller.ReviewAction(
-            requisition.Id,
-            new ReviewActionRequest("reject", "Request does not meet requirements."));
-
-        Assert.Equal(nameof(RequestStatus.Cancelled), Dto(result).RequestStatus);
-        Assert.Equal(nameof(WorkflowStatus.InReview), Dto(result).WorkflowStatus);
-        Assert.Equal("ReviewRejected", (await _db.RequisitionAuditLogs.SingleAsync()).Action);
+        var completed = RequireOk(await _controller.SubmitToClient(
+            created.Id,
+            new SubmitToClientRequest(
+                new List<string> { nameof(OfferPartType.Technical), nameof(OfferPartType.Financial) },
+                "بدون مرفقات")));
+        Assert.Empty(completed.Attachments!);
+        Assert.Equal(nameof(RequestStatus.Active), completed.RequestStatus);
     }
 
     private sealed class FakeEnvironment(string contentRoot) : IWebHostEnvironment

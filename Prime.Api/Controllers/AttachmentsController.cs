@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
+using Prime.Api.Models;
 using Prime.Api.Services;
 
 namespace Prime.Api.Controllers;
@@ -37,7 +38,8 @@ public class AttachmentsController : ControllerBase
     public async Task<ActionResult<AttachmentDto>> Upload(
         int id,
         IFormFile file,
-        [FromForm] int? clientResponseRoundId = null)
+        [FromForm] int offerPartVersionId,
+        [FromForm] int? clientPartResponseId = null)
     {
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await _db.PurchaseRequisitions
@@ -54,22 +56,50 @@ public class AttachmentsController : ControllerBase
             return Forbid();
         }
 
-        Models.ClientResponseRound? responseRound = null;
-        if (clientResponseRoundId.HasValue)
+        var userId = GetCurrentUserId();
+        var version = await _db.OfferPartVersions
+            .Include(v => v.OfferPart)!
+                .ThenInclude(p => p!.Versions)
+            .FirstOrDefaultAsync(v =>
+                v.Id == offerPartVersionId &&
+                v.OfferPart != null &&
+                v.OfferPart.RequisitionId == id);
+        if (version is null)
         {
-            responseRound = await _db.ClientResponseRounds
-                .FirstOrDefaultAsync(round =>
-                    round.Id == clientResponseRoundId.Value &&
-                    round.RequisitionId == id);
-            if (responseRound is null)
+            return BadRequest(new { message = "المرفق يجب أن يرتبط بنسخة تابعة لهذا الطلب." });
+        }
+
+        ClientPartResponse? clientResponse = null;
+        if (clientPartResponseId.HasValue)
+        {
+            clientResponse = await _db.ClientPartResponses
+                .FirstOrDefaultAsync(response =>
+                    response.Id == clientPartResponseId.Value &&
+                    response.OfferPartVersionId == version.Id);
+            if (clientResponse is null)
             {
-                return BadRequest(new { message = "مرفق الرد لا يتبع هذا الطلب." });
+                return BadRequest(new { message = "مرفق الرد لا يتبع هذه النسخة." });
             }
 
-            var userId = GetCurrentUserId();
-            if (requisition.CreatedById != userId || responseRound.RecordedById != userId)
+            if (requisition.CreatedById != userId || clientResponse.RecordedById != userId)
             {
                 return Forbid();
+            }
+        }
+        else
+        {
+            var canEdit = requisition.CreatedById == userId ||
+                (User.IsInRole(UserRoles.Manager) && requisition.CreatedBy?.ManagerId == userId);
+            if (!canEdit)
+            {
+                return Forbid();
+            }
+
+            if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
+                OfferWorkflowService.CurrentVersion(version.OfferPart)?.Id != version.Id ||
+                version.WorkflowStatus != nameof(OfferVersionStatus.Draft))
+            {
+                return BadRequest(new { message = "يمكن إضافة المرفقات إلى النسخة المسودة الحالية فقط." });
             }
         }
 
@@ -108,24 +138,26 @@ public class AttachmentsController : ControllerBase
             await file.CopyToAsync(stream);
         }
 
-        var attachment = new Models.RequisitionAttachment
+        var attachment = new RequisitionAttachment
         {
             RequisitionId = id,
+            OfferPartVersionId = version.Id,
+            ClientPartResponseId = clientResponse?.Id,
             FileName = file.FileName,
             StoredFileName = storedName,
             ContentType = file.ContentType,
             SizeBytes = file.Length,
-            ClientResponseRoundId = clientResponseRoundId,
         };
 
         _db.RequisitionAttachments.Add(attachment);
-        _db.RequisitionAuditLogs.Add(new Models.RequisitionAuditLog
+        _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
         {
             RequisitionId = id,
-            Action = clientResponseRoundId.HasValue ? "ClientResponseAttachmentAdded" : "AttachmentAdded",
+            Action = clientResponse is not null ? "ClientResponseAttachmentAdded" : "AttachmentAdded",
             Notes = $"تم رفع المرفق {file.FileName}",
-            ActorUserId = GetCurrentUserId(),
-            ReviewType = requisition.ReviewType,
+            ActorUserId = userId,
+            ReviewType = version.ReviewReason,
+            CreatedAt = DateTime.UtcNow,
         });
         await _db.SaveChangesAsync();
 
@@ -200,6 +232,10 @@ public class AttachmentsController : ControllerBase
         var attachment = await _db.RequisitionAttachments
             .Include(a => a.Requisition)!
                 .ThenInclude(r => r!.CreatedBy)
+            .Include(a => a.OfferPartVersion)!
+                .ThenInclude(v => v!.OfferPart)!
+                .ThenInclude(p => p!.Versions)
+            .Include(a => a.ClientPartResponse)
             .FirstOrDefaultAsync(a => a.Id == id);
 
         if (attachment is null)
@@ -221,10 +257,17 @@ public class AttachmentsController : ControllerBase
             return Forbid();
         }
 
-        if (requisition.RequestStatus != nameof(Models.RequestStatus.Active) ||
-            requisition.Status is not (nameof(Models.WorkflowStatus.Draft) or nameof(Models.WorkflowStatus.InProgress)))
+        var version = attachment.OfferPartVersion;
+        var isCurrentVersion = version is not null &&
+            OfferWorkflowService.CurrentVersion(version.OfferPart)?.Id == version.Id;
+        var canDelete = requisition.RequestStatus == nameof(RequestStatus.Active) &&
+            isCurrentVersion &&
+            (attachment.ClientPartResponseId is null
+                ? version?.WorkflowStatus == nameof(OfferVersionStatus.Draft)
+                : attachment.ClientPartResponse?.Status != nameof(ClientResponseStatus.Superseded));
+        if (!canDelete)
         {
-            return BadRequest(new { message = "Only attachments on active Draft or In Progress requests can be deleted." });
+            return BadRequest(new { message = "لا يمكن حذف المرفق إلا من النسخة المسودة الحالية لطلب نشط." });
         }
 
         _db.RequisitionAttachments.Remove(attachment);
@@ -245,14 +288,15 @@ public class AttachmentsController : ControllerBase
         return NoContent();
     }
 
-    private static AttachmentDto ToDto(Models.RequisitionAttachment a) => new(
+    private static AttachmentDto ToDto(RequisitionAttachment a) => new(
         a.Id,
         a.RequisitionId,
+        a.OfferPartVersionId,
+        a.ClientPartResponseId,
         a.FileName,
         a.ContentType,
         a.SizeBytes,
-        a.UploadedAt,
-        a.ClientResponseRoundId);
+        a.UploadedAt);
 
     private int GetCurrentUserId()
     {

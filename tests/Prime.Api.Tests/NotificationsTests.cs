@@ -58,8 +58,20 @@ public class NotificationsTests : IDisposable
             SectorCode = "03",
             Title = "توريد قطع غيار",
             RequestStatus = nameof(RequestStatus.Active),
-            Status = nameof(WorkflowStatus.Draft),
             DueDate = dueDate ?? DateTime.SpecifyKind(Now.Date.AddDays(1), DateTimeKind.Utc),
+            Parts =
+            {
+                new OfferPart
+                {
+                    PartType = nameof(OfferPartType.Technical),
+                    Versions = { new OfferPartVersion { VersionNumber = 1 } },
+                },
+                new OfferPart
+                {
+                    PartType = nameof(OfferPartType.Financial),
+                    Versions = { new OfferPartVersion { VersionNumber = 1 } },
+                },
+            },
         };
         _db.PurchaseRequisitions.Add(requisition);
         await _db.SaveChangesAsync();
@@ -133,12 +145,27 @@ public class NotificationsTests : IDisposable
     public async Task Engine_SubmittedFollowUp_After30Days()
     {
         var req = await SeedOpenRequisitionAsync();
-        req.Status = nameof(WorkflowStatus.SentToClient);
+        req.OfferMode = nameof(OfferMode.Split);
+        var version = req.Parts[0].Versions[0];
+        version.WorkflowStatus = nameof(OfferVersionStatus.Approved);
+        var round = new ClientResponseRound
+        {
+            RequisitionId = req.Id,
+            SubmittedAt = Now.Date.AddDays(-30),
+        };
+        _db.ClientResponseRounds.Add(round);
+        await _db.SaveChangesAsync();
+        _db.ClientPartResponses.Add(new ClientPartResponse
+        {
+            ClientResponseRoundId = round.Id,
+            OfferPartVersionId = version.Id,
+            Status = nameof(ClientResponseStatus.Pending),
+        });
         _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
         {
             RequisitionId = req.Id,
             Action = "SubmittedToClient",
-            StatusTo = nameof(WorkflowStatus.SentToClient),
+            StatusTo = nameof(OfferMode.Split),
             CreatedAt = Now.Date.AddDays(-30)
         });
         await _db.SaveChangesAsync();
