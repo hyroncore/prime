@@ -16,12 +16,12 @@ export interface RequisitionFilters {
   clientId: number | null
   sectorCode: string | null
   status: string | null
-  workflowStatus: string | null
+  listStatus: string | null
+  offerMode: string | null
   dueFrom: string | null
   dueTo: string | null
   createdFrom: string | null
   createdTo: string | null
-  clientResponseStatus: string | null
   actionRequired: boolean
 }
 
@@ -29,7 +29,7 @@ export type RequisitionSortKey =
   | 'identifier'
   | 'clientName'
   | 'requestStatus'
-  | 'workflowStatus'
+  | 'listStatus'
   | 'assignedEmployee'
   | 'title'
   | 'createdAt'
@@ -39,12 +39,12 @@ const initialFilters: RequisitionFilters = {
   clientId: null,
   sectorCode: null,
   status: null,
-  workflowStatus: null,
+  listStatus: null,
+  offerMode: null,
   dueFrom: null,
   dueTo: null,
   createdFrom: null,
   createdTo: null,
-  clientResponseStatus: null,
   actionRequired: false,
 }
 
@@ -131,12 +131,12 @@ export const createRequisitionsSlice: StateCreator<AppStore, [], [], Requisition
             clientId: filters.clientId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
-            workflowStatus: filters.workflowStatus ?? undefined,
+            listStatus: filters.listStatus ?? undefined,
+            offerMode: filters.offerMode ?? undefined,
             dueFrom: filters.dueFrom ?? undefined,
             dueTo: filters.dueTo ?? undefined,
             createdFrom: filters.createdFrom ?? undefined,
             createdTo: filters.createdTo ?? undefined,
-            clientResponseStatus: filters.clientResponseStatus ?? undefined,
             actionRequired: filters.actionRequired || undefined,
             page,
             pageSize: 10,
@@ -148,7 +148,8 @@ export const createRequisitionsSlice: StateCreator<AppStore, [], [], Requisition
             clientId: filters.clientId ?? undefined,
             sectorCode: filters.sectorCode ?? undefined,
             status: filters.status ?? undefined,
-            workflowStatus: filters.workflowStatus ?? undefined,
+            listStatus: filters.listStatus ?? undefined,
+            offerMode: filters.offerMode ?? undefined,
           }),
         ])
         if (seq !== listSeq) return

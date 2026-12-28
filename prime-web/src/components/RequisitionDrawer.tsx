@@ -14,7 +14,8 @@ import {
   formatBytes,
   formatDate,
   formatIdentifier,
-  getWorkflowStatusLabel,
+  getListStatusLabel,
+  OFFER_MODE_LABELS,
 } from '@/lib/format'
 import { useAppStore } from '@/store'
 
@@ -41,7 +42,7 @@ export function RequisitionDrawer() {
           </div>
           <p className="text-sm leading-relaxed">{requisition.title}</p>
           <p className="text-xs text-muted-foreground">
-            مرحلة سير العمل: {getWorkflowStatusLabel(requisition.workflowStatus)}
+            حالة العرض: {getListStatusLabel(requisition.listStatus)}
           </p>
         </SheetHeader>
 
@@ -56,6 +57,12 @@ export function RequisitionDrawer() {
             <DetailRow label="المرجع الخارجي" value={requisition.externalRef} />
             <DetailRow label="تاريخ الاستلام" value={formatDate(requisition.receivedAt)} />
             <DetailRow label="تاريخ الاستحقاق" value={formatDate(requisition.dueDate)} />
+            {requisition.offerMode && (
+              <DetailRow
+                label="نوع العرض"
+                value={OFFER_MODE_LABELS[requisition.offerMode] ?? requisition.offerMode}
+              />
+            )}
             {requisition.clientNotes && (
               <DetailRow
                 label="ملاحظات العميل"
@@ -63,12 +70,12 @@ export function RequisitionDrawer() {
                 valueClassName="whitespace-pre-line"
               />
             )}
-            {requisition.attachments && requisition.attachments.length > 0 && (
+            {requisition.attachments && requisition.attachments.filter((attachment) => attachment.clientPartResponseId == null).length > 0 && (
               <>
                 <dt className="whitespace-nowrap text-muted-foreground">المرفقات</dt>
                 <dd className="min-w-0">
                   <div className="divide-y divide-border">
-                    {requisition.attachments.map((attachment) => (
+                    {requisition.attachments.filter((attachment) => attachment.clientPartResponseId == null).map((attachment) => (
                       <a
                         key={attachment.id}
                         href={api.attachments.downloadUrl(attachment.id)}

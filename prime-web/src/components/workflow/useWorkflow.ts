@@ -2,8 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { api } from '@/lib/api'
 import { useToast } from '@/hooks/use-toast'
-import type { RequisitionDto } from '@/lib/types'
-import type { TabKey, WorkflowCounts, WorkflowFilters } from './workflowTypes'
+import type { OfferPartType, RequisitionDto } from '@/lib/types'
+import type {
+  TabKey,
+  WorkflowActionType,
+  WorkflowCounts,
+  WorkflowFilters,
+} from './workflowTypes'
 
 interface UseWorkflowReturn {
   items: RequisitionDto[]
@@ -21,7 +26,13 @@ interface UseWorkflowReturn {
   clearFilters: () => void
   setPage: (page: number) => void
   setPageSize: (size: number) => void
-  review: (id: number, action: 'approve' | 'changes-required' | 'reject', notes: string) => Promise<void>
+  review: (
+    id: number,
+    partType: OfferPartType,
+    versionId: number,
+    action: WorkflowActionType,
+    notes: string,
+  ) => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -114,7 +125,10 @@ export function useWorkflow(): UseWorkflowReturn {
         from: filters.from ?? undefined,
         to: filters.to ?? undefined,
         status: activeTab === 'review' ? 'Active' : 'Completed,Cancelled',
-        workflowStatus: activeTab === 'review' ? 'InReview' : 'Archived',
+        listStatus:
+          activeTab === 'review'
+            ? 'InManagerReview,NeedsFinancialReview'
+            : undefined,
         page,
         pageSize,
       })
@@ -224,11 +238,19 @@ export function useWorkflow(): UseWorkflowReturn {
 
   const handleReview = async (
     id: number,
-    action: 'approve' | 'changes-required' | 'reject',
+    partType: OfferPartType,
+    versionId: number,
+    action: WorkflowActionType,
     notes: string,
   ) => {
-    await api.requisitions.workflow.review(id, action, notes)
-    actionToast(action === 'approve' ? 'تم اعتماد المراجعة' : action === 'reject' ? 'تم رفض الطلب' : 'تم طلب التعديلات')
+    await api.requisitions.parts.review(id, partType, versionId, action, notes)
+    actionToast(
+      action === 'approve'
+        ? 'تم اعتماد المراجعة'
+        : action === 'confirm-unchanged'
+          ? 'تم تأكيد بقاء العرض المالي دون تغيير'
+          : 'تم طلب التعديلات',
+    )
     await refresh()
   }
 
