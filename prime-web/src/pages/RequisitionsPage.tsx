@@ -4,13 +4,10 @@ import {
   CaretDownIcon,
   CaretUpDownIcon,
   CaretUpIcon,
-  ClipboardTextIcon,
   DotsThreeIcon,
   PlusIcon,
 } from '@phosphor-icons/react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -21,14 +18,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  Empty,
-  EmptyContent,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@/components/ui/empty'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -45,7 +34,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
-import { Label } from '@/components/ui/label'
 import { useToast } from '@/hooks/use-toast'
 import { StatusBadge } from '@/components/StatusBadge'
 import { api } from '@/lib/api'
@@ -69,14 +57,6 @@ type SortKey =
   | 'createdAt'
 
 const COLUMNS: { key: SortKey; label: string }[] = [
-  { key: 'identifier', label: 'رقم الطلب' },
-  { key: 'clientName', label: 'العميل' },
-  { key: 'requestStatus', label: 'حالة الطلب' },
-  { key: 'workflowStatus', label: 'مرحلة سير العمل' },
-  { key: 'assignedEmployee', label: 'الموظف المسؤول' },
-]
-
-const EMPLOYEE_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'identifier', label: 'رقم الطلب' },
   { key: 'clientName', label: 'العميل' },
   { key: 'title', label: 'الموضوع' },
@@ -120,13 +100,12 @@ export function RequisitionsPage() {
   const resetFilters = useAppStore((s) => s.resetFilters)
   const openDrawer = useAppStore((s) => s.openDrawer)
   const deleteRequisition = useAppStore((s) => s.deleteRequisition)
-  const kpiStats = useAppStore((s) => s.kpiStats)
   const role = useAppStore((s) => s.user?.role)
   const currentUserId = useAppStore((s) => s.user?.id)
   const isEmployee = role === 'User'
-  const columns = isEmployee ? EMPLOYEE_COLUMNS : COLUMNS
 
   const [page, setPage] = useState(1)
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [canCreateRequest, setCanCreateRequest] = useState(false)
   const [canEditRequest, setCanEditRequest] = useState(false)
@@ -292,11 +271,6 @@ export function RequisitionsPage() {
   const currentRangeStart = requisitionTotal === 0 ? 0 : (page - 1) * PAGE_SIZE + 1
   const currentRangeEnd = Math.min(page * PAGE_SIZE, requisitionTotal)
 
-  const stats = [
-    { title: 'إجمالي الطلبات', value: kpiStats?.totalCount, subtitle: 'ضمن النتائج الحالية' },
-    { title: 'الطلبات المفتوحة', value: kpiStats?.openCount, subtitle: 'قيد المراجعة أو المعالجة' },
-    { title: 'الطلبات المتأخرة', value: kpiStats?.overdueCount, subtitle: 'مرّ تاريخ استحقاقها' },
-  ]
   const canCreateNewRequest = canCreateRequest
   const pageTitle = requisitionsPageLabel(role)
 
@@ -304,7 +278,10 @@ export function RequisitionsPage() {
     <div className="flex min-w-0 flex-col gap-0.5">
       <button
         type="button"
-        onClick={() => openDrawer(row.id)}
+        onClick={(event) => {
+          event.stopPropagation()
+          openDrawer(row.id)
+        }}
         className="inline-flex min-h-11 w-fit items-center whitespace-nowrap rounded-sm text-start font-mono font-bold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:min-h-0"
       >
         <span dir="ltr">{formatIdentifier(row.identifier)}</span>
@@ -322,9 +299,9 @@ export function RequisitionsPage() {
   )
 
   const renderWorkflowStage = (status: RequisitionDto['workflowStatus']) => (
-    <Badge variant="secondary" className="font-normal">
+    <span className="whitespace-nowrap text-sm font-medium text-foreground">
       {WORKFLOW_STATUS_META[status].label}
-    </Badge>
+    </span>
   )
 
   const renderRowActions = (
@@ -333,80 +310,86 @@ export function RequisitionsPage() {
   ) => {
     const employeeAction = isEmployee ? getEmployeeAction(row) : null
     return (
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size={size}
-            aria-label={`إجراءات الطلب ${formatIdentifier(row.identifier)}`}
-            title="إجراءات"
-            className="shrink-0"
-          >
-            <DotsThreeIcon aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {isEmployee && employeeAction && (
-            <DropdownMenuItem onSelect={() => navigate(employeeAction.href)}>
-              {employeeAction.label}
-            </DropdownMenuItem>
-          )}
-          <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}`)}>
-            عرض التفاصيل
-          </DropdownMenuItem>
-          {canEditRequest &&
-            (row.createdById === currentUserId ||
-              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
-            row.requestStatus === 'Active' &&
-            (row.workflowStatus === 'Draft' || row.workflowStatus === 'InProgress') && (
-            <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
-              تعديل
-            </DropdownMenuItem>
-          )}
-          {isEmployee && row.requestStatus === 'Active' && (
-            <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}#attachments`)}>
-              المرفقات وسجل النشاط
-            </DropdownMenuItem>
-          )}
-          {canDeleteRequest &&
-            (row.createdById === currentUserId ||
-              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
-            row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
-            <>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => {
-                  setDeleteTarget(row)
-                  setDeleteError(null)
-                }}
-              >
-                حذف
+      <div
+        className="inline-flex shrink-0 items-center"
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size={size}
+              aria-label={`إجراءات الطلب ${formatIdentifier(row.identifier)}`}
+              title="إجراءات"
+              className="shrink-0"
+            >
+              <DotsThreeIcon aria-hidden="true" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {isEmployee && employeeAction && (
+              <DropdownMenuItem onSelect={() => navigate(employeeAction.href)}>
+                {employeeAction.label}
               </DropdownMenuItem>
-            </>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
+            )}
+            <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}`)}>
+              عرض التفاصيل
+            </DropdownMenuItem>
+            {canEditRequest &&
+              (row.createdById === currentUserId ||
+                (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+              row.requestStatus === 'Active' &&
+              (row.workflowStatus === 'Draft' || row.workflowStatus === 'InProgress') && (
+              <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
+                تعديل
+              </DropdownMenuItem>
+            )}
+            {isEmployee && row.requestStatus === 'Active' && (
+              <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}#attachments`)}>
+                المرفقات وسجل النشاط
+              </DropdownMenuItem>
+            )}
+            {canDeleteRequest &&
+              (row.createdById === currentUserId ||
+                (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+              row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  onSelect={() => {
+                    setDeleteTarget(row)
+                    setDeleteError(null)
+                  }}
+                >
+                  حذف
+                </DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     )
   }
 
   return (
-    <div dir="rtl" className="flex w-full flex-col gap-6">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-semibold tracking-tight">{pageTitle}</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+    <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">{pageTitle}</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
             {isEmployee
-              ? 'ابحث عن طلباتك المسندة إليك وتابع حالتها والإجراء التالي.'
-              : 'متابعة طلبات الشراء وتحديث حالاتها'}
+              ? 'تابع طلباتك المسندة إليك وحالتها.'
+              : 'تابع طلبات الشراء وتحديث حالاتها.'}
           </p>
         </div>
         {canCreateNewRequest && (
           <Button
             type="button"
             onClick={() => navigate('/requisitions/new')}
-            className="w-full sm:w-auto"
+            className="w-full shrink-0 sm:w-auto"
           >
             <PlusIcon aria-hidden="true" />
             طلب شراء جديد
@@ -414,398 +397,352 @@ export function RequisitionsPage() {
         )}
       </header>
 
-      {!isEmployee && (
-        <section aria-label="ملخص الطلبات">
-          <Card className="grid overflow-hidden sm:grid-cols-3">
-            {stats.map((stat) => (
-              <div
-                key={stat.title}
-                className="border-b border-border/70 p-4 last:border-b-0 sm:border-b-0 sm:border-s sm:p-5 sm:first:border-s-0"
-              >
-                <h2 className="text-sm font-medium text-muted-foreground">{stat.title}</h2>
-                <div className="mt-2">
-                  {loading && stat.value == null ? (
-                    <Skeleton className="h-9 w-24 rounded-md" />
-                  ) : stat.value == null ? (
-                    <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl" aria-label="غير متاح">
-                      —
-                    </p>
-                  ) : (
-                    <p className="text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                      {numberFormatter.format(stat.value)}
-                    </p>
-                  )}
-                </div>
-                <p className="mt-1 text-sm text-muted-foreground">{stat.subtitle}</p>
-              </div>
-            ))}
-          </Card>
-        </section>
-      )}
-
       {error && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
-            <p role="alert" className="text-sm text-destructive">{error}</p>
-            <Button type="button" variant="outline" onClick={() => void fetchRequisitions()}>
-              إعادة المحاولة
-            </Button>
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          <span className="min-w-0 break-words">{error}</span>
+          <Button type="button" variant="outline" onClick={() => void fetchRequisitions()}>
+            إعادة المحاولة
+          </Button>
+        </div>
       )}
 
       {optionsError && (
-        <Card className="border-destructive/30 bg-destructive/5">
-          <CardContent className="p-4">
-            <p role="alert" className="text-sm text-destructive">{optionsError}</p>
-          </CardContent>
-        </Card>
+        <div
+          role="alert"
+          className="break-words rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          {optionsError}
+        </div>
       )}
 
-      <Card className="overflow-hidden">
-        <CardContent
-          id="requisition-filters-panel"
-          className="grid gap-4 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5"
+      <section aria-label="عوامل تصفية الطلبات" className="min-w-0 space-y-3">
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setFiltersOpen((open) => !open)}
+          aria-expanded={filtersOpen}
+          aria-controls="requisition-filters-panel"
+          className="w-full justify-between md:hidden"
         >
-          <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="requisition-search">البحث</Label>
+          تصفية
+          <CaretDownIcon
+            aria-hidden="true"
+            className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`}
+          />
+        </Button>
+
+        <div
+          id="requisition-filters-panel"
+          className={`${
+            filtersOpen ? 'flex' : 'hidden'
+          } min-w-0 flex-col gap-3 md:flex md:flex-row md:items-center`}
+        >
+          <div className="min-w-0 md:flex-1">
             <Input
               id="requisition-search"
-              placeholder="الرقم أو المرجع أو الموضوع أو العميل أو الجهة"
+              type="search"
+              aria-label="البحث"
+              placeholder="البحث: الرقم أو المرجع أو الموضوع أو العميل أو الجهة"
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
-              className="pointer-coarse:[&_input]:h-11"
             />
           </div>
 
-          <div className="flex min-w-0 flex-col gap-2">
-            <Label id="requisition-status-label">حالة الطلب</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-labelledby="requisition-status-label"
-                  className="w-full justify-between font-normal"
-                >
-                  <span className="min-w-0 truncate">{statusLabel}</span>
-                  <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                {STATUS_OPTIONS.map((option) => (
-                  <DropdownMenuCheckboxItem
-                    key={option.value}
-                    checked={statusList.includes(option.value)}
-                    onCheckedChange={() => toggleStatus(option.value)}
-                  >
-                    {option.label}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setFilter({ status: null })}>
-                  إظهار كل الحالات
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <Label id="requisition-workflow-status-label">مرحلة سير العمل</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-labelledby="requisition-workflow-status-label"
-                  className="w-full justify-between font-normal"
-                >
-                  <span className="min-w-0 truncate">
-                    {workflowStatusList.length ? 'مخصص' : 'كل المراحل'}
-                  </span>
-                  <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                {Object.entries(WORKFLOW_STATUS_META).map(([value, meta]) => (
-                  <DropdownMenuCheckboxItem
-                    key={value}
-                    checked={workflowStatusList.includes(value)}
-                    onCheckedChange={() => toggleWorkflowStatus(value)}
-                  >
-                    {meta.label}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setFilter({ workflowStatus: null })}>
-                  إظهار كل المراحل
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          {hasActiveFilters && (
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearAllFilters}
-                className="text-muted-foreground"
+                variant="outline"
+                className="w-full justify-between font-normal md:w-48"
               >
-                مسح عوامل التصفية
+                <span className="min-w-0 truncate">حالة الطلب: {statusLabel}</span>
+                <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
               </Button>
-            </div>
-          )}
-        </CardContent>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {STATUS_OPTIONS.map((option) => (
+                <DropdownMenuCheckboxItem
+                  key={option.value}
+                  checked={statusList.includes(option.value)}
+                  onCheckedChange={() => toggleStatus(option.value)}
+                >
+                  {option.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setFilter({ status: null })}>
+                إظهار كل الحالات
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-        {loading && requisitions.length === 0 ? (
-          <div
-            className="border-t border-border/70"
-            aria-busy="true"
-            aria-label="جارٍ تحميل الطلبات"
-          >
-            {Array.from({ length: 5 }).map((_, index) => (
-              <div
-                key={index}
-                className="flex items-center gap-4 border-b border-border/70 px-4 py-3 last:border-b-0 sm:px-5"
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                className="w-full justify-between font-normal md:w-56"
               >
-                <Skeleton className="h-4 w-24 rounded" />
-                <Skeleton className="hidden h-4 w-32 rounded sm:block" />
-                <Skeleton className="h-5 w-16 rounded-full" />
-                <Skeleton className="ms-auto size-8 rounded-md" />
-              </div>
-            ))}
-          </div>
-        ) : error && requisitions.length === 0 ? (
-          <p className="border-t border-border/70 px-5 py-10 text-center text-sm text-muted-foreground">
-            تعذر عرض الطلبات حتى اكتمال التحميل.
-          </p>
-        ) : requisitions.length === 0 ? (
-          <Empty className="border-t border-border/70">
-            <EmptyMedia variant="icon">
-              <ClipboardTextIcon aria-hidden="true" />
-            </EmptyMedia>
-            <EmptyHeader>
-              <EmptyTitle>
-                {hasActiveFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد طلبات شراء بعد'}
-              </EmptyTitle>
-              <EmptyDescription>
-                {hasActiveFilters
-                  ? 'جرّب تعديل عوامل التصفية أو مسحها لعرض الطلبات المتاحة.'
-                  : 'أنشئ أول طلب شراء لبدء متابعة عروض الأسعار وحالاتها.'}
-              </EmptyDescription>
-            </EmptyHeader>
-            {hasActiveFilters ? (
-              <EmptyContent>
-                <Button type="button" variant="outline" onClick={clearAllFilters}>
-                  مسح عوامل التصفية
-                </Button>
-              </EmptyContent>
-            ) : canCreateNewRequest ? (
-              <EmptyContent>
-                <Button type="button" onClick={() => navigate('/requisitions/new')}>
-                  <PlusIcon aria-hidden="true" />
-                  طلب شراء جديد
-                </Button>
-              </EmptyContent>
-            ) : (
-              <EmptyDescription>لا توجد طلبات متاحة حالياً.</EmptyDescription>
-            )}
-          </Empty>
-        ) : (
-          <>
-            <div className="hidden border-t border-border/70 lg:block">
-              <Table>
-                <caption className="sr-only">
-                  قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
-                </caption>
-                <TableHeader>
-                  <TableRow className="hover:bg-transparent">
-                    <TableHead scope="col" className="w-12 text-center">#</TableHead>
-                    {columns.map((column) => (
-                      <TableHead
-                        key={column.key}
-                        scope="col"
-                        className={isEmployee && column.key === 'createdAt' ? 'text-end' : undefined}
-                        aria-sort={
-                          sort?.key === column.key
-                            ? sort.direction === 'asc'
-                              ? 'ascending'
-                              : 'descending'
-                            : 'none'
-                        }
-                      >
-                        <button
-                          type="button"
-                          onClick={() => handleSort(column.key)}
-                          className={`inline-flex items-center gap-1.5 rounded-sm text-start font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                            sort?.key === column.key ? 'text-foreground' : 'text-muted-foreground'
-                          }`}
-                        >
-                          {column.label}
-                          {sort?.key === column.key ? (
-                            sort.direction === 'asc' ? (
-                              <CaretUpIcon aria-hidden="true" className="size-3.5" />
-                            ) : (
-                              <CaretDownIcon aria-hidden="true" className="size-3.5" />
-                            )
-                          ) : (
-                            <CaretUpDownIcon aria-hidden="true" className="size-3.5 opacity-50" />
-                          )}
-                        </button>
-                      </TableHead>
-                    ))}
-                    <TableHead scope="col" className="w-20 text-center">الإجراءات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {pageRows.map((row, index) => (
-                    <TableRow key={row.id}>
-                      <TableCell className="text-center text-xs tabular-nums text-muted-foreground">
-                        {numberFormatter.format((page - 1) * PAGE_SIZE + index + 1)}
-                      </TableCell>
-                      <TableCell>
-                        {renderIdentifier(row)}
-                      </TableCell>
-                      <TableCell className="max-w-64">
-                        <div className="flex min-w-0 flex-col">
-                          <p className="truncate font-medium leading-5" title={row.clientName}>
-                            {row.clientName}
-                          </p>
-                          <p
-                            className="truncate text-xs leading-5 text-muted-foreground"
-                            title={row.clientCompanyName}
-                          >
-                            {row.clientCompanyName}
-                          </p>
-                        </div>
-                      </TableCell>
-                      {isEmployee ? (
-                        <>
-                          <TableCell className="max-w-64 whitespace-normal">
-                            <p className="line-clamp-2 break-words leading-5" title={row.title}>{row.title}</p>
-                          </TableCell>
-                          <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                          <TableCell>{renderWorkflowStage(row.workflowStatus)}</TableCell>
-                          <TableCell className="whitespace-nowrap text-end tabular-nums">
-                            {formatDateShort(row.createdAt)}
-                          </TableCell>
-                        </>
-                      ) : (
-                        <>
-                          <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                          <TableCell>{renderWorkflowStage(row.workflowStatus)}</TableCell>
-                          <TableCell className="max-w-48 truncate" title={row.assignedEmployeeName ?? undefined}>
-                            {row.assignedEmployeeName ?? '—'}
-                          </TableCell>
-                        </>
-                      )}
-                      <TableCell className="text-center">
-                        {renderRowActions(row)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                <span className="min-w-0 truncate">
+                  مرحلة سير العمل: {workflowStatusList.length ? 'مخصص' : 'كل المراحل'}
+                </span>
+                <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-56">
+              {Object.entries(WORKFLOW_STATUS_META).map(([value, meta]) => (
+                <DropdownMenuCheckboxItem
+                  key={value}
+                  checked={workflowStatusList.includes(value)}
+                  onCheckedChange={() => toggleWorkflowStatus(value)}
+                >
+                  {meta.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onSelect={() => setFilter({ workflowStatus: null })}>
+                إظهار كل المراحل
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
 
-            <ul className="divide-y divide-border/70 border-t border-border/70 lg:hidden">
-              {pageRows.map((row, index) => (
-                <li key={row.id} className="min-w-0 space-y-3 p-4">
-                  <div className="flex min-w-0 items-start justify-between gap-3">
-                    <div className="flex min-w-0 flex-1 items-start gap-2">
-                      <span className="shrink-0 text-xs tabular-nums leading-5 text-muted-foreground">
-                        #{numberFormatter.format((page - 1) * PAGE_SIZE + index + 1)}
-                      </span>
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={clearAllFilters}
+              className="self-start text-muted-foreground md:self-auto"
+            >
+              مسح
+            </Button>
+          )}
+        </div>
+      </section>
+
+      {loading && requisitions.length === 0 ? (
+        <div
+          className="border-t"
+          aria-busy="true"
+          aria-label="جارٍ تحميل الطلبات"
+        >
+          {Array.from({ length: 5 }).map((_, index) => (
+            <div
+              key={index}
+              className="flex items-center gap-4 border-b py-4 last:border-b-0"
+            >
+              <Skeleton className="h-4 w-24 rounded" />
+              <Skeleton className="hidden h-4 w-32 rounded sm:block" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+              <Skeleton className="ms-auto size-8 rounded-md" />
+            </div>
+          ))}
+        </div>
+      ) : error && requisitions.length === 0 ? (
+        <p className="border-t py-10 text-center text-sm text-muted-foreground">
+          تعذر عرض الطلبات حتى اكتمال التحميل.
+        </p>
+      ) : requisitions.length === 0 ? (
+        <div className="flex flex-col items-center gap-4 border-t px-6 py-12 text-center md:py-16">
+          <p className="text-sm text-muted-foreground">
+            {hasActiveFilters ? 'لا توجد نتائج مطابقة' : 'لا توجد طلبات شراء بعد'}
+          </p>
+          {hasActiveFilters ? (
+            <Button type="button" variant="outline" onClick={clearAllFilters}>
+              مسح عوامل التصفية
+            </Button>
+          ) : canCreateNewRequest ? (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => navigate('/requisitions/new')}
+            >
+              <PlusIcon aria-hidden="true" />
+              طلب شراء جديد
+            </Button>
+          ) : null}
+        </div>
+      ) : (
+        <div className="min-w-0 border-t">
+          <div className="hidden lg:block">
+            <Table>
+              <caption className="sr-only">
+                قائمة طلبات الشراء — {numberFormatter.format(requisitionTotal)} طلب، صفحة {page} من {totalPages}
+              </caption>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead scope="col" className="w-12 ps-1 text-center">#</TableHead>
+                  {COLUMNS.map((column) => (
+                    <TableHead
+                      key={column.key}
+                      scope="col"
+                      className={column.key === 'createdAt' ? 'text-end' : undefined}
+                      aria-sort={
+                        sort?.key === column.key
+                          ? sort.direction === 'asc'
+                            ? 'ascending'
+                            : 'descending'
+                          : 'none'
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSort(column.key)}
+                        className={`inline-flex items-center gap-1.5 rounded-sm text-start font-medium transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                          sort?.key === column.key ? 'text-foreground' : 'text-muted-foreground'
+                        }`}
+                      >
+                        {column.label}
+                        {sort?.key === column.key ? (
+                          sort.direction === 'asc' ? (
+                            <CaretUpIcon aria-hidden="true" className="size-3.5" />
+                          ) : (
+                            <CaretDownIcon aria-hidden="true" className="size-3.5" />
+                          )
+                        ) : (
+                          <CaretUpDownIcon aria-hidden="true" className="size-3.5 opacity-50" />
+                        )}
+                      </button>
+                    </TableHead>
+                  ))}
+                  <TableHead scope="col" className="w-16 text-center">الإجراءات</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {pageRows.map((row, index) => (
+                  <TableRow
+                    key={row.id}
+                    className="cursor-pointer"
+                    onClick={() => openDrawer(row.id)}
+                  >
+                    <TableCell className="whitespace-nowrap ps-1 text-center text-xs tabular-nums text-muted-foreground">
+                      {numberFormatter.format((page - 1) * PAGE_SIZE + index + 1)}
+                    </TableCell>
+                    <TableCell className="py-4">
                       {renderIdentifier(row)}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1">
-                      <StatusBadge status={row.requestStatus} />
-                      {renderRowActions(row, 'icon-xl')}
-                    </div>
-                  </div>
-                  <div className="min-w-0 space-y-1">
-                    {isEmployee && (
-                      <p className="line-clamp-2 break-words text-sm font-medium leading-5 text-foreground">
+                    </TableCell>
+                    <TableCell className="max-w-44 whitespace-normal py-4">
+                      <div className="flex min-w-0 flex-col gap-0.5">
+                        <p
+                          className="line-clamp-2 break-words font-medium leading-5"
+                          title={row.clientName}
+                        >
+                          {row.clientName}
+                        </p>
+                        <p
+                          className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground"
+                          title={row.clientCompanyName}
+                        >
+                          الجهة: {row.clientCompanyName}
+                        </p>
+                      </div>
+                    </TableCell>
+                    <TableCell className="max-w-56 whitespace-normal py-4">
+                      <p className="line-clamp-2 break-words leading-5" title={row.title}>
                         {row.title}
                       </p>
-                    )}
-                    <div className="min-w-0 space-y-0.5">
-                      <p
-                        className="truncate text-xs font-medium leading-5 text-foreground"
-                        title={row.clientName}
-                      >
-                        {row.clientName}
-                      </p>
-                      <p
-                        className="truncate text-xs leading-5 text-muted-foreground"
-                        title={row.clientCompanyName}
-                      >
-                        {row.clientCompanyName}
-                      </p>
-                    </div>
-                  </div>
-                  <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
-                    <div className="flex items-center gap-1.5">
-                      <dt className="text-muted-foreground">مرحلة سير العمل</dt>
-                      <dd>{renderWorkflowStage(row.workflowStatus)}</dd>
-                    </div>
-                    {isEmployee ? (
-                      <div className="flex items-center gap-1.5">
-                        <dt className="text-muted-foreground">تاريخ الإنشاء</dt>
-                        <dd className="whitespace-nowrap tabular-nums">{formatDateShort(row.createdAt)}</dd>
-                      </div>
-                    ) : (
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <dt className="shrink-0 text-muted-foreground">الموظف المسؤول</dt>
-                        <dd className="min-w-0 truncate">{row.assignedEmployeeName ?? '—'}</dd>
-                      </div>
-                    )}
-                  </dl>
-                </li>
-              ))}
-            </ul>
+                    </TableCell>
+                    <TableCell className="py-4">
+                      <StatusBadge status={row.requestStatus} />
+                    </TableCell>
+                    <TableCell className="py-4">
+                      {renderWorkflowStage(row.workflowStatus)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap py-4 text-end tabular-nums">
+                      {formatDateShort(row.createdAt)}
+                    </TableCell>
+                    <TableCell className="py-4 text-center">
+                      {renderRowActions(row)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
 
-            <div className="flex flex-col gap-3 border-t border-border/70 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-              <p className="text-xs tabular-nums text-muted-foreground" aria-live="polite">
-                {numberFormatter.format(requisitionTotal)} طلب
-                {hasActiveFilters ? ' مطابق لعوامل التصفية' : ''}
-                {totalPages > 1 && (
-                  <>
-                    {' · '}
-                    عرض {numberFormatter.format(currentRangeStart)}–
-                    {numberFormatter.format(currentRangeEnd)}
-                  </>
-                )}
-              </p>
+          <ul className="divide-y divide-border lg:hidden">
+            {pageRows.map((row) => (
+              <li
+                key={row.id}
+                className="min-w-0 cursor-pointer space-y-2.5 py-5"
+                onClick={() => openDrawer(row.id)}
+              >
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    {renderIdentifier(row)}
+                  </div>
+                  <div className="flex shrink-0 items-start gap-1">
+                    <StatusBadge status={row.requestStatus} />
+                    {renderRowActions(row, 'icon-xl')}
+                  </div>
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p
+                    className="line-clamp-2 break-words text-sm font-medium leading-5"
+                    title={row.clientName}
+                  >
+                    {row.clientName}
+                  </p>
+                  <p
+                    className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground"
+                    title={row.clientCompanyName}
+                  >
+                    الجهة: {row.clientCompanyName}
+                  </p>
+                </div>
+                <p
+                  className="line-clamp-2 break-words text-sm leading-5 text-foreground"
+                  title={row.title}
+                >
+                  {row.title}
+                </p>
+                <p className="text-sm font-medium leading-5 text-foreground">
+                  {renderWorkflowStage(row.workflowStatus)}
+                </p>
+              </li>
+            ))}
+          </ul>
+
+          <div className="flex flex-col gap-3 border-t py-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm tabular-nums text-muted-foreground" aria-live="polite">
+              {numberFormatter.format(requisitionTotal)} طلب
+              {hasActiveFilters ? ' مطابق لعوامل التصفية' : ''}
               {totalPages > 1 && (
-                <nav aria-label="التنقل بين صفحات الطلبات" className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={page <= 1}
-                    onClick={() => goToPage(page - 1)}
-                  >
-                    السابق
-                  </Button>
-                  <span aria-live="polite" className="min-w-24 text-center text-xs tabular-nums text-muted-foreground">
-                    صفحة {page} من {totalPages}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={page >= totalPages}
-                    onClick={() => goToPage(page + 1)}
-                  >
-                    التالي
-                  </Button>
-                </nav>
+                <>
+                  {' · '}
+                  عرض {numberFormatter.format(currentRangeStart)}–
+                  {numberFormatter.format(currentRangeEnd)}
+                </>
               )}
-            </div>
-          </>
-        )}
-      </Card>
+            </p>
+            {totalPages > 1 && (
+              <nav aria-label="التنقل بين صفحات الطلبات" className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={page <= 1}
+                  onClick={() => goToPage(page - 1)}
+                >
+                  السابق
+                </Button>
+                <span aria-live="polite" className="min-w-24 text-center text-sm tabular-nums text-muted-foreground">
+                  صفحة {page} من {totalPages}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={page >= totalPages}
+                  onClick={() => goToPage(page + 1)}
+                >
+                  التالي
+                </Button>
+              </nav>
+            )}
+          </div>
+        </div>
+      )}
 
       <AlertDialog
         open={deleteTarget != null}
