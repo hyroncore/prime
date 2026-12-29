@@ -91,12 +91,35 @@ export const OFFER_LIST_STATUS_META: Record<
   },
 }
 
-export const OFFER_VERSION_STATUS_META: Record<OfferVersionStatus, { label: string }> = {
-  Draft: { label: 'مسودة' },
-  InReview: { label: 'قيد المراجعة' },
-  Approved: { label: 'معتمدة' },
-  ChangesRequested: { label: 'تعديلات مطلوبة' },
-  NeedsReview: { label: 'تحتاج مراجعة' },
+export const OFFER_VERSION_STATUS_META: Record<
+  OfferVersionStatus,
+  { label: string; badgeClass: string }
+> = {
+  Draft: {
+    label: 'مسودة',
+    badgeClass:
+      'border-slate-200 bg-slate-50 text-slate-700 dark:border-slate-800 dark:bg-slate-950/40 dark:text-slate-300',
+  },
+  InReview: {
+    label: 'قيد المراجعة',
+    badgeClass:
+      'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+  },
+  Approved: {
+    label: 'معتمدة',
+    badgeClass:
+      'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
+  },
+  ChangesRequested: {
+    label: 'تعديلات مطلوبة',
+    badgeClass:
+      'border-orange-200 bg-orange-50 text-orange-700 dark:border-orange-900 dark:bg-orange-950/40 dark:text-orange-300',
+  },
+  NeedsReview: {
+    label: 'تحتاج مراجعة',
+    badgeClass:
+      'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300',
+  },
 }
 
 export const CLIENT_RESPONSE_STATUS_LABELS: Record<ClientResponseStatus, string> = {

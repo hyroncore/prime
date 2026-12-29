@@ -299,6 +299,8 @@ export const api = {
   },
   attachments: {
     downloadUrl: (id: number) => `${BASE_URL}/attachments/${id}/download`,
+    download: (id: number) =>
+      request<Blob>(`/attachments/${id}/download`, { responseType: 'blob' }),
   },
 
   clients: {

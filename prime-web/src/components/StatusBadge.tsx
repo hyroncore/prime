@@ -33,5 +33,14 @@ export function StatusBadge({
     )
   }
 
-  return <span>{OFFER_VERSION_STATUS_META[status as OfferVersionStatus]?.label ?? status}</span>
+  const versionMeta = OFFER_VERSION_STATUS_META[status as OfferVersionStatus]
+  if (versionMeta) {
+    return (
+      <Badge variant="outline" className={`rounded-full py-0 ${versionMeta.badgeClass}`}>
+        {versionMeta.label}
+      </Badge>
+    )
+  }
+
+  return <span>{status}</span>
 }

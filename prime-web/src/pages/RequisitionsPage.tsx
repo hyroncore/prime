@@ -369,6 +369,10 @@ export function RequisitionsPage() {
     size: 'icon-sm' | 'icon-xl' = 'icon-sm',
   ) => {
     const employeeAction = isEmployee ? getEmployeeAction(row) : null
+    const canManageRow =
+      currentUserId != null &&
+      (row.createdById === currentUserId ||
+        (role === 'Manager' && row.responsibleManagerId === currentUserId))
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -393,8 +397,7 @@ export function RequisitionsPage() {
             عرض التفاصيل
           </DropdownMenuItem>
           {canEditRequest &&
-            (row.createdById === currentUserId ||
-              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+            canManageRow &&
             row.requestStatus === 'Active' && (
             <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
               تعديل
@@ -406,10 +409,9 @@ export function RequisitionsPage() {
             </DropdownMenuItem>
           )}
           {canDeleteRequest &&
-            (row.createdById === currentUserId ||
-              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
-            row.requestStatus === 'Active' && row.listStatus === 'WaitingForEmployee' &&
-            !row.offerMode && (
+            canManageRow &&
+            row.requestStatus === 'Active' &&
+            row.offerMode == null && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
