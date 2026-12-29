@@ -1,10 +1,10 @@
 import { useNavigate } from 'react-router-dom'
+import { ArrowSquareOutIcon, PrinterIcon } from '@phosphor-icons/react'
 import { StatusBadge } from '@/components/StatusBadge'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
   SheetContent,
-  SheetFooter,
   SheetHeader,
   SheetPanel,
   SheetTitle,
@@ -28,106 +28,195 @@ export function RequisitionDrawer() {
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
-      <SheetContent side="left" dir="rtl">
-        <SheetHeader>
-          <div className="flex min-w-0 items-center gap-2 pe-10">
+      <SheetContent
+        side="left"
+        dir="rtl"
+        closeProps={{ 'aria-label': 'إغلاق' }}
+      >
+        <SheetHeader className="gap-4">
+          <div className="min-w-0 space-y-1 pe-10">
             <SheetTitle
               dir="ltr"
-              className="font-mono tracking-tight"
+              className="text-start text-2xl font-semibold tabular-nums text-foreground"
             >
               {formatIdentifier(requisition.identifier)}
             </SheetTitle>
-            <StatusBadge status={requisition.requestStatus} />
+            <p
+              dir="ltr"
+              title={requisition.externalRef || undefined}
+              className="truncate text-start text-sm tabular-nums text-[#6B7280]"
+            >
+              {requisition.externalRef || '—'}
+            </p>
           </div>
-          <p className="text-sm leading-relaxed">{requisition.title}</p>
-          <p className="text-xs text-muted-foreground">
-            مرحلة سير العمل: {getWorkflowStatusLabel(requisition.workflowStatus)}
-          </p>
+
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+            <StatusBadge status={requisition.requestStatus} />
+            <p className="min-w-0 text-muted-foreground">
+              مرحلة سير العمل:{' '}
+              <span className="font-medium text-foreground">
+                {getWorkflowStatusLabel(requisition.workflowStatus)}
+              </span>
+            </p>
+          </div>
+
+          <div className="-ms-2 flex flex-wrap items-center gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => navigate(`/requisitions/${requisition.id}/print`)}
+            >
+              <PrinterIcon aria-hidden="true" />
+              طباعة
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => {
+                close()
+                navigate(`/requisitions/${requisition.id}`)
+              }}
+            >
+              <ArrowSquareOutIcon aria-hidden="true" />
+              فتح الصفحة الكاملة
+            </Button>
+          </div>
         </SheetHeader>
 
-        <SheetPanel>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 text-sm">
-            <DetailRow label="العميل" value={requisition.clientName} />
-            <DetailRow label="الجهة" value={requisition.clientCompanyName} />
-            <DetailRow
-              label="القسم"
-              value={`${requisition.sectorCode} - ${requisition.sectorName}`}
-            />
-            <DetailRow label="المرجع الخارجي" value={requisition.externalRef} />
-            <DetailRow label="تاريخ الاستلام" value={formatDate(requisition.receivedAt)} />
-            <DetailRow label="تاريخ الاستحقاق" value={formatDate(requisition.dueDate)} />
-            {requisition.clientNotes && (
-              <DetailRow
-                label="ملاحظات العميل"
-                value={requisition.clientNotes}
-                valueClassName="whitespace-pre-line"
+        <SheetPanel className="space-y-6">
+          <section
+            aria-labelledby="drawer-summary-heading"
+            className="min-w-0 space-y-4"
+          >
+            <h2
+              id="drawer-summary-heading"
+              className="text-base font-semibold text-foreground"
+            >
+              الملخص
+            </h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+              <DrawerField label="العميل" value={requisition.clientName} />
+              <DrawerField label="الجهة" value={requisition.clientCompanyName} />
+              <DrawerField
+                className="sm:col-span-2"
+                label="القسم"
+                value={`${requisition.sectorCode} - ${requisition.sectorName}`}
               />
-            )}
-            {requisition.attachments && requisition.attachments.length > 0 && (
-              <>
-                <dt className="whitespace-nowrap text-muted-foreground">المرفقات</dt>
-                <dd className="min-w-0">
-                  <div className="divide-y divide-border">
-                    {requisition.attachments.map((attachment) => (
-                      <a
-                        key={attachment.id}
-                        href={api.attachments.downloadUrl(attachment.id)}
-                        className="flex items-center justify-between gap-3 rounded-md py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        <div className="min-w-0">
-                          <p dir="ltr" className="truncate text-left text-xs">
-                            {attachment.fileName}
-                          </p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {formatBytes(attachment.sizeBytes)}
-                          </p>
-                        </div>
-                        <span className="shrink-0 text-[11px] font-medium text-primary">تحميل</span>
-                      </a>
-                    ))}
-                  </div>
-                </dd>
-              </>
-            )}
-          </dl>
-        </SheetPanel>
+            </dl>
+          </section>
 
-        <SheetFooter>
-          <Button
-            onClick={() => {
-              close()
-              navigate(`/requisitions/${requisition.id}`)
-            }}
+          <section
+            aria-labelledby="drawer-dates-heading"
+            className="min-w-0 space-y-4 border-t pt-6"
           >
-            فتح الصفحة الكاملة
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => navigate(`/requisitions/${requisition.id}/print`)}
+            <h2
+              id="drawer-dates-heading"
+              className="text-base font-semibold text-foreground"
+            >
+              التواريخ
+            </h2>
+            <dl className="grid grid-cols-1 gap-x-6 gap-y-5 sm:grid-cols-2">
+              <DrawerField
+                label="تاريخ الاستلام"
+                value={formatDate(requisition.receivedAt)}
+              />
+              <DrawerField
+                label="تاريخ الاستحقاق"
+                value={formatDate(requisition.dueDate)}
+              />
+              <DrawerField
+                label="تاريخ الإنشاء"
+                value={formatDate(requisition.createdAt)}
+              />
+            </dl>
+          </section>
+
+          <section
+            aria-labelledby="drawer-request-heading"
+            className="min-w-0 space-y-4 border-t pt-6"
           >
-            طباعة
-          </Button>
-        </SheetFooter>
+            <h2
+              id="drawer-request-heading"
+              className="text-base font-semibold text-foreground"
+            >
+              الطلب
+            </h2>
+            <dl className="grid grid-cols-1 gap-y-5">
+              <DrawerField label="عنوان الطلب" value={requisition.title} />
+              {requisition.clientNotes && (
+                <DrawerField
+                  label="ملاحظات العميل"
+                  value={requisition.clientNotes}
+                  valueClassName="whitespace-pre-line font-normal"
+                />
+              )}
+            </dl>
+          </section>
+
+          {requisition.attachments && requisition.attachments.length > 0 && (
+            <section
+              aria-labelledby="drawer-attachments-heading"
+              className="min-w-0 space-y-4 border-t pt-6"
+            >
+              <h2
+                id="drawer-attachments-heading"
+                className="text-base font-semibold text-foreground"
+              >
+                المرفقات
+              </h2>
+              <div className="divide-y divide-border">
+                {requisition.attachments.map((attachment) => (
+                  <a
+                    key={attachment.id}
+                    href={api.attachments.downloadUrl(attachment.id)}
+                    className="flex items-center justify-between gap-3 rounded-md py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <div className="min-w-0">
+                      <p
+                        dir="ltr"
+                        className="truncate text-start text-sm font-medium text-foreground"
+                      >
+                        {attachment.fileName}
+                      </p>
+                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                        {formatBytes(attachment.sizeBytes)}
+                      </p>
+                    </div>
+                    <span className="shrink-0 text-sm font-medium text-primary">
+                      تحميل
+                    </span>
+                  </a>
+                ))}
+              </div>
+            </section>
+          )}
+        </SheetPanel>
       </SheetContent>
     </Sheet>
   )
 }
 
-function DetailRow({
+function DrawerField({
   label,
   value,
+  className,
   valueClassName,
 }: {
   label: string
   value: string
+  className?: string
   valueClassName?: string
 }) {
   return (
-    <>
-      <dt className="whitespace-nowrap text-muted-foreground">{label}</dt>
-      <dd className={`min-w-0 font-normal${valueClassName ? ` ${valueClassName}` : ''}`}>
+    <div className={`min-w-0${className ? ` ${className}` : ''}`}>
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd
+        className={`mt-1 break-words text-sm font-medium leading-relaxed text-foreground${
+          valueClassName ? ` ${valueClassName}` : ''
+        }`}
+      >
         {value}
       </dd>
-    </>
+    </div>
   )
 }
