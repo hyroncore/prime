@@ -9,7 +9,7 @@ export function Header() {
   return (
     <header
       dir="rtl"
-      className="sticky top-0 z-10 flex h-14 w-full min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 print:hidden"
+      className="sticky top-0 z-10 flex h-12 w-full min-w-0 shrink-0 items-center gap-2 border-b bg-background px-4 print:hidden sm:gap-3 sm:px-6"
     >
       <SidebarTrigger
         aria-label="فتح أو إغلاق القائمة الجانبية"

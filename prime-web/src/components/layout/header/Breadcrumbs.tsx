@@ -83,18 +83,28 @@ export function Breadcrumbs() {
         {items.map((item, index) => (
           <BreadcrumbItem
             key={`${item.href ?? item.label}-${index}`}
-            className={index === items.length - 1 ? 'min-w-0 flex-1 overflow-hidden' : 'shrink-0'}
+            className={
+              index === items.length - 1
+                ? 'min-w-0 flex-1 overflow-hidden'
+                : 'hidden shrink-0 sm:inline-flex'
+            }
           >
-            {index > 0 && <BreadcrumbSeparator />}
+            {index > 0 && (
+              <BreadcrumbSeparator
+                className={index === items.length - 1 ? 'hidden sm:block' : undefined}
+              />
+            )}
             {item.href ? (
               <Link
                 to={item.href}
-                className="shrink-0 rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="shrink-0 rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {item.label}
               </Link>
             ) : (
-              <BreadcrumbPage>{item.label}</BreadcrumbPage>
+              <BreadcrumbPage className="min-w-0 truncate font-medium">
+                {item.label}
+              </BreadcrumbPage>
             )}
           </BreadcrumbItem>
         ))}
