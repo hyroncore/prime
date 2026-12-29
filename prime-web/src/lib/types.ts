@@ -1,7 +1,15 @@
 export type RequestStatus = 'Active' | 'Completed' | 'Cancelled'
 export type WorkflowStatus = 'Draft' | 'InReview' | 'InProgress' | 'SentToClient' | 'Archived'
 export type RequisitionReviewType = 'InitialReview' | 'ClientChangesReview' | 'RevisedWorkReview'
-export type ClientResponseStatus = 'Pending' | 'Approved' | 'Rejected' | 'ChangesRequested'
+export type OfferType = 'Combined' | 'Separate'
+export type OfferPartType = 'Technical' | 'Financial'
+export type ClientResponseStatus =
+  | 'Pending'
+  | 'Approved'
+  | 'Rejected'
+  | 'ChangesRequested'
+  | 'DiscountRequested'
+export type ClientResponseDecision = Exclude<ClientResponseStatus, 'Pending'>
 
 export interface AuditLogDto {
   id: number
@@ -23,6 +31,20 @@ export interface AttachmentDto {
   sizeBytes: number
   uploadedAt: string
   clientResponseRoundId?: number | null
+  partType?: OfferPartType | null
+}
+
+export interface ClientPartResponseDto {
+  id: number
+  clientResponseRoundId: number
+  partType: OfferPartType
+  status: ClientResponseStatus
+  submissionNotes: string | null
+  responseDate: string | null
+  comments: string | null
+  recordedById: number | null
+  recordedByName: string | null
+  recordedAt: string | null
 }
 
 export interface ClientResponseRoundDto {
@@ -36,6 +58,7 @@ export interface ClientResponseRoundDto {
   recordedById: number | null
   recordedByName: string | null
   attachments: AttachmentDto[]
+  responses?: ClientPartResponseDto[] | null
 }
 
 export interface RequisitionDto {
@@ -64,6 +87,20 @@ export interface RequisitionDto {
   clientResponses?: ClientResponseRoundDto[]
   completedAt?: string | null
   cancelledAt?: string | null
+  offerType?: OfferType | null
+}
+
+export interface SubmitToClientRequest {
+  notes?: string | null
+  technicalNotes?: string | null
+  financialNotes?: string | null
+}
+
+export interface RecordClientResponseRequest {
+  responseType: ClientResponseDecision
+  responseDate: string
+  comments?: string | null
+  partType?: OfferPartType | null
 }
 
 export interface PagedResultDto<T> {

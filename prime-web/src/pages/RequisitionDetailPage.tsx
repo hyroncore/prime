@@ -4,13 +4,22 @@ import {
   ArrowRightIcon,
   CaretDownIcon,
   DownloadSimpleIcon,
+  FileTextIcon,
   PencilSimpleIcon,
   PlusIcon,
   PrinterIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -22,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import {
   AlertDialog,
@@ -36,23 +46,30 @@ import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'
 import {
   AUDIT_ACTION_META,
+  CLIENT_RESPONSE_STATUS_META,
   formatBytes,
   formatDate,
   formatDateTime,
   getWorkflowStatusLabel,
+  OFFER_PART_META,
+  OFFER_TYPE_META,
   validateAttachment,
   WORKFLOW_STATUS_META,
 } from '@/lib/format'
-import type { AttachmentDto, ClientResponseRoundDto, ClientResponseStatus, RequisitionDto, WorkflowStatus } from '@/lib/types'
+import type {
+  AttachmentDto,
+  ClientPartResponseDto,
+  ClientResponseDecision,
+  ClientResponseRoundDto,
+  OfferPartType,
+  OfferType,
+  RequisitionDto,
+  SubmitToClientRequest,
+  WorkflowStatus,
+} from '@/lib/types'
 import { useAppStore } from '@/store'
 
 const WORKFLOW_STAGES: WorkflowStatus[] = ['Draft', 'InReview', 'InProgress', 'SentToClient', 'Archived']
-const CLIENT_RESPONSE_LABELS: Record<ClientResponseStatus, string> = {
-  Pending: 'بانتظار رد العميل',
-  Approved: 'موافقة',
-  Rejected: 'رفض',
-  ChangesRequested: 'طلب تغييرات',
-}
 const REVIEW_TYPE_LABELS = {
   InitialReview: 'المراجعة الأولية',
   ClientChangesReview: 'مراجعة تغييرات العميل',
@@ -60,6 +77,26 @@ const REVIEW_TYPE_LABELS = {
 } as const
 
 type ConfirmationAction = 'reject' | 'cancel'
+type DetailTab = 'request' | 'offers'
+
+function sortRoundsNewestFirst(rounds: ClientResponseRoundDto[]): ClientResponseRoundDto[] {
+  return [...rounds].sort(
+    (first, second) =>
+      Date.parse(second.submittedAt) - Date.parse(first.submittedAt) || second.id - first.id,
+  )
+}
+
+function getLatestPartResponses(
+  roundsNewestFirst: ClientResponseRoundDto[],
+): Map<OfferPartType, ClientPartResponseDto> {
+  const latest = new Map<OfferPartType, ClientPartResponseDto>()
+  for (const round of roundsNewestFirst) {
+    for (const response of round.responses ?? []) {
+      if (!latest.has(response.partType)) latest.set(response.partType, response)
+    }
+  }
+  return latest
+}
 
 interface ResponseDateTimeParts {
   date: string
@@ -111,6 +148,14 @@ function getNextRequiredAction(
   requisition: RequisitionDto,
   latestResponse: ClientResponseRoundDto | undefined,
   hasRequestedChanges: boolean,
+  offerContext: {
+    offerType: OfferType | null
+    clientResponseCount: number
+    canSendFinancialSeparately: boolean
+    pendingParts: OfferPartType[]
+    canComplete: boolean
+    dueToRejection: boolean
+  },
 ) {
   if (requisition.requestStatus === 'Completed') return 'اكتمل الطلب ولا توجد إجراءات أخرى.'
   if (requisition.requestStatus === 'Cancelled') return 'أُلغي الطلب ولا توجد إجراءات أخرى.'
@@ -123,12 +168,46 @@ function getNextRequiredAction(
         ? `بانتظار قرار المدير — ${REVIEW_TYPE_LABELS[requisition.reviewType]}.`
         : 'بانتظار قرار المدير.'
     case 'InProgress':
-      return hasRequestedChanges
-        ? 'نفّذ التعديلات المطلوبة، ثم أرسل العمل المعدّل لمراجعة المدير.'
-        : 'جهّز المستندات المطلوبة، ثم سجّل إرسالها إلى العميل.'
+      if (hasRequestedChanges) {
+        return 'نفّذ التعديلات المطلوبة، ثم أرسل العمل المعدّل لمراجعة المدير.'
+      }
+      if (!offerContext.offerType) {
+        return 'اختر نوع العرض (مدمج أو منفصل)، ثم سجّل الإرسال إلى العميل.'
+      }
+      if (offerContext.canSendFinancialSeparately) {
+        return 'وافق العميل على العرض الفني. جهّز العرض المالي ثم سجّل إرساله إلى العميل.'
+      }
+      if (offerContext.clientResponseCount === 0) {
+        return offerContext.offerType === 'Combined'
+          ? 'جهّز العرضين الفني والمالي، ثم سجّل إرسالهما إلى العميل.'
+          : 'جهّز العرض الفني، ثم سجّل إرساله إلى العميل.'
+      }
+      return 'استكمل تجهيز العرض ثم سجّل الإرسال إلى العميل.'
     case 'SentToClient':
-      if (latestResponse?.status === 'Approved') return 'سجّل إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
-      if (latestResponse?.status === 'Rejected') return 'استكمل إجراء الإغلاق بعد تسجيل رفض العميل.'
+      if (offerContext.pendingParts.length > 0) {
+        const pendingLabels = offerContext.pendingParts
+          .map((partType) => OFFER_PART_META[partType].label)
+          .join(' و')
+        return `بانتظار رد العميل على ${pendingLabels}؛ سجّل الرد يدوياً عند استلامه.`
+      }
+      if (offerContext.canComplete && offerContext.dueToRejection) {
+        return 'رفض العميل جزءاً من العرض. يمكنك إكمال الطلب واستكمال إجراءات الإغلاق.'
+      }
+      if (offerContext.canComplete) {
+        return 'وافق العميل على العرضين. يمكنك إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
+      }
+      if (latestResponse?.status === 'Approved') {
+        return 'سجّل إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
+      }
+      if (latestResponse?.status === 'Rejected') {
+        return 'استكمل إجراء الإغلاق بعد تسجيل رفض العميل.'
+      }
+      if (
+        latestResponse?.status === 'ChangesRequested' ||
+        latestResponse?.status === 'DiscountRequested'
+      ) {
+        return 'طلب العميل تعديلات؛ بانتظار مراجعة المدير.'
+      }
       return 'الطلب بانتظار رد العميل؛ سجّل الرد يدوياً عند استلامه.'
     case 'Archived':
       return 'اكتمل الطلب وتمت أرشفته.'
@@ -155,16 +234,21 @@ export function RequisitionDetailPage() {
 
   const [detail, setDetail] = useState<RequisitionDto | null>(null)
   const [permissions, setPermissions] = useState<string[]>([])
+  const [activeTab, setActiveTab] = useState<DetailTab>('request')
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [refreshing, setRefreshing] = useState(false)
   const [refreshError, setRefreshError] = useState<string | null>(null)
   const [notes, setNotes] = useState('')
-  const [responseType, setResponseType] = useState<Exclude<ClientResponseStatus, 'Pending'>>('Approved')
+  const [technicalNotes, setTechnicalNotes] = useState('')
+  const [financialNotes, setFinancialNotes] = useState('')
+  const [responseType, setResponseType] = useState<ClientResponseDecision>('Approved')
+  const [responsePartType, setResponsePartType] = useState<OfferPartType | null>(null)
   const [responseDate, setResponseDate] = useState<ResponseDateTimeParts>(() => getDefaultResponseDateTime())
   const [responseComments, setResponseComments] = useState('')
   const [responseFiles, setResponseFiles] = useState<File[]>([])
   const [responseAttachmentRoundId, setResponseAttachmentRoundId] = useState<number | null>(null)
+  const [responseAttachmentPartType, setResponseAttachmentPartType] = useState<OfferPartType | null>(null)
   const [responseAttachmentError, setResponseAttachmentError] = useState<string | null>(null)
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const busy = busyAction !== null
@@ -309,15 +393,18 @@ export function RequisitionDetailPage() {
     successMessage: string,
     errorMessage: string,
     actionKey: string,
+    options?: { notesRequired?: boolean },
   ) => {
-    if (!notes.trim()) {
+    const notesRequired = options?.notesRequired !== false
+    const trimmedNotes = notes.trim()
+    if (notesRequired && !trimmedNotes) {
       setStatusError('يرجى كتابة ملاحظات قبل تنفيذ الإجراء')
       return
     }
     setBusyAction(actionKey)
     setStatusError(null)
     try {
-      await action(notes.trim())
+      await action(trimmedNotes)
       setNotes('')
       await load({ silent: true })
       successToast(successMessage)
@@ -394,7 +481,11 @@ export function RequisitionDetailPage() {
     }
   }
 
-  const uploadResponseAttachments = async (roundId: number, files: File[]) => {
+  const uploadResponseAttachments = async (
+    roundId: number,
+    files: File[],
+    partType: OfferPartType | null,
+  ) => {
     const failedFiles: File[] = []
     const errors: string[] = []
     for (const file of files) {
@@ -405,7 +496,12 @@ export function RequisitionDetailPage() {
         continue
       }
       try {
-        await api.requisitions.attachments.upload(requisitionId, file, roundId)
+        await api.requisitions.attachments.upload(
+          requisitionId,
+          file,
+          roundId,
+          partType ?? undefined,
+        )
       } catch (error) {
         failedFiles.push(file)
         errors.push(`${file.name}: ${error instanceof Error ? error.message : 'تعذر رفع الملف'}`)
@@ -413,61 +509,19 @@ export function RequisitionDetailPage() {
     }
     setResponseFiles(failedFiles)
     setResponseAttachmentRoundId(failedFiles.length > 0 ? roundId : null)
+    setResponseAttachmentPartType(failedFiles.length > 0 ? partType : null)
     setResponseAttachmentError(errors.length > 0 ? errors.join('، ') : null)
     return failedFiles.length === 0
-  }
-
-  const handleRecordClientResponse = async () => {
-    if (!responseDate.date.trim() || !responseDate.time.trim()) {
-      setStatusError('يرجى تحديد تاريخ ووقت استلام رد العميل')
-      return
-    }
-    const responseDateIso = parseResponseDateTime(responseDate)
-    if (!responseDateIso) {
-      setStatusError('صيغة التاريخ أو الوقت غير صحيحة. استخدم التاريخ بصيغة سنة-شهر-يوم والوقت بنظام 24 ساعة.')
-      return
-    }
-
-    setBusyAction('record-response')
-    setStatusError(null)
-    setResponseAttachmentError(null)
-    try {
-      const updated = await api.requisitions.recordClientResponse(
-        requisitionId,
-        responseType,
-        responseDateIso,
-        responseComments.trim(),
-      )
-      const responseRound = updated.clientResponses
-        ?.filter((round) => round.recordedById === currentUserId && round.status === responseType)
-        ?.slice()
-        .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))[0]
-      if (responseFiles.length > 0) {
-        if (responseRound) {
-          setResponseAttachmentRoundId(responseRound.id)
-          await uploadResponseAttachments(responseRound.id, responseFiles)
-        } else {
-          setResponseAttachmentError('تم تسجيل الرد، لكن تعذر تحديد جولته لإرفاق الملفات.')
-          setStatusError('تعذر ربط المرفقات بجولة رد العميل. أعد تحميل الطلب وتحقق من سجل الردود.')
-        }
-      } else {
-        setResponseFiles([])
-      }
-      setResponseComments('')
-      await load({ silent: true })
-      successToast('تم تسجيل رد العميل')
-    } catch (e) {
-      setStatusError(e instanceof Error ? e.message : 'تعذر تسجيل رد العميل')
-      await load({ silent: true })
-    } finally {
-      setBusyAction(null)
-    }
   }
 
   const retryResponseAttachments = async (roundId: number) => {
     setBusyAction('retry-response-attachments')
     try {
-      const succeeded = await uploadResponseAttachments(roundId, responseFiles)
+      const succeeded = await uploadResponseAttachments(
+        roundId,
+        responseFiles,
+        responseAttachmentPartType,
+      )
       await load({ silent: true })
       if (succeeded) successToast('تم رفع مرفقات الرد بنجاح')
     } finally {
@@ -564,31 +618,108 @@ export function RequisitionDetailPage() {
   const isActive = detail.requestStatus === 'Active'
   const isManagerReviewer = role === 'Manager' && (isResponsibleManager || isOwner)
   const clientResponseRounds = detail.clientResponses ?? []
+  const sortedResponseRounds = sortRoundsNewestFirst(clientResponseRounds)
   const auditLogs = detail.auditLogs ?? []
   const requisitionAttachments = (detail.attachments ?? []).filter(
     (attachment) => attachment.clientResponseRoundId == null,
   )
-  const latestResponse = clientResponseRounds
-    .slice()
-    .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))[0]
+  const latestResponse = sortedResponseRounds[0]
+  const latestPartByType = getLatestPartResponses(sortedResponseRounds)
+  const latestTechnical = latestPartByType.get('Technical')
+  const latestFinancial = latestPartByType.get('Financial')
+  const latestPartResponses = Array.from(latestPartByType.values())
+  const latestResponseParts = latestResponse?.responses ?? []
+  const hasOutstandingRevision =
+    latestResponseParts.length > 0
+      ? latestResponseParts.some(
+          (partResponse) =>
+            partResponse.status === 'ChangesRequested' ||
+            partResponse.status === 'DiscountRequested',
+        )
+      : latestResponse?.status === 'ChangesRequested' ||
+        latestResponse?.status === 'DiscountRequested'
   const hasRequestedChanges =
-    latestResponse?.status === 'ChangesRequested' ||
-    auditLogs.some((log) => log.action === 'ReviewChangesRequired')
+    hasOutstandingRevision ||
+    (clientResponseRounds.length === 0 &&
+      auditLogs.some((log) => log.action === 'ReviewChangesRequired'))
+  const offerType = detail.offerType ?? null
+  const hasSentFinancial = clientResponseRounds.some((round) =>
+    (round.responses ?? []).some((response) => response.partType === 'Financial'),
+  )
   const canSubmitAsOwner = (role === 'User' || role === 'Manager') && isOwner
   const canSubmitInitialReview = canSubmitAsOwner && isActive && detail.workflowStatus === 'Draft'
   const canReview = isManagerReviewer && isActive && detail.workflowStatus === 'InReview'
-  const canSubmitToClient =
-    canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
-    clientResponseRounds.length === 0 && !hasRequestedChanges
+  const canSelectOfferType =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'InProgress' &&
+    clientResponseRounds.length === 0
+  const canSendInitialOffer =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'InProgress' &&
+    !hasRequestedChanges &&
+    offerType != null &&
+    clientResponseRounds.length === 0
+  const canSendFinancialSeparately =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'InProgress' &&
+    !hasRequestedChanges &&
+    offerType === 'Separate' &&
+    latestTechnical?.status === 'Approved' &&
+    !hasSentFinancial
+  const canSubmitToClient = canSendInitialOffer || canSendFinancialSeparately
+  const partsToSend: OfferPartType[] = canSendFinancialSeparately
+    ? ['Financial']
+    : canSendInitialOffer
+      ? offerType === 'Combined'
+        ? ['Technical', 'Financial']
+        : ['Technical']
+      : []
   const canSubmitRevisedWork =
     canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
     hasRequestedChanges
+  const pendingRound = sortedResponseRounds.find(
+    (round) =>
+      round.status === 'Pending' ||
+      (round.responses ?? []).some((response) => response.status === 'Pending'),
+  )
+  const pendingParts = (pendingRound?.responses ?? [])
+    .filter((response) => response.status === 'Pending')
+    .map((response) => response.partType)
+  const hasLegacyPendingRound =
+    pendingRound != null && (pendingRound.responses?.length ?? 0) === 0
   const canRecordResponse =
-    canSubmitAsOwner && isActive && detail.workflowStatus === 'SentToClient' &&
-    latestResponse?.status === 'Pending'
-  const canComplete =
-    canSubmitAsOwner && isActive && detail.workflowStatus === 'SentToClient' &&
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'SentToClient' &&
+    pendingRound != null &&
+    (pendingParts.length > 0 || hasLegacyPendingRound)
+  const effectiveResponsePartType: OfferPartType | null =
+    pendingParts.length > 0
+      ? responsePartType && pendingParts.includes(responsePartType)
+        ? responsePartType
+        : pendingParts[0]
+      : null
+  const effectiveResponseType: ClientResponseDecision =
+    effectiveResponsePartType !== 'Financial' && responseType === 'DiscountRequested'
+      ? 'Approved'
+      : responseType
+  const hasRejectedPart = latestPartResponses.some((partResponse) => partResponse.status === 'Rejected')
+  const bothPartsApproved =
+    latestTechnical?.status === 'Approved' && latestFinancial?.status === 'Approved'
+  const hasLegacyOutcome =
+    latestPartResponses.length === 0 &&
     (latestResponse?.status === 'Approved' || latestResponse?.status === 'Rejected')
+  const canComplete =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'SentToClient' &&
+    (hasRejectedPart || bothPartsApproved || hasLegacyOutcome)
+  const dueToRejection =
+    hasRejectedPart ||
+    (latestPartResponses.length === 0 && latestResponse?.status === 'Rejected')
   const canCancel = role === 'Manager' && isResponsibleManager && isActive
   const canEdit =
     permissions.includes('req:edit') &&
@@ -607,13 +738,113 @@ export function RequisitionDetailPage() {
     canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
     canRecordResponse || canComplete
   const hasNotesAction =
-    canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
+    canSubmitInitialReview || canReview || canSubmitRevisedWork ||
     canComplete || canCancel
-  const nextAction = getNextRequiredAction(detail, latestResponse, hasRequestedChanges)
+  const notesRequired = canSubmitInitialReview || canReview || canCancel
+  const nextAction = getNextRequiredAction(detail, latestResponse, hasRequestedChanges, {
+    offerType,
+    clientResponseCount: clientResponseRounds.length,
+    canSendFinancialSeparately,
+    pendingParts,
+    canComplete,
+    dueToRejection,
+  })
   const isTerminalRequest = !isActive
   const confirmIsReject = confirmWorkflowAction === 'reject'
   const confirmLabel = confirmIsReject ? 'رفض الطلب' : 'إلغاء الطلب'
   const confirmTitle = confirmIsReject ? 'تأكيد رفض الطلب' : 'تأكيد إلغاء الطلب'
+
+  const handleOfferTypeChange = async (value: string | null) => {
+    if (busy || !value) return
+    if (value !== 'Combined' && value !== 'Separate') return
+    setBusyAction('offer-type')
+    setStatusError(null)
+    try {
+      await api.requisitions.setOfferType(requisitionId, value)
+      await load({ silent: true })
+      successToast('تم حفظ نوع العرض')
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : 'تعذر حفظ نوع العرض')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleSubmitToClient = async () => {
+    if (partsToSend.length === 0) return
+    const payload: SubmitToClientRequest = {}
+    if (partsToSend.includes('Technical')) {
+      payload.technicalNotes = technicalNotes.trim() || null
+    }
+    if (partsToSend.includes('Financial')) {
+      payload.financialNotes = financialNotes.trim() || null
+    }
+    setBusyAction('submit-client')
+    setStatusError(null)
+    try {
+      await api.requisitions.submitToClient(requisitionId, payload)
+      setTechnicalNotes('')
+      setFinancialNotes('')
+      await load({ silent: true })
+      successToast(
+        canSendFinancialSeparately
+          ? 'تم تسجيل إرسال العرض المالي إلى العميل'
+          : offerType === 'Combined'
+            ? 'تم تسجيل إرسال العرضين إلى العميل'
+            : 'تم تسجيل إرسال العرض الفني إلى العميل',
+      )
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : 'تعذر إرسال الطلب إلى العميل')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleRecordClientResponse = async () => {
+    if (!pendingRound) {
+      setStatusError('لا توجد جولة رد عميل معلقة لتسجيل الرد.')
+      return
+    }
+    if (!responseDate.date.trim() || !responseDate.time.trim()) {
+      setStatusError('يرجى تحديد تاريخ ووقت استلام رد العميل')
+      return
+    }
+    const responseDateIso = parseResponseDateTime(responseDate)
+    if (!responseDateIso) {
+      setStatusError('صيغة التاريخ أو الوقت غير صحيحة. استخدم التاريخ بصيغة سنة-شهر-يوم والوقت بنظام 24 ساعة.')
+      return
+    }
+
+    setBusyAction('record-response')
+    setStatusError(null)
+    setResponseAttachmentError(null)
+    try {
+      const partType = effectiveResponsePartType
+      await api.requisitions.recordClientResponse(requisitionId, {
+        responseType: effectiveResponseType,
+        responseDate: responseDateIso,
+        comments: responseComments.trim() || null,
+        partType,
+      })
+      if (responseFiles.length > 0) {
+        await uploadResponseAttachments(pendingRound.id, responseFiles, partType)
+      } else {
+        setResponseFiles([])
+        setResponseAttachmentRoundId(null)
+        setResponseAttachmentPartType(null)
+      }
+      setResponseComments('')
+      setResponseType('Approved')
+      setResponsePartType(null)
+      await load({ silent: true })
+      successToast('تم تسجيل رد العميل')
+    } catch (e) {
+      setStatusError(e instanceof Error ? e.message : 'تعذر تسجيل رد العميل')
+      await load({ silent: true })
+    } finally {
+      setBusyAction(null)
+    }
+  }
 
   return (
     <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
@@ -725,18 +956,83 @@ export function RequisitionDetailPage() {
                 </div>
               )}
 
+              {!isTerminalRequest && (canSelectOfferType || offerType) && (
+                <div className="min-w-0 space-y-2 border-t pt-4">
+                  <Label htmlFor="offer-type">نوع العرض</Label>
+                  {canSelectOfferType ? (
+                    <>
+                      <Select
+                        value={offerType ?? null}
+                        onValueChange={(value) => void handleOfferTypeChange(value)}
+                        disabled={busy}
+                        itemToStringLabel={(value) =>
+                          value === 'Combined' || value === 'Separate'
+                            ? OFFER_TYPE_META[value].label
+                            : String(value ?? '')
+                        }
+                      >
+                        <SelectTrigger id="offer-type" className="w-full min-w-0">
+                          <SelectValue placeholder="اختر نوع العرض" />
+                        </SelectTrigger>
+                        <SelectPopup>
+                          <SelectItem value="Combined">{OFFER_TYPE_META.Combined.label}</SelectItem>
+                          <SelectItem value="Separate">{OFFER_TYPE_META.Separate.label}</SelectItem>
+                        </SelectPopup>
+                      </Select>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {offerType
+                          ? OFFER_TYPE_META[offerType].description
+                          : 'اختر طريقة إرسال العرض إلى العميل.'}
+                      </p>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        يمكن تغيير النوع قبل أول إرسال إلى العميل.
+                      </p>
+                    </>
+                  ) : offerType ? (
+                    <>
+                      <div className="flex items-center gap-2">
+                        <Badge variant="secondary">{OFFER_TYPE_META[offerType].label}</Badge>
+                      </div>
+                      <p className="text-xs leading-relaxed text-muted-foreground">
+                        {OFFER_TYPE_META[offerType].description}
+                      </p>
+                      {clientResponseRounds.length > 0 && (
+                        <p className="text-xs leading-relaxed text-muted-foreground">
+                          لا يمكن تغيير نوع العرض بعد أول إرسال للعميل.
+                        </p>
+                      )}
+                    </>
+                  ) : null}
+                </div>
+              )}
+
+              {statusError && (
+                <p
+                  id="status-change-error"
+                  role="alert"
+                  className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                >
+                  {statusError}
+                </p>
+              )}
+
               {hasWorkflowAction && (
                 <div className="min-w-0 space-y-4 border-t pt-4">
                   {hasNotesAction && (
                     <div className="min-w-0 space-y-1.5">
-                      <Label htmlFor="status-change-notes">ملاحظات الإجراء</Label>
+                      <Label htmlFor="status-change-notes">
+                        ملاحظات الإجراء
+                        {!notesRequired && (
+                          <span className="text-xs font-normal text-muted-foreground">(اختياري)</span>
+                        )}
+                      </Label>
                       <Textarea
                         id="status-change-notes"
                         value={notes}
                         onChange={(event) => setNotes(event.target.value)}
                         placeholder="أضف ملاحظات موجزة للإجراء"
                         disabled={busy}
-                        aria-required="true"
+                        aria-required={notesRequired || undefined}
                         aria-invalid={Boolean(statusError)}
                         aria-describedby={statusError ? 'status-change-error' : undefined}
                         rows={4}
@@ -744,19 +1040,83 @@ export function RequisitionDetailPage() {
                     </div>
                   )}
 
+                  {canSubmitToClient && (
+                    <div className="min-w-0 space-y-3">
+                      {partsToSend.includes('Technical') && (
+                        <div className="min-w-0 space-y-1.5">
+                          <Label htmlFor="technical-offer-notes">ملاحظات العرض الفني (اختياري)</Label>
+                          <Textarea
+                            id="technical-offer-notes"
+                            value={technicalNotes}
+                            onChange={(event) => setTechnicalNotes(event.target.value)}
+                            placeholder="أضف ملاحظات العرض الفني"
+                            disabled={busy}
+                            rows={3}
+                          />
+                        </div>
+                      )}
+                      {partsToSend.includes('Financial') && (
+                        <div className="min-w-0 space-y-1.5">
+                          <Label htmlFor="financial-offer-notes">ملاحظات العرض المالي (اختياري)</Label>
+                          <Textarea
+                            id="financial-offer-notes"
+                            value={financialNotes}
+                            onChange={(event) => setFinancialNotes(event.target.value)}
+                            placeholder="أضف ملاحظات العرض المالي"
+                            disabled={busy}
+                            rows={3}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   {canRecordResponse && (
                     <div className="min-w-0 space-y-3">
+                      {effectiveResponsePartType && (
+                        <div className="min-w-0 space-y-1.5">
+                          <Label htmlFor="client-response-part">الجزء</Label>
+                          <Select
+                            value={effectiveResponsePartType}
+                            onValueChange={(value) => {
+                              if (value !== 'Technical' && value !== 'Financial') return
+                              setResponsePartType(value)
+                              if (value !== 'Financial' && responseType === 'DiscountRequested') {
+                                setResponseType('Approved')
+                              }
+                            }}
+                            disabled={busy || pendingParts.length <= 1}
+                            itemToStringLabel={(value) =>
+                              value === 'Technical' || value === 'Financial'
+                                ? OFFER_PART_META[value].label
+                                : String(value ?? '')
+                            }
+                          >
+                            <SelectTrigger id="client-response-part" className="w-full min-w-0">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectPopup>
+                              {pendingParts.map((partType) => (
+                                <SelectItem key={partType} value={partType}>
+                                  {OFFER_PART_META[partType].label}
+                                </SelectItem>
+                              ))}
+                            </SelectPopup>
+                          </Select>
+                        </div>
+                      )}
+
                       <div className="min-w-0 space-y-1.5">
                         <Label htmlFor="client-response-type">رد العميل</Label>
                         <Select
-                          value={responseType}
-                          onValueChange={(value) => setResponseType(value as Exclude<ClientResponseStatus, 'Pending'>)}
+                          value={effectiveResponseType}
+                          onValueChange={(value) => setResponseType(value as ClientResponseDecision)}
                           disabled={busy}
-                          itemToStringLabel={(value) => ({
-                            Approved: 'موافقة',
-                            Rejected: 'رفض',
-                            ChangesRequested: 'طلب تغييرات',
-                          })[value] ?? String(value ?? '')}
+                          itemToStringLabel={(value) =>
+                            typeof value === 'string' && value in CLIENT_RESPONSE_STATUS_META
+                              ? CLIENT_RESPONSE_STATUS_META[value as ClientResponseDecision].label
+                              : String(value ?? '')
+                          }
                         >
                           <SelectTrigger id="client-response-type" className="w-full min-w-0">
                             <SelectValue />
@@ -765,6 +1125,9 @@ export function RequisitionDetailPage() {
                             <SelectItem value="Approved">موافقة</SelectItem>
                             <SelectItem value="Rejected">رفض</SelectItem>
                             <SelectItem value="ChangesRequested">طلب تغييرات</SelectItem>
+                            {effectiveResponsePartType === 'Financial' && (
+                              <SelectItem value="DiscountRequested">طلب خصم</SelectItem>
+                            )}
                           </SelectPopup>
                         </Select>
                       </div>
@@ -814,7 +1177,7 @@ export function RequisitionDetailPage() {
                       </p>
 
                       <div className="min-w-0 space-y-1.5">
-                        <Label htmlFor="client-response-comments">تعليقات العميل</Label>
+                        <Label htmlFor="client-response-comments">تعليقات العميل (اختياري)</Label>
                         <Textarea
                           id="client-response-comments"
                           value={responseComments}
@@ -875,16 +1238,6 @@ export function RequisitionDetailPage() {
                         )}
                       </div>
                     </div>
-                  )}
-
-                  {statusError && (
-                    <p
-                      id="status-change-error"
-                      role="alert"
-                      className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                    >
-                      {statusError}
-                    </p>
                   )}
 
                   <div className="flex flex-col gap-2">
@@ -953,16 +1306,15 @@ export function RequisitionDetailPage() {
                       <Button
                         type="button"
                         className="w-full"
-                        onClick={() => void handleWorkflowRequest(
-                          (message) => api.requisitions.submitToClient(requisitionId, message),
-                          'تم تسجيل إرسال الطلب إلى العميل',
-                          'تعذر إرسال الطلب إلى العميل',
-                          'submit-client',
-                        )}
+                        onClick={() => void handleSubmitToClient()}
                         disabled={busy}
                         loading={busyAction === 'submit-client'}
                       >
-                        تسجيل الإرسال للعميل
+                        {canSendFinancialSeparately
+                          ? 'تسجيل إرسال العرض المالي'
+                          : offerType === 'Combined'
+                            ? 'تسجيل إرسال العرضين للعميل'
+                            : 'تسجيل إرسال العرض الفني'}
                       </Button>
                     )}
 
@@ -971,10 +1323,11 @@ export function RequisitionDetailPage() {
                         type="button"
                         className="w-full"
                         onClick={() => void handleWorkflowRequest(
-                          (message) => api.requisitions.submitRevisedWork(requisitionId, message),
+                          (message) => api.requisitions.submitRevisedWork(requisitionId, message || undefined),
                           'تم إرسال العمل المعدل للمراجعة',
                           'تعذر إرسال العمل للمراجعة',
                           'submit-revised',
+                          { notesRequired: false },
                         )}
                         disabled={busy}
                         loading={busyAction === 'submit-revised'}
@@ -1000,10 +1353,11 @@ export function RequisitionDetailPage() {
                         type="button"
                         className="w-full"
                         onClick={() => void handleWorkflowRequest(
-                          (message) => api.requisitions.complete(requisitionId, message),
+                          (message) => api.requisitions.complete(requisitionId, message || undefined),
                           'تم إكمال الطلب',
                           'تعذر إكمال الطلب',
                           'complete',
+                          { notesRequired: false },
                         )}
                         disabled={busy}
                         loading={busyAction === 'complete'}
@@ -1033,7 +1387,27 @@ export function RequisitionDetailPage() {
           </Card>
         </aside>
 
-        <main className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
+        <main className="min-w-0 lg:col-start-1 lg:row-start-1">
+          <Tabs
+            value={activeTab}
+            onValueChange={(value) => setActiveTab(value as DetailTab)}
+            dir="rtl"
+            className="min-w-0 gap-6"
+          >
+            <TabsList
+              variant="underline"
+              className="w-full justify-stretch border-b border-border"
+              aria-label="أقسام الطلب"
+            >
+              <TabsTrigger type="button" value="request" className="min-w-0 flex-1 px-2">
+                الطلب
+              </TabsTrigger>
+              <TabsTrigger type="button" value="offers" className="min-w-0 flex-1 px-2">
+                العروض
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="request" className="min-w-0 space-y-8">
           <section aria-labelledby="details-heading" className="min-w-0 space-y-4">
             <h2 id="details-heading" className="text-base font-semibold text-foreground">
               تفاصيل الطلب
@@ -1165,93 +1539,6 @@ export function RequisitionDetailPage() {
             </div>
           </section>
 
-          {clientResponseRounds.length > 0 && (
-            <section
-              id="client-response-history"
-              aria-labelledby="responses-heading"
-              className="min-w-0 space-y-4 border-t pt-6"
-            >
-              <h2 id="responses-heading" className="text-base font-semibold text-foreground">
-                ردود العميل
-              </h2>
-
-              {responseAttachmentRoundId === null && responseFiles.length > 0 && responseAttachmentError && (
-                <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                  {responseAttachmentError}
-                </p>
-              )}
-
-              <div className="min-w-0 space-y-5">
-                {[...clientResponseRounds]
-                  .sort((a, b) => Date.parse(b.submittedAt) - Date.parse(a.submittedAt))
-                  .map((response, index) => (
-                    <article key={response.id} className={index > 0 ? 'border-t pt-5' : undefined}>
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <h3 className="text-sm font-semibold text-foreground">
-                          الجولة {clientResponseRounds.length - index}: {CLIENT_RESPONSE_LABELS[response.status]}
-                        </h3>
-                        <time
-                          className="text-xs text-muted-foreground tabular-nums"
-                          dateTime={response.responseDate ?? response.submittedAt}
-                        >
-                          {response.responseDate
-                            ? formatDateTime(response.responseDate)
-                            : `أُرسل ${formatDateTime(response.submittedAt)}`}
-                        </time>
-                      </div>
-                      {response.comments && (
-                        <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
-                          {response.comments}
-                        </p>
-                      )}
-                      {response.recordedByName && response.responseDate && (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          سُجل يدوياً بواسطة {response.recordedByName}
-                        </p>
-                      )}
-                      {response.attachments.length > 0 && (
-                        <ul className="mt-3 min-w-0 space-y-2">
-                          {response.attachments.map((attachment) => (
-                            <li key={attachment.id} className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-                              <a
-                                href={api.attachments.downloadUrl(attachment.id)}
-                                dir="ltr"
-                                className="min-w-0 break-all rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
-                              >
-                                {attachment.fileName}
-                              </a>
-                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                {formatBytes(attachment.sizeBytes)}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {canSubmitAsOwner && responseAttachmentRoundId === response.id && responseFiles.length > 0 && (
-                        <div role="alert" className="mt-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                          <p className="text-sm text-destructive">
-                            تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
-                          </p>
-                          {responseAttachmentError && (
-                            <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
-                          )}
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => void retryResponseAttachments(response.id)}
-                            disabled={busy}
-                            loading={busyAction === 'retry-response-attachments'}
-                          >
-                            إعادة رفع المرفقات ({responseFiles.length})
-                          </Button>
-                        </div>
-                      )}
-                    </article>
-                  ))}
-              </div>
-            </section>
-          )}
-
           <section aria-labelledby="audit-heading" className="min-w-0 border-t pt-6">
             <details className="group">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-lg py-1 text-base font-semibold text-foreground outline-none marker:hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
@@ -1314,6 +1601,242 @@ export function RequisitionDetailPage() {
               </div>
             </details>
           </section>
+
+            </TabsContent>
+
+            <TabsContent value="offers" className="min-w-0 space-y-6">
+              <section aria-labelledby="offer-summary-heading" className="min-w-0 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="offer-summary-heading" className="text-base font-semibold text-foreground">
+                    ملخص العرض
+                  </h2>
+                  {offerType && (
+                    <Badge variant="secondary">{OFFER_TYPE_META[offerType].label}</Badge>
+                  )}
+                </div>
+
+                {offerType ? (
+                  <div className="min-w-0 space-y-2 rounded-xl border border-border bg-muted/20 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-sm text-muted-foreground">نوع العرض</span>
+                      <span className="text-sm font-semibold text-foreground">
+                        {OFFER_TYPE_META[offerType].label}
+                      </span>
+                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {OFFER_TYPE_META[offerType].description}
+                    </p>
+                  </div>
+                ) : (
+                  <Empty className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 md:py-10">
+                    <EmptyHeader>
+                      <EmptyMedia variant="icon">
+                        <FileTextIcon aria-hidden="true" />
+                      </EmptyMedia>
+                      <EmptyTitle>لم يتم تحديد العرض بعد</EmptyTitle>
+                      <EmptyDescription>
+                        سيظهر هنا نوع العرض وسجل إرساله وردود العميل بعد بدء تجهيزه.
+                      </EmptyDescription>
+                    </EmptyHeader>
+                  </Empty>
+                )}
+              </section>
+
+              {clientResponseRounds.length === 0 && offerType && (
+                <Empty className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-8 md:py-10">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <FileTextIcon aria-hidden="true" />
+                    </EmptyMedia>
+                    <EmptyTitle>لم يتم إرسال العرض بعد</EmptyTitle>
+                    <EmptyDescription>
+                      بعد تسجيل الإرسال إلى العميل ستظهر هنا جولات العرض وردود العميل لكل جزء.
+                    </EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+
+              {clientResponseRounds.length > 0 && (
+                <section
+                  id="client-response-history"
+                  aria-labelledby="responses-heading"
+                  className="min-w-0 space-y-4 border-t pt-6"
+                >
+                  <h2 id="responses-heading" className="text-base font-semibold text-foreground">
+                    سجل العروض وردود العميل
+                  </h2>
+
+                  {responseAttachmentRoundId === null && responseFiles.length > 0 && responseAttachmentError && (
+                    <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                      {responseAttachmentError}
+                    </p>
+                  )}
+
+                  <div className="min-w-0 space-y-5">
+                    {sortedResponseRounds.map((response, index) => {
+                      const responses = response.responses ?? []
+                      const roundAttachments = response.attachments.filter(
+                        (attachment) => !attachment.partType,
+                      )
+                      const roundNumber = clientResponseRounds.length - index
+                      return (
+                        <article key={response.id} className={index > 0 ? 'border-t pt-5' : undefined}>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="text-sm font-semibold text-foreground">
+                                الجولة {roundNumber}
+                              </h3>
+                              <StatusBadge status={response.status} />
+                            </div>
+                            <time
+                              className="text-xs text-muted-foreground tabular-nums"
+                              dateTime={response.submittedAt}
+                            >
+                              أُرسل {formatDateTime(response.submittedAt)}
+                            </time>
+                          </div>
+                          {response.submittedByName && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              سُجّل الإرسال بواسطة {response.submittedByName}
+                            </p>
+                          )}
+
+                          {responses.length > 0 ? (
+                            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3">
+                              {responses.map((partResponse) => {
+                                const partAttachments = response.attachments.filter(
+                                  (attachment) => attachment.partType === partResponse.partType,
+                                )
+                                return (
+                                  <div
+                                    key={partResponse.id}
+                                    className="min-w-0 space-y-2 rounded-xl border border-border p-4"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <h4 className="text-sm font-semibold text-foreground">
+                                        {OFFER_PART_META[partResponse.partType].label}
+                                      </h4>
+                                      <StatusBadge status={partResponse.status} />
+                                    </div>
+                                    {partResponse.submissionNotes && (
+                                      <div className="space-y-1">
+                                        <p className="text-xs font-medium text-muted-foreground">
+                                          ملاحظات الإرسال
+                                        </p>
+                                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                                          {partResponse.submissionNotes}
+                                        </p>
+                                      </div>
+                                    )}
+                                    {partResponse.responseDate && (
+                                      <p className="text-xs text-muted-foreground tabular-nums">
+                                        تاريخ الرد: {formatDateTime(partResponse.responseDate)}
+                                      </p>
+                                    )}
+                                    {partResponse.comments && (
+                                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                                        {partResponse.comments}
+                                      </p>
+                                    )}
+                                    {partResponse.recordedByName && (
+                                      <p className="text-xs text-muted-foreground">
+                                        سُجل يدوياً بواسطة {partResponse.recordedByName}
+                                      </p>
+                                    )}
+                                    {partAttachments.length > 0 && (
+                                      <ul className="min-w-0 space-y-2 border-t pt-2">
+                                        {partAttachments.map((attachment) => (
+                                          <li
+                                            key={attachment.id}
+                                            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
+                                          >
+                                            <a
+                                              href={api.attachments.downloadUrl(attachment.id)}
+                                              dir="ltr"
+                                              className="min-w-0 break-all rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                            >
+                                              {attachment.fileName}
+                                            </a>
+                                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                              {formatBytes(attachment.sizeBytes)}
+                                            </span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    )}
+                                  </div>
+                                )
+                              })}
+                            </div>
+                          ) : (
+                            <>
+                              {response.responseDate && (
+                                <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                                  تاريخ الرد: {formatDateTime(response.responseDate)}
+                                </p>
+                              )}
+                              {response.comments && (
+                                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                                  {response.comments}
+                                </p>
+                              )}
+                              {response.recordedByName && response.responseDate && (
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  سُجل يدوياً بواسطة {response.recordedByName}
+                                </p>
+                              )}
+                            </>
+                          )}
+
+                          {roundAttachments.length > 0 && (
+                            <ul className="mt-3 min-w-0 space-y-2">
+                              {roundAttachments.map((attachment) => (
+                                <li
+                                  key={attachment.id}
+                                  className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
+                                >
+                                  <a
+                                    href={api.attachments.downloadUrl(attachment.id)}
+                                    dir="ltr"
+                                    className="min-w-0 break-all rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                  >
+                                    {attachment.fileName}
+                                  </a>
+                                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                    {formatBytes(attachment.sizeBytes)}
+                                  </span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          {canSubmitAsOwner && responseAttachmentRoundId === response.id && responseFiles.length > 0 && (
+                            <div role="alert" className="mt-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                              <p className="text-sm text-destructive">
+                                تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
+                              </p>
+                              {responseAttachmentError && (
+                                <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
+                              )}
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => void retryResponseAttachments(response.id)}
+                                disabled={busy}
+                                loading={busyAction === 'retry-response-attachments'}
+                              >
+                                إعادة رفع المرفقات ({responseFiles.length})
+                              </Button>
+                            </div>
+                          )}
+                        </article>
+                      )
+                    })}
+                  </div>
+                </section>
+              )}
+            </TabsContent>
+          </Tabs>
         </main>
       </div>
 
@@ -1470,7 +1993,7 @@ function PageBreadcrumb() {
 function StageRail({ status }: { status: WorkflowStatus }) {
   const currentIndex = WORKFLOW_STAGES.indexOf(status)
   return (
-    <ol className="flex items-center gap-1.5" aria-label="مراحل سير العمل">
+    <ol dir="rtl" className="flex items-center gap-1.5" aria-label="مراحل سير العمل">
       {WORKFLOW_STAGES.map((stage, index) => {
         const isComplete = index < currentIndex
         const isCurrent = index === currentIndex

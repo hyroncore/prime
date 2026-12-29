@@ -1,4 +1,11 @@
-import type { RequestStatus, UserRole, WorkflowStatus } from './types'
+import type {
+  ClientResponseStatus,
+  OfferPartType,
+  OfferType,
+  RequestStatus,
+  UserRole,
+  WorkflowStatus,
+} from './types'
 
 export function requisitionsPageLabel(role?: UserRole | null): string {
   return role === 'User' ? 'طلباتي' : 'طلبات الشراء'
@@ -49,6 +56,48 @@ export const WORKFLOW_STATUS_META: Record<WorkflowStatus, { label: string }> = {
 
 export const STATUS_META = WORKFLOW_STATUS_META
 
+export const OFFER_TYPE_META: Record<OfferType, { label: string; description: string }> = {
+  Combined: {
+    label: 'مدمج',
+    description: 'يُرسل العرض الفني والمالي معاً إلى العميل.',
+  },
+  Separate: {
+    label: 'منفصل',
+    description: 'يُرسل العرض الفني أولاً، ثم يُرسل العرض المالي بعد موافقة العميل عليه.',
+  },
+}
+
+export const OFFER_PART_META: Record<OfferPartType, { label: string }> = {
+  Technical: { label: 'العرض الفني' },
+  Financial: { label: 'العرض المالي' },
+}
+
+export const CLIENT_RESPONSE_STATUS_META: Record<
+  ClientResponseStatus,
+  { label: string; badgeClass: string }
+> = {
+  Pending: {
+    label: 'بانتظار رد العميل',
+    badgeClass: 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300',
+  },
+  Approved: {
+    label: 'موافقة',
+    badgeClass: 'border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-950/40 dark:text-green-300',
+  },
+  Rejected: {
+    label: 'رفض',
+    badgeClass: 'border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300',
+  },
+  ChangesRequested: {
+    label: 'طلب تغييرات',
+    badgeClass: 'border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300',
+  },
+  DiscountRequested: {
+    label: 'طلب خصم',
+    badgeClass: 'border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900 dark:bg-violet-950/40 dark:text-violet-300',
+  },
+}
+
 export function getWorkflowStatusLabel(status: string) {
   return status in WORKFLOW_STATUS_META
     ? WORKFLOW_STATUS_META[status as WorkflowStatus].label
@@ -68,10 +117,12 @@ export const AUDIT_ACTION_META: Record<string, { label: string; tone: string }> 
   ReviewChangesRequired: { label: 'تعديلات مطلوبة من المدير', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
   ReviewRejected: { label: 'رفض المدير الطلب', tone: 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800' },
   RevisedWorkSubmittedForReview: { label: 'إرسال العمل المعدل للمراجعة', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
+  OfferTypeSet: { label: 'تحديد نوع العرض', tone: 'bg-muted text-muted-foreground border-border' },
   SubmittedToClient: { label: 'إرسال إلى العميل', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
   ClientResponseApproved: { label: 'تسجيل موافقة العميل', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
   ClientResponseRejected: { label: 'تسجيل رفض العميل', tone: 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800' },
   ClientResponseChangesRequested: { label: 'تسجيل طلب تغييرات من العميل', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
+  ClientResponseDiscountRequested: { label: 'تسجيل طلب خصم من العميل', tone: 'bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800' },
   RequestCompleted: { label: 'إكمال الطلب', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
   RequestCancelled: { label: 'إلغاء الطلب', tone: 'bg-muted text-muted-foreground border-border' },
   Archived: { label: 'أرشفة الطلب', tone: 'bg-muted text-muted-foreground border-border' },

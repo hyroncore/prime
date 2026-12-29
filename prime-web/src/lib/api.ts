@@ -14,11 +14,14 @@ import type {
   ManagerDashboardStatsDto,
   NotificationsListDto,
   PermissionMatrixDto,
+  OfferPartType,
+  OfferType,
   PagedResultDto,
+  RecordClientResponseRequest,
   RequisitionDto,
   RequisitionStatsDto,
-  ClientResponseStatus,
   ResetPasswordRequest,
+  SubmitToClientRequest,
   SectorDto,
   SystemHealthDto,
   UpdateClientRequest,
@@ -205,22 +208,27 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
-    submitRevisedWork: (id: number, notes: string) =>
+    setOfferType: (id: number, offerType: OfferType) =>
+      request<RequisitionDto>(`/requisitions/${id}/offer-type`, {
+        method: 'PUT',
+        body: JSON.stringify({ offerType }),
+      }),
+    submitRevisedWork: (id: number, notes?: string) =>
       request<RequisitionDto>(`/requisitions/${id}/submit-revised-work`, {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
-    submitToClient: (id: number, notes: string) =>
+    submitToClient: (id: number, body: SubmitToClientRequest) =>
       request<RequisitionDto>(`/requisitions/${id}/submit-to-client`, {
         method: 'POST',
-        body: JSON.stringify({ notes }),
+        body: JSON.stringify(body),
       }),
-    recordClientResponse: (id: number, responseType: Exclude<ClientResponseStatus, 'Pending'>, responseDate: string, comments: string) =>
+    recordClientResponse: (id: number, body: RecordClientResponseRequest) =>
       request<RequisitionDto>(`/requisitions/${id}/record-client-response`, {
         method: 'POST',
-        body: JSON.stringify({ responseType, responseDate, comments }),
+        body: JSON.stringify(body),
       }),
-    complete: (id: number, notes: string) =>
+    complete: (id: number, notes?: string) =>
       request<RequisitionDto>(`/requisitions/${id}/complete`, {
         method: 'POST',
         body: JSON.stringify({ notes }),
@@ -241,10 +249,16 @@ export const api = {
       }),
     attachments: {
       list: (id: number) => request<AttachmentDto[]>(`/requisitions/${id}/attachments`),
-      upload: (id: number, file: File, clientResponseRoundId?: number) => {
+      upload: (
+        id: number,
+        file: File,
+        clientResponseRoundId?: number,
+        partType?: OfferPartType,
+      ) => {
         const form = new FormData()
         form.append('file', file)
         if (clientResponseRoundId != null) form.append('clientResponseRoundId', String(clientResponseRoundId))
+        if (partType != null) form.append('partType', partType)
         return request<AttachmentDto>(`/requisitions/${id}/attachments`, {
           method: 'POST',
           body: form,
