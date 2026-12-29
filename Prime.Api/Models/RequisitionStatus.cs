@@ -23,10 +23,23 @@ public enum RequisitionReviewType
     RevisedWorkReview
 }
 
+public enum OfferType
+{
+    Combined,
+    Separate
+}
+
+public enum OfferPartType
+{
+    Technical,
+    Financial
+}
+
 public enum ClientResponseStatus
 {
     Pending,
     Approved,
     Rejected,
-    ChangesRequested
+    ChangesRequested,
+    DiscountRequested
 }

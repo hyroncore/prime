@@ -38,7 +38,7 @@ public class DatabaseBackupService
             writer.WriteStartObject();
             
             // Metadata
-            writer.WriteString("schemaVersion", "1.1");
+            writer.WriteString("schemaVersion", "1.2");
             writer.WriteString("backupId", backupId);
             writer.WriteString("timestamp", timestamp.ToString("o"));
             writer.WriteString("application", "Prime");
@@ -94,6 +94,7 @@ public class DatabaseBackupService
                     r.RequestStatus,
                     r.Status,
                     r.ReviewType,
+                    r.OfferType,
                     r.ClientNotes,
                     r.CreatedAt,
                     r.ReceivedAt,
@@ -144,6 +145,7 @@ public class DatabaseBackupService
                     a.ContentType,
                     a.SizeBytes,
                     a.ClientResponseRoundId,
+                    a.PartType,
                     a.UploadedAt
                 })
                 .ToListAsync(ct), ct);
@@ -159,6 +161,21 @@ public class DatabaseBackupService
                     response.ResponseDate,
                     response.Comments,
                     response.RecordedById
+                })
+                .ToListAsync(ct), ct);
+
+            tableCounts["ClientPartResponses"] = await BackupTableAsync(writer, "ClientPartResponses", () => _db.ClientPartResponses
+                .Select(response => new
+                {
+                    response.Id,
+                    response.ClientResponseRoundId,
+                    response.PartType,
+                    response.Status,
+                    response.SubmissionNotes,
+                    response.ResponseDate,
+                    response.Comments,
+                    response.RecordedById,
+                    response.RecordedAt
                 })
                 .ToListAsync(ct), ct);
 

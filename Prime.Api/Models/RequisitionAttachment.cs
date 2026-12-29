@@ -12,6 +12,8 @@ public class RequisitionAttachment
 
     public ClientResponseRound? ClientResponseRound { get; set; }
 
+    public string? PartType { get; set; }
+
     public string FileName { get; set; } = string.Empty;
 
     public string StoredFileName { get; set; } = string.Empty;

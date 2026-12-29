@@ -37,7 +37,8 @@ public class AttachmentsController : ControllerBase
     public async Task<ActionResult<AttachmentDto>> Upload(
         int id,
         IFormFile file,
-        [FromForm] int? clientResponseRoundId = null)
+        [FromForm] int? clientResponseRoundId = null,
+        [FromForm] string? partType = null)
     {
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var requisition = await _db.PurchaseRequisitions
@@ -58,6 +59,7 @@ public class AttachmentsController : ControllerBase
         if (clientResponseRoundId.HasValue)
         {
             responseRound = await _db.ClientResponseRounds
+                .Include(round => round.Responses)
                 .FirstOrDefaultAsync(round =>
                     round.Id == clientResponseRoundId.Value &&
                     round.RequisitionId == id);
@@ -71,6 +73,26 @@ public class AttachmentsController : ControllerBase
             {
                 return Forbid();
             }
+        }
+
+        string? normalizedPartType = null;
+        if (!string.IsNullOrWhiteSpace(partType))
+        {
+            if (!clientResponseRoundId.HasValue)
+            {
+                return BadRequest(new { message = "مرفق الجزء يجب أن يكون مرتبطاً برد العميل." });
+            }
+            if (!OfferWorkflowService.TryParsePartType(partType, out var parsedPartType))
+            {
+                return BadRequest(new { message = "نوع الجزء يجب أن يكون Technical أو Financial." });
+            }
+            if (responseRound is null ||
+                !responseRound.Responses.Any(response =>
+                    response.PartType == parsedPartType.ToString()))
+            {
+                return BadRequest(new { message = "هذا الجزء لم يُرسل ضمن رد العميل المحدد." });
+            }
+            normalizedPartType = parsedPartType.ToString();
         }
 
         if (file is null || file.Length == 0)
@@ -116,6 +138,7 @@ public class AttachmentsController : ControllerBase
             ContentType = file.ContentType,
             SizeBytes = file.Length,
             ClientResponseRoundId = clientResponseRoundId,
+            PartType = normalizedPartType,
         };
 
         _db.RequisitionAttachments.Add(attachment);
@@ -252,7 +275,8 @@ public class AttachmentsController : ControllerBase
         a.ContentType,
         a.SizeBytes,
         a.UploadedAt,
-        a.ClientResponseRoundId);
+        a.ClientResponseRoundId,
+        a.PartType);
 
     private int GetCurrentUserId()
     {

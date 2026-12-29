@@ -35,6 +35,8 @@ public class PurchaseRequisition
 
     public string? ReviewType { get; set; }
 
+    public string? OfferType { get; set; }
+
     public string? ClientNotes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -22,7 +22,20 @@ public record AttachmentDto(
     string ContentType,
     long SizeBytes,
     DateTime UploadedAt,
-    int? ClientResponseRoundId = null);
+    int? ClientResponseRoundId = null,
+    string? PartType = null);
+
+public record ClientPartResponseDto(
+    int Id,
+    int ClientResponseRoundId,
+    string PartType,
+    string Status,
+    string? SubmissionNotes,
+    DateTime? ResponseDate,
+    string? Comments,
+    int? RecordedById,
+    string? RecordedByName,
+    DateTime? RecordedAt);
 
 public record ClientResponseRoundDto(
     int Id,
@@ -34,7 +47,8 @@ public record ClientResponseRoundDto(
     string? Comments,
     int? RecordedById,
     string? RecordedByName,
-    List<AttachmentDto> Attachments);
+    List<AttachmentDto> Attachments,
+    List<ClientPartResponseDto>? Responses = null);
 
 public record RequisitionDto(
     int Id,
@@ -61,7 +75,8 @@ public record RequisitionDto(
     List<ClientResponseRoundDto>? ClientResponses = null,
     DateTime? CompletedAt = null,
     DateTime? CancelledAt = null,
-    DateTime? UpdatedAt = null);
+    DateTime? UpdatedAt = null,
+    string? OfferType = null);
 
 public record RequisitionStatsDto(
     int TotalCount,

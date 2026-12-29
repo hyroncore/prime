@@ -17,6 +17,12 @@ public class AuthEnforcementTests
             [nameof(RequisitionsController.Create)] = "req:create",
             [nameof(RequisitionsController.Update)] = "req:edit",
             [nameof(RequisitionsController.Delete)] = "req:delete",
+            [nameof(RequisitionsController.SetOfferType)] = "req:request_submit",
+            [nameof(RequisitionsController.SubmitToClient)] = "req:request_submit",
+            [nameof(RequisitionsController.RecordClientResponse)] = "req:request_submit",
+            [nameof(RequisitionsController.SubmitRevisedWork)] = "req:request_submit",
+            [nameof(RequisitionsController.Complete)] = "req:request_submit",
+            [nameof(RequisitionsController.ReviewAction)] = "req:review_action",
         };
 
         foreach (var (methodName, policy) in expectations)

@@ -15,6 +15,7 @@ public class PrimeDbContext : DbContext
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
     public DbSet<RequisitionAttachment> RequisitionAttachments => Set<RequisitionAttachment>();
     public DbSet<ClientResponseRound> ClientResponseRounds => Set<ClientResponseRound>();
+    public DbSet<ClientPartResponse> ClientPartResponses => Set<ClientPartResponse>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<Permission> Permissions => Set<Permission>();
@@ -54,6 +55,7 @@ public class PrimeDbContext : DbContext
             entity.Property(r => r.RequestStatus).IsRequired().HasDefaultValue(nameof(RequestStatus.Active));
             entity.Property(r => r.Status).IsRequired().HasDefaultValue(nameof(WorkflowStatus.Draft));
             entity.Property(r => r.ReviewType).HasMaxLength(40);
+            entity.Property(r => r.OfferType).HasMaxLength(20);
             entity.Property(r => r.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(r => new { r.RequestStatus, r.Status });
 
@@ -136,12 +138,31 @@ public class PrimeDbContext : DbContext
                   .WithMany()
                   .HasForeignKey(response => response.RecordedById)
                   .OnDelete(DeleteBehavior.SetNull);
+            entity.HasMany(response => response.Responses)
+                  .WithOne(partResponse => partResponse.ClientResponseRound)
+                  .HasForeignKey(partResponse => partResponse.ClientResponseRoundId)
+                  .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<ClientPartResponse>(entity =>
+        {
+            entity.Property(response => response.PartType).IsRequired().HasMaxLength(20);
+            entity.Property(response => response.Status).IsRequired()
+                  .HasDefaultValue(nameof(ClientResponseStatus.Pending));
+            entity.HasIndex(response => new { response.ClientResponseRoundId, response.PartType })
+                  .IsUnique();
+            entity.HasIndex(response => response.Status);
+            entity.HasOne(response => response.RecordedBy)
+                  .WithMany()
+                  .HasForeignKey(response => response.RecordedById)
+                  .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<RequisitionAttachment>(entity =>
         {
             entity.Property(a => a.FileName).IsRequired();
             entity.Property(a => a.StoredFileName).IsRequired();
+            entity.Property(a => a.PartType).HasMaxLength(20);
             entity.Property(a => a.UploadedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(a => new { a.RequisitionId, a.FileName });
             entity.HasOne(a => a.Requisition)

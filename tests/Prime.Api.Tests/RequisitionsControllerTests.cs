@@ -275,6 +275,8 @@ public sealed class RequisitionsControllerTests : IDisposable
             requisition.Id, new SubmitForReviewRequest("Notes"))).Result);
         Assert.IsType<ForbidResult>((await _controller.ReviewAction(
             requisition.Id, new ReviewActionRequest("approve", "Notes"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)))).Result);
         Assert.IsType<ForbidResult>((await _controller.SubmitToClient(
             requisition.Id, new RequestSubmitRequest("Notes"))).Result);
         Assert.IsType<ForbidResult>((await _controller.RecordClientResponse(
@@ -377,6 +379,49 @@ public sealed class RequisitionsControllerTests : IDisposable
         await _db.SaveChangesAsync();
         Assert.IsType<NoContentResult>(await attachments.Delete(uploadedDto.Id));
         Assert.Empty(await _db.RequisitionAttachments.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ClientResponsePartAttachmentsMustMatchTheSentRoundPart()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+        var detail = Dto(await _controller.GetById(requisition.Id));
+        var roundId = detail.ClientResponses!.Single().Id;
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved), DateTime.UtcNow, null, "Technical"));
+
+        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+        SetCurrentUser(attachments, 1, UserRoles.User);
+        var linked = await attachments.Upload(
+            requisition.Id, PdfFile("technical.pdf"), roundId, nameof(OfferPartType.Technical));
+        var dto = Assert.IsType<AttachmentDto>(
+            Assert.IsType<CreatedAtActionResult>(linked.Result).Value);
+        Assert.Equal(roundId, dto.ClientResponseRoundId);
+        Assert.Equal(nameof(OfferPartType.Technical), dto.PartType);
+
+        Assert.IsType<BadRequestObjectResult>((await attachments.Upload(
+            requisition.Id, PdfFile("invalid.pdf"), roundId, "Bogus")).Result);
+        Assert.IsType<BadRequestObjectResult>((await attachments.Upload(
+            requisition.Id, PdfFile("no-round.pdf"), null, nameof(OfferPartType.Technical))).Result);
+
+        var legacyRequisition = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        var legacyRound = new ClientResponseRound
+        {
+            RequisitionId = legacyRequisition.Id,
+            Status = nameof(ClientResponseStatus.Pending),
+            SubmittedAt = DateTime.UtcNow,
+            RecordedById = 1,
+        };
+        _db.ClientResponseRounds.Add(legacyRound);
+        await _db.SaveChangesAsync();
+        Assert.IsType<BadRequestObjectResult>((await attachments.Upload(
+            legacyRequisition.Id, PdfFile("legacy.pdf"), legacyRound.Id,
+            nameof(OfferPartType.Technical))).Result);
     }
 
     private async Task SeedScopedAccessUsersAsync()
@@ -675,6 +720,10 @@ public sealed class RequisitionsControllerTests : IDisposable
             new ReviewActionRequest("approve", "Self review approved"));
         Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(approved).WorkflowStatus);
 
+        var offerType = await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        Assert.Equal(nameof(OfferType.Combined), Dto(offerType).OfferType);
+
         var toClient = await _controller.SubmitToClient(
             requisition.Id,
             new RequestSubmitRequest("Sent to client by manager"));
@@ -685,13 +734,316 @@ public sealed class RequisitionsControllerTests : IDisposable
             new RecordClientResponseRequest(
                 nameof(ClientResponseStatus.Approved),
                 DateTime.UtcNow,
-                "Approved by client"));
+                "Approved by client",
+                nameof(OfferPartType.Technical)));
         Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(recorded).WorkflowStatus);
+
+        var recordedFinancial = await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "Financial approved by client",
+                nameof(OfferPartType.Financial)));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(recordedFinancial).WorkflowStatus);
 
         var completed = await _controller.Complete(
             requisition.Id,
             new RequestSubmitRequest("Completed by manager"));
         Assert.Equal(nameof(RequestStatus.Completed), Dto(completed).RequestStatus);
+    }
+
+    [Fact]
+    public async Task OfferTypeIsSelectedWhileInProgressAndLocksAfterFirstSend()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var selected = await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)));
+        Assert.Equal(nameof(OfferType.Separate), Dto(selected).OfferType);
+
+        var changed = await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        Assert.Equal(nameof(OfferType.Combined), Dto(changed).OfferType);
+
+        var sent = await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(sent).WorkflowStatus);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)))).Result);
+
+        var draft = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SetOfferType(
+            draft.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)))).Result);
+
+        var invalid = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SetOfferType(
+            invalid.Id, new SetOfferTypeRequest("Bogus"))).Result);
+
+        await SeedScopedAccessUsersAsync();
+        SetCurrentUser(10, UserRoles.User);
+        var otherRequisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        Assert.IsType<ForbidResult>((await _controller.SetOfferType(
+            otherRequisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)))).Result);
+    }
+
+    [Fact]
+    public async Task CombinedOfferSendsBothPartsAndReviewResendsOnlyChangedPart()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+
+        var sent = Dto(await _controller.SubmitToClient(
+            requisition.Id,
+            new RequestSubmitRequest(null, "Technical notes", "Financial notes")));
+        var firstRound = Assert.Single(sent.ClientResponses!);
+        Assert.Equal(2, firstRound.Responses!.Count);
+        Assert.Contains(firstRound.Responses, response =>
+            response.PartType == nameof(OfferPartType.Technical) &&
+            response.SubmissionNotes == "Technical notes" &&
+            response.Status == nameof(ClientResponseStatus.Pending));
+        Assert.Contains(firstRound.Responses, response =>
+            response.PartType == nameof(OfferPartType.Financial) &&
+            response.SubmissionNotes == "Financial notes" &&
+            response.Status == nameof(ClientResponseStatus.Pending));
+
+        var technicalResponse = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Technical))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), technicalResponse.WorkflowStatus);
+        Assert.Equal(
+            nameof(ClientResponseStatus.Pending),
+            Assert.Single(technicalResponse.ClientResponses!).Status);
+
+        var financialResponse = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.ChangesRequested),
+                DateTime.UtcNow,
+                "Reduce the price",
+                nameof(OfferPartType.Financial))));
+        Assert.Equal(nameof(WorkflowStatus.InReview), financialResponse.WorkflowStatus);
+        Assert.Equal(nameof(RequisitionReviewType.ClientChangesReview), financialResponse.ReviewType);
+        Assert.Equal(
+            nameof(ClientResponseStatus.ChangesRequested),
+            Assert.Single(financialResponse.ClientResponses!).Status);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var changesApproved = await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Changes approved"));
+        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(changesApproved).WorkflowStatus);
+
+        SetCurrentUser(1, UserRoles.User);
+        var revisedWork = await _controller.SubmitRevisedWork(
+            requisition.Id, new RequestSubmitRequest());
+        Assert.Equal(nameof(RequisitionReviewType.RevisedWorkReview), Dto(revisedWork).ReviewType);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var revisedApproved = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Revised work approved")));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), revisedApproved.WorkflowStatus);
+        Assert.Equal(2, revisedApproved.ClientResponses!.Count);
+        var resentRound = revisedApproved.ClientResponses!
+            .OrderBy(response => response.SubmittedAt)
+            .ThenBy(response => response.Id)
+            .Last();
+        var resentPart = Assert.Single(resentRound.Responses!);
+        Assert.Equal(nameof(OfferPartType.Financial), resentPart.PartType);
+        Assert.Equal(nameof(ClientResponseStatus.Pending), resentPart.Status);
+
+        SetCurrentUser(1, UserRoles.User);
+        Assert.IsType<BadRequestObjectResult>(
+            (await _controller.Complete(requisition.Id, new RequestSubmitRequest())).Result);
+
+        var finalResponse = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Financial))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), finalResponse.WorkflowStatus);
+        var completed = Dto(await _controller.Complete(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+    }
+
+    [Fact]
+    public async Task DiscountIsFinancialOnlyAndReviewResendsOnlyFinancialPart()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+
+        Assert.IsType<BadRequestObjectResult>((await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.DiscountRequested),
+                DateTime.UtcNow,
+                "Discount requested",
+                nameof(OfferPartType.Technical)))).Result);
+        Assert.IsType<BadRequestObjectResult>((await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.DiscountRequested),
+                DateTime.UtcNow,
+                "Discount requested"))).Result);
+
+        var financialDiscount = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.DiscountRequested),
+                DateTime.UtcNow,
+                "Discount requested",
+                nameof(OfferPartType.Financial))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), financialDiscount.WorkflowStatus);
+
+        var technicalApproved = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Technical))));
+        Assert.Equal(nameof(WorkflowStatus.InReview), technicalApproved.WorkflowStatus);
+        Assert.Equal(
+            nameof(ClientResponseStatus.DiscountRequested),
+            Assert.Single(technicalApproved.ClientResponses!).Status);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var changesApproved = await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Discount approved"));
+        Assert.Equal(nameof(WorkflowStatus.InProgress), Dto(changesApproved).WorkflowStatus);
+
+        SetCurrentUser(1, UserRoles.User);
+        await _controller.SubmitRevisedWork(requisition.Id, new RequestSubmitRequest());
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var revisedApproved = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Discount applied")));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), revisedApproved.WorkflowStatus);
+        var resentPart = Assert.Single(revisedApproved.ClientResponses!
+            .OrderBy(response => response.SubmittedAt)
+            .ThenBy(response => response.Id)
+            .Last()
+            .Responses!);
+        Assert.Equal(nameof(OfferPartType.Financial), resentPart.PartType);
+    }
+
+    [Fact]
+    public async Task SeparateOfferSendsTechnicalThenUnlocksFinancialAfterApproval()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)));
+
+        var sent = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest(null, "Technical notes")));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), sent.WorkflowStatus);
+        var firstPart = Assert.Single(Assert.Single(sent.ClientResponses!).Responses!);
+        Assert.Equal(nameof(OfferPartType.Technical), firstPart.PartType);
+        Assert.Equal("Technical notes", firstPart.SubmissionNotes);
+
+        Assert.IsType<BadRequestObjectResult>((await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Financial)))).Result);
+
+        var technicalApproved = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                "Technical approved",
+                nameof(OfferPartType.Technical))));
+        Assert.Equal(nameof(WorkflowStatus.InProgress), technicalApproved.WorkflowStatus);
+        Assert.Null(technicalApproved.ReviewType);
+        Assert.Equal(nameof(OfferType.Separate), technicalApproved.OfferType);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)))).Result);
+
+        var sentFinancial = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest(null, null, "Financial notes")));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), sentFinancial.WorkflowStatus);
+        Assert.Equal(2, sentFinancial.ClientResponses!.Count);
+        var financialPart = Assert.Single(sentFinancial.ClientResponses!
+            .OrderBy(response => response.SubmittedAt)
+            .ThenBy(response => response.Id)
+            .Last()
+            .Responses!);
+        Assert.Equal(nameof(OfferPartType.Financial), financialPart.PartType);
+        Assert.Equal("Financial notes", financialPart.SubmissionNotes);
+
+        var financialApproved = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Financial))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), financialApproved.WorkflowStatus);
+
+        var completed = Dto(await _controller.Complete(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+    }
+
+    [Fact]
+    public async Task SeparateTechnicalRejectionAllowsCompletionWithoutFinancial()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+
+        var rejected = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Rejected),
+                DateTime.UtcNow,
+                "Technical offer rejected",
+                nameof(OfferPartType.Technical))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), rejected.WorkflowStatus);
+        Assert.Equal(
+            nameof(ClientResponseStatus.Rejected),
+            Assert.Single(rejected.ClientResponses!).Status);
+
+        var completed = Dto(await _controller.Complete(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+        Assert.Single(completed.ClientResponses!);
+    }
+
+    [Fact]
+    public async Task CombinedRejectionOfOnePartAllowsCompletionWhileOtherPartIsPending()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+
+        var rejected = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Rejected),
+                DateTime.UtcNow,
+                "Technical offer rejected",
+                nameof(OfferPartType.Technical))));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), rejected.WorkflowStatus);
+        Assert.Equal(
+            nameof(ClientResponseStatus.Rejected),
+            Assert.Single(rejected.ClientResponses!).Status);
+
+        var completed = Dto(await _controller.Complete(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
     }
 
     [Fact]

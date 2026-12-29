@@ -130,6 +130,55 @@ namespace Prime.Api.Migrations
                     b.ToTable("Clients");
                 });
 
+            modelBuilder.Entity("Prime.Api.Models.ClientPartResponse", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ClientResponseRoundId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Comments")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PartType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("RecordedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("RecordedById")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ResponseDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("text")
+                        .HasDefaultValue("Pending");
+
+                    b.Property<string>("SubmissionNotes")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("ClientResponseRoundId", "PartType")
+                        .IsUnique();
+
+                    b.ToTable("ClientPartResponses");
+                });
+
             modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
                 {
                     b.Property<int>("Id")
@@ -351,6 +400,10 @@ namespace Prime.Api.Migrations
                     b.Property<bool>("IsInternallyApproved")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("OfferType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
                     b.Property<DateTime?>("OutcomeRecordedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -454,6 +507,10 @@ namespace Prime.Api.Migrations
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("PartType")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
 
                     b.Property<int>("RequisitionId")
                         .HasColumnType("integer");
@@ -620,6 +677,24 @@ namespace Prime.Api.Migrations
                         .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("CreatedByUser");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.ClientPartResponse", b =>
+                {
+                    b.HasOne("Prime.Api.Models.ClientResponseRound", "ClientResponseRound")
+                        .WithMany("Responses")
+                        .HasForeignKey("ClientResponseRoundId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Prime.Api.Models.AppUser", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("ClientResponseRound");
+
+                    b.Navigation("RecordedBy");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
@@ -820,6 +895,8 @@ namespace Prime.Api.Migrations
             modelBuilder.Entity("Prime.Api.Models.ClientResponseRound", b =>
                 {
                     b.Navigation("Attachments");
+
+                    b.Navigation("Responses");
                 });
 
             modelBuilder.Entity("Prime.Api.Models.PurchaseRequisition", b =>

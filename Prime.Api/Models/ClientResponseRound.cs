@@ -24,5 +24,7 @@ public class ClientResponseRound
 
     public AppUser? RecordedBy { get; set; }
 
+    public List<ClientPartResponse> Responses { get; set; } = new();
+
     public List<RequisitionAttachment> Attachments { get; set; } = new();
 }

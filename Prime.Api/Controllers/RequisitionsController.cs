@@ -384,6 +384,7 @@ public class RequisitionsController : ControllerBase
                 _ => throw new InvalidOperationException("Unsupported review type."),
             };
             requisition.ReviewType = null;
+            requisition.RevisedAt = null;
             action = "ReviewApproved";
             notificationType = NotificationTypes.ReviewApproved;
             notificationTitle = $"اكتملت مراجعة الطلب: {requisition.Identifier}";
@@ -396,7 +397,30 @@ public class RequisitionsController : ControllerBase
             }
             if (reviewType == RequisitionReviewType.RevisedWorkReview)
             {
-                CreatePendingResponseRound(requisition, now, requisition.CreatedById);
+                var partsToResend = OfferWorkflowService.PartsNeedingRevision(requisition);
+                if (partsToResend.Count == 0 && OfferWorkflowService.IsCombined(requisition))
+                {
+                    partsToResend.Add(OfferPartType.Technical);
+                    partsToResend.Add(OfferPartType.Financial);
+                }
+                else if (partsToResend.Count == 0 && OfferWorkflowService.IsSeparate(requisition))
+                {
+                    partsToResend.Add(OfferPartType.Technical);
+                }
+
+                if (partsToResend.Count > 0)
+                {
+                    CreatePendingResponseRound(
+                        requisition,
+                        now,
+                        partsToResend.Select(partType => (partType, (string?)null)),
+                        requisition.CreatedById);
+                }
+                else
+                {
+                    CreatePendingResponseRound(requisition, now, requisition.CreatedById);
+                }
+
                 notificationType = NotificationTypes.DocumentResubmittedToClient;
                 notificationTitle = $"تمت مراجعة إعادة الإرسال: {requisition.Identifier}";
                 notificationMessage = $"اعتمد المدير العمل المعدل وأعيد الطلب إلى مرحلة الإرسال للعميل.";
@@ -415,7 +439,44 @@ public class RequisitionsController : ControllerBase
         AddWorkflowNotifications(requisition, notificationType, notificationTitle, notificationMessage);
         await _db.SaveChangesAsync();
 
-        return Ok(ToDto(requisition));
+        return Ok(ToDto(requisition, includeHistory: true));
+    }
+
+    [HttpPut("{id:int}/offer-type")]
+    [HttpPatch("{id:int}/offer-type")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<ActionResult<RequisitionDto>> SetOfferType(
+        int id,
+        [FromBody] SetOfferTypeRequest request)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
+            requisition.Status != nameof(WorkflowStatus.InProgress))
+            return BadRequest(new { message = "Offer type can only be selected while the request is In Progress." });
+        if (requisition.ClientResponses.Count > 0 || requisition.SubmittedAt is not null)
+            return BadRequest(new { message = "Offer type is locked after the first submission to the client." });
+        if (!OfferWorkflowService.TryParseOfferType(request.OfferType, out var offerType))
+            return BadRequest(new { message = "OfferType must be Combined or Separate." });
+
+        var now = DateTime.UtcNow;
+        var previousOfferType = requisition.OfferType;
+        requisition.OfferType = offerType.ToString();
+        requisition.UpdatedAt = now;
+        AddAudit(
+            requisition,
+            "OfferTypeSet",
+            requisition.Status,
+            requisition.Status,
+            previousOfferType is null
+                ? $"Offer type set to {requisition.OfferType}."
+                : $"Offer type changed from {previousOfferType} to {requisition.OfferType}.",
+            now);
+        await _db.SaveChangesAsync();
+
+        return Ok(ToDto(requisition, includeHistory: true));
     }
 
     [HttpPost("{id:int}/submit-to-client")]
@@ -431,17 +492,48 @@ public class RequisitionsController : ControllerBase
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
             requisition.Status != nameof(WorkflowStatus.InProgress))
             return BadRequest(new { message = "Only active In Progress requests can be submitted to the client." });
-        if (requisition.ClientResponses.Count > 0 || requisition.RevisedAt is not null)
+        if (requisition.RevisedAt is not null || OfferWorkflowService.HasOutstandingRevision(requisition))
             return BadRequest(new { message = "Revised work must pass manager review before resubmission to the client." });
-        if (string.IsNullOrWhiteSpace(request.Notes))
-            return BadRequest(new { message = "Submission notes are required." });
+        if (!OfferWorkflowService.TryParseOfferType(requisition.OfferType, out var offerType))
+            return BadRequest(new { message = "Select an offer type before sending to the client." });
+
+        List<(OfferPartType PartType, string? Notes)> parts;
+        if (requisition.ClientResponses.Count == 0)
+        {
+            parts = offerType == OfferType.Combined
+                ? new List<(OfferPartType, string?)>
+                {
+                    (OfferPartType.Technical, NormalizeNotes(request.TechnicalNotes ?? request.Notes)),
+                    (OfferPartType.Financial, NormalizeNotes(request.FinancialNotes ?? request.Notes)),
+                }
+                : new List<(OfferPartType, string?)>
+                {
+                    (OfferPartType.Technical, NormalizeNotes(request.TechnicalNotes ?? request.Notes)),
+                };
+        }
+        else if (OfferWorkflowService.CanSendFinancialSeparately(requisition))
+        {
+            parts = new List<(OfferPartType, string?)>
+            {
+                (OfferPartType.Financial, NormalizeNotes(request.FinancialNotes ?? request.Notes)),
+            };
+        }
+        else
+        {
+            return BadRequest(new { message = "This request cannot be sent to the client in its current state." });
+        }
 
         var now = DateTime.UtcNow;
         var previousStatus = requisition.Status;
         requisition.Status = nameof(WorkflowStatus.SentToClient);
-        CreatePendingResponseRound(requisition, now);
+        CreatePendingResponseRound(requisition, now, parts);
         requisition.UpdatedAt = now;
-        AddAudit(requisition, "SubmittedToClient", previousStatus, requisition.Status, request.Notes.Trim(), now);
+        var auditNotes = NormalizeNotes(request.Notes) ??
+            string.Join(" | ", parts
+                .Where(part => part.Notes is not null)
+                .Select(part => $"{part.PartType}: {part.Notes}"));
+        if (string.IsNullOrWhiteSpace(auditNotes)) auditNotes = null;
+        AddAudit(requisition, "SubmittedToClient", previousStatus, requisition.Status, auditNotes, now);
         AddWorkflowNotifications(
             requisition,
             NotificationTypes.DocumentSubmittedToClient,
@@ -449,7 +541,7 @@ public class RequisitionsController : ControllerBase
             $"سُجل إرسال الطلب يدوياً بواسطة الموظف {GetActorDisplayName()}.");
         await _db.SaveChangesAsync();
 
-        return Ok(ToDto(requisition));
+        return Ok(ToDto(requisition, includeHistory: true));
     }
 
     [HttpPost("{id:int}/record-client-response")]
@@ -465,40 +557,105 @@ public class RequisitionsController : ControllerBase
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
             requisition.Status != nameof(WorkflowStatus.SentToClient))
             return BadRequest(new { message = "Client responses can only be recorded for active requests sent to the client." });
-        if (!Enum.TryParse<ClientResponseStatus>(request.ResponseType, true, out var responseType) ||
-            responseType == ClientResponseStatus.Pending)
-            return BadRequest(new { message = "ResponseType must be Approved, Rejected, or ChangesRequested." });
+        if (!OfferWorkflowService.TryParseResponseType(request.ResponseType, out var responseType))
+            return BadRequest(new { message = "ResponseType must be Approved, Rejected, ChangesRequested, or DiscountRequested." });
+        if (responseType == ClientResponseStatus.DiscountRequested &&
+            (!OfferWorkflowService.TryParsePartType(request.PartType, out var discountPartType) ||
+             discountPartType != OfferPartType.Financial))
+            return BadRequest(new { message = "Discount can only be requested for the financial offer." });
         if (request.ResponseDate == default || request.ResponseDate > DateTime.UtcNow.AddMinutes(5))
             return BadRequest(new { message = "A valid client response date is required." });
 
-        var round = await _db.ClientResponseRounds
-            .Where(response =>
-                response.RequisitionId == requisition.Id &&
-                response.Status == nameof(ClientResponseStatus.Pending))
-            .OrderByDescending(response => response.SubmittedAt)
-            .FirstOrDefaultAsync();
+        var round = OfferWorkflowService.PendingRound(requisition);
         if (round is null)
             return Conflict(new { message = "There is no pending client response round to update." });
 
         var now = DateTime.UtcNow;
         var previousStatus = requisition.Status;
+        var responseDateUtc = DateTime.SpecifyKind(request.ResponseDate, DateTimeKind.Utc);
+        var comments = NormalizeNotes(request.Comments);
+        var currentUserId = GetCurrentUserId();
+
+        if (round.Responses.Count > 0)
+        {
+            if (!OfferWorkflowService.TryParsePartType(request.PartType, out var partType))
+                return BadRequest(new { message = "PartType must be Technical or Financial for a per-part client response." });
+
+            var partResponse = round.Responses.FirstOrDefault(response =>
+                response.PartType == partType.ToString());
+            if (partResponse is null)
+                return BadRequest(new { message = "The selected offer part was not sent in the pending round." });
+            if (partResponse.Status != nameof(ClientResponseStatus.Pending))
+                return Conflict(new { message = "A client response has already been recorded for this offer part." });
+
+            partResponse.Status = responseType.ToString();
+            partResponse.ResponseDate = responseDateUtc;
+            partResponse.Comments = comments;
+            partResponse.RecordedById = currentUserId;
+            partResponse.RecordedAt = now;
+
+            round.Status = OfferWorkflowService.AggregateRoundStatus(round.Responses);
+            round.ResponseDate = responseDateUtc;
+            round.Comments = comments;
+            round.RecordedById = currentUserId;
+
+            if (round.Responses.All(response =>
+                    response.Status != nameof(ClientResponseStatus.Pending)))
+            {
+                if (OfferWorkflowService.ShouldStartClientChangesReview(round))
+                {
+                    requisition.Status = nameof(WorkflowStatus.InReview);
+                    requisition.ReviewType = nameof(RequisitionReviewType.ClientChangesReview);
+                }
+                else if (OfferWorkflowService.ShouldReturnSeparateToInProgress(requisition, round))
+                {
+                    requisition.Status = nameof(WorkflowStatus.InProgress);
+                    requisition.ReviewType = null;
+                }
+            }
+
+            requisition.OutcomeRecordedAt = responseDateUtc;
+            requisition.OutcomeRecordedById = currentUserId;
+            requisition.UpdatedAt = now;
+
+            var partAction = $"ClientResponse{responseType}";
+            var partNotes = comments is null
+                ? $"Client response {responseType} for {partType} was manually recorded by {GetActorDisplayName()}."
+                : $"{comments}\n\nClient response {responseType} for {partType} was manually recorded by {GetActorDisplayName()}.";
+            AddAudit(
+                requisition,
+                partAction,
+                previousStatus,
+                requisition.Status,
+                partNotes,
+                now,
+                requisition.ReviewType);
+            AddClientResponseNotification(requisition, responseType);
+            await _db.SaveChangesAsync();
+
+            return Ok(ToDto(requisition, includeHistory: true));
+        }
+
+        if (!string.IsNullOrWhiteSpace(request.PartType))
+            return BadRequest(new { message = "This request has no per-part client response round." });
+
         round.Status = responseType.ToString();
-        round.ResponseDate = DateTime.SpecifyKind(request.ResponseDate, DateTimeKind.Utc);
-        round.Comments = request.Comments?.Trim();
-        round.RecordedById = GetCurrentUserId();
-        if (responseType == ClientResponseStatus.ChangesRequested)
+        round.ResponseDate = responseDateUtc;
+        round.Comments = comments;
+        round.RecordedById = currentUserId;
+        if (responseType is ClientResponseStatus.ChangesRequested or ClientResponseStatus.DiscountRequested)
         {
             requisition.Status = nameof(WorkflowStatus.InReview);
             requisition.ReviewType = nameof(RequisitionReviewType.ClientChangesReview);
         }
-        requisition.OutcomeRecordedAt = round.ResponseDate;
-        requisition.OutcomeRecordedById = GetCurrentUserId();
+        requisition.OutcomeRecordedAt = responseDateUtc;
+        requisition.OutcomeRecordedById = currentUserId;
         requisition.UpdatedAt = now;
 
         var action = $"ClientResponse{responseType}";
-        var notes = round.Comments is null
+        var notes = comments is null
             ? $"Client response {responseType} was manually recorded by {GetActorDisplayName()}."
-            : $"{round.Comments}\n\nClient response {responseType} was manually recorded by {GetActorDisplayName()}.";
+            : $"{comments}\n\nClient response {responseType} was manually recorded by {GetActorDisplayName()}.";
         AddAudit(
             requisition,
             action,
@@ -507,19 +664,7 @@ public class RequisitionsController : ControllerBase
             notes,
             now,
             requisition.ReviewType);
-
-        var notificationType = responseType switch
-        {
-            ClientResponseStatus.Approved => NotificationTypes.ClientApprovalRecorded,
-            ClientResponseStatus.Rejected => NotificationTypes.ClientRejectionRecorded,
-            ClientResponseStatus.ChangesRequested => NotificationTypes.ClientChangesRequested,
-            _ => throw new InvalidOperationException("Unsupported client response."),
-        };
-        AddWorkflowNotifications(
-            requisition,
-            notificationType,
-            $"تم تسجيل رد العميل: {requisition.Identifier}",
-            $"تم تسجيل الرد «{responseType}» يدوياً بواسطة الموظف {GetActorDisplayName()}.");
+        AddClientResponseNotification(requisition, responseType);
         await _db.SaveChangesAsync();
 
         return Ok(ToDto(requisition, includeHistory: true));
@@ -538,17 +683,12 @@ public class RequisitionsController : ControllerBase
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
             requisition.Status != nameof(WorkflowStatus.InProgress))
             return BadRequest(new { message = "Only active In Progress requests can be submitted for revised-work review." });
-        var latestResponse = requisition.ClientResponses
-            .OrderByDescending(response => response.SubmittedAt)
-            .FirstOrDefault();
-        if (latestResponse?.Status != nameof(ClientResponseStatus.ChangesRequested) &&
-            requisition.RevisedAt is null)
+        if (!OfferWorkflowService.HasOutstandingRevision(requisition) && requisition.RevisedAt is null)
             return BadRequest(new { message = "Revised-work review is only available after changes have been requested." });
-        if (string.IsNullOrWhiteSpace(request.Notes))
-            return BadRequest(new { message = "Revision notes are required." });
 
         var now = DateTime.UtcNow;
         var previousStatus = requisition.Status;
+        var notes = NormalizeNotes(request.Notes);
         requisition.Status = nameof(WorkflowStatus.InReview);
         requisition.ReviewType = nameof(RequisitionReviewType.RevisedWorkReview);
         requisition.UpdatedAt = now;
@@ -557,17 +697,17 @@ public class RequisitionsController : ControllerBase
             "RevisedWorkSubmittedForReview",
             previousStatus,
             requisition.Status,
-            request.Notes.Trim(),
+            notes,
             now,
             requisition.ReviewType);
         AddWorkflowNotifications(
             requisition,
             NotificationTypes.RevisedWorkReviewRequested,
             $"مراجعة العمل المعدل مطلوبة: {requisition.Identifier}",
-            request.Notes.Trim());
+            notes ?? "Revised work submitted for review.");
         await _db.SaveChangesAsync();
 
-        return Ok(ToDto(requisition));
+        return Ok(ToDto(requisition, includeHistory: true));
     }
 
     [HttpPost("{id:int}/complete")]
@@ -581,28 +721,23 @@ public class RequisitionsController : ControllerBase
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
             requisition.Status != nameof(WorkflowStatus.SentToClient))
             return BadRequest(new { message = "Only active requests sent to the client can be completed." });
-        if (string.IsNullOrWhiteSpace(request.Notes))
-            return BadRequest(new { message = "Closure notes are required." });
-
-        var latestResponse = requisition.ClientResponses
-            .OrderByDescending(response => response.SubmittedAt)
-            .FirstOrDefault();
-        if (latestResponse?.Status is not (nameof(ClientResponseStatus.Approved) or nameof(ClientResponseStatus.Rejected)))
-            return BadRequest(new { message = "A final client approval or rejection must be recorded before completion." });
+        if (!OfferWorkflowService.CanComplete(requisition, out _))
+            return BadRequest(new { message = "Both offer parts must be approved or at least one part must be rejected before completion." });
 
         var now = DateTime.UtcNow;
+        var notes = NormalizeNotes(request.Notes);
         requisition.RequestStatus = nameof(RequestStatus.Completed);
         requisition.CompletedAt = now;
         requisition.UpdatedAt = now;
-        AddAudit(requisition, "RequestCompleted", requisition.Status, requisition.Status, request.Notes.Trim(), now);
+        AddAudit(requisition, "RequestCompleted", requisition.Status, requisition.Status, notes, now);
         AddWorkflowNotifications(
             requisition,
             NotificationTypes.RequestCompleted,
             $"اكتملت معالجة الطلب: {requisition.Identifier}",
-            request.Notes.Trim());
+            notes ?? "Request completed.");
         await _db.SaveChangesAsync();
 
-        return Ok(ToDto(requisition));
+        return Ok(ToDto(requisition, includeHistory: true));
     }
 
     [HttpPost("{id:int}/cancel")]
@@ -729,22 +864,70 @@ public class RequisitionsController : ControllerBase
             .Include(r => r.ClientResponses).ThenInclude(response => response.SubmittedBy)
             .Include(r => r.ClientResponses).ThenInclude(response => response.RecordedBy)
             .Include(r => r.ClientResponses).ThenInclude(response => response.Attachments)
+            .Include(r => r.ClientResponses).ThenInclude(response => response.Responses)
+                .ThenInclude(partResponse => partResponse.RecordedBy)
             .FirstOrDefaultAsync(r => r.Id == id);
+
+    private static string? NormalizeNotes(string? value) =>
+        string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private void AddClientResponseNotification(
+        PurchaseRequisition requisition,
+        ClientResponseStatus responseType)
+    {
+        var notificationType = responseType switch
+        {
+            ClientResponseStatus.Approved => NotificationTypes.ClientApprovalRecorded,
+            ClientResponseStatus.Rejected => NotificationTypes.ClientRejectionRecorded,
+            ClientResponseStatus.ChangesRequested or ClientResponseStatus.DiscountRequested
+                => NotificationTypes.ClientChangesRequested,
+            _ => throw new InvalidOperationException("Unsupported client response."),
+        };
+        AddWorkflowNotifications(
+            requisition,
+            notificationType,
+            $"تم تسجيل رد العميل: {requisition.Identifier}",
+            $"تم تسجيل الرد «{responseType}» يدوياً بواسطة الموظف {GetActorDisplayName()}.");
+    }
 
     private void CreatePendingResponseRound(
         PurchaseRequisition requisition,
         DateTime now,
         int? submittedById = null)
     {
+        CreatePendingResponseRound(requisition, now, null, submittedById);
+    }
+
+    private void CreatePendingResponseRound(
+        PurchaseRequisition requisition,
+        DateTime now,
+        IEnumerable<(OfferPartType PartType, string? Notes)>? parts,
+        int? submittedById = null)
+    {
         requisition.SubmittedAt = now;
         requisition.SubmittedById = submittedById ?? GetCurrentUserId();
-        _db.ClientResponseRounds.Add(new ClientResponseRound
+        var round = new ClientResponseRound
         {
             RequisitionId = requisition.Id,
             Status = nameof(ClientResponseStatus.Pending),
             SubmittedAt = now,
             SubmittedById = requisition.SubmittedById,
-        });
+        };
+        if (parts is not null)
+        {
+            foreach (var (partType, notes) in parts)
+            {
+                round.Responses.Add(new ClientPartResponse
+                {
+                    PartType = partType.ToString(),
+                    Status = nameof(ClientResponseStatus.Pending),
+                    SubmissionNotes = notes,
+                });
+            }
+        }
+        _db.ClientResponseRounds.Add(round);
+        if (!requisition.ClientResponses.Contains(round))
+            requisition.ClientResponses.Add(round);
     }
 
     private void AddAudit(
@@ -882,12 +1065,26 @@ public class RequisitionsController : ControllerBase
                     response.Comments,
                     response.RecordedById,
                     response.RecordedBy?.DisplayName,
-                    response.Attachments.OrderBy(a => a.UploadedAt).Select(ToAttachmentDto).ToList()))
+                    response.Attachments.OrderBy(a => a.UploadedAt).Select(ToAttachmentDto).ToList(),
+                    response.Responses.OrderBy(partResponse => partResponse.Id)
+                        .Select(partResponse => new ClientPartResponseDto(
+                            partResponse.Id,
+                            partResponse.ClientResponseRoundId,
+                            partResponse.PartType,
+                            partResponse.Status,
+                            partResponse.SubmissionNotes,
+                            partResponse.ResponseDate,
+                            partResponse.Comments,
+                            partResponse.RecordedById,
+                            partResponse.RecordedBy?.DisplayName,
+                            partResponse.RecordedAt))
+                        .ToList()))
                 .ToList()
             : null,
         requisition.CompletedAt,
         requisition.CancelledAt,
-        requisition.UpdatedAt);
+        requisition.UpdatedAt,
+        requisition.OfferType);
 
     private static AttachmentDto ToAttachmentDto(RequisitionAttachment attachment) => new(
         attachment.Id,
@@ -896,5 +1093,6 @@ public class RequisitionsController : ControllerBase
         attachment.ContentType,
         attachment.SizeBytes,
         attachment.UploadedAt,
-        attachment.ClientResponseRoundId);
+        attachment.ClientResponseRoundId,
+        attachment.PartType);
 }
