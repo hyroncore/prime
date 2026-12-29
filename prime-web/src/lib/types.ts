@@ -1,30 +1,7 @@
 export type RequestStatus = 'Active' | 'Completed' | 'Cancelled'
-export type RequestEndReason = 'Completed' | 'ManagerCancelled' | 'ClientRejected'
-export type OfferMode = 'Combined' | 'Split'
-export type OfferPartType = 'Technical' | 'Financial'
-export type OfferVersionStatus =
-  | 'Draft'
-  | 'InReview'
-  | 'Approved'
-  | 'ChangesRequested'
-  | 'NeedsReview'
-export type ClientResponseStatus =
-  | 'Pending'
-  | 'Approved'
-  | 'ChangesRequested'
-  | 'DiscountRequested'
-  | 'Rejected'
-  | 'Superseded'
-export type OfferListStatus =
-  | 'ClientRejected'
-  | 'Cancelled'
-  | 'Completed'
-  | 'NeedsFinancialReview'
-  | 'InManagerReview'
-  | 'WaitingForEmployee'
-  | 'ReadyToSend'
-  | 'WaitingForClient'
-  | 'Processing'
+export type WorkflowStatus = 'Draft' | 'InReview' | 'InProgress' | 'SentToClient' | 'Archived'
+export type RequisitionReviewType = 'InitialReview' | 'ClientChangesReview' | 'RevisedWorkReview'
+export type ClientResponseStatus = 'Pending' | 'Approved' | 'Rejected' | 'ChangesRequested'
 
 export interface AuditLogDto {
   id: number
@@ -33,7 +10,7 @@ export interface AuditLogDto {
   statusTo: string | null
   notes: string | null
   createdAt: string
-  reviewType?: string | null
+  reviewType?: RequisitionReviewType | null
   actorUserId?: number | null
   actorDisplayName?: string | null
 }
@@ -41,62 +18,24 @@ export interface AuditLogDto {
 export interface AttachmentDto {
   id: number
   requisitionId: number
-  offerPartVersionId: number
-  clientPartResponseId: number | null
   fileName: string
   contentType: string
   sizeBytes: number
   uploadedAt: string
-}
-
-export interface OfferPartVersionDto {
-  id: number
-  versionNumber: number
-  changeNote: string | null
-  workflowStatus: OfferVersionStatus
-  reviewReason: string | null
-  submittedAt: string | null
-  submittedById: number | null
-  submittedByName: string | null
-  submittedNotes: string | null
-  reviewedAt: string | null
-  reviewedById: number | null
-  reviewedByName: string | null
-  reviewNotes: string | null
-  needsReviewAt: string | null
-  createdAt: string
-  updatedAt: string
-  attachments: AttachmentDto[]
-}
-
-export interface OfferPartDto {
-  id: number
-  partType: OfferPartType
-  versions: OfferPartVersionDto[]
-}
-
-export interface ClientPartResponseDto {
-  id: number
-  clientResponseRoundId: number
-  offerPartVersionId: number
-  partType: OfferPartType
-  versionNumber: number
-  status: ClientResponseStatus
-  responseDate: string | null
-  comments: string | null
-  recordedById: number | null
-  recordedByName: string | null
-  recordedAt: string | null
-  attachments: AttachmentDto[]
+  clientResponseRoundId?: number | null
 }
 
 export interface ClientResponseRoundDto {
   id: number
+  status: ClientResponseStatus
   submittedAt: string
   submittedById: number | null
   submittedByName: string | null
-  notes: string | null
-  responses: ClientPartResponseDto[]
+  responseDate: string | null
+  comments: string | null
+  recordedById: number | null
+  recordedByName: string | null
+  attachments: AttachmentDto[]
 }
 
 export interface RequisitionDto {
@@ -111,21 +50,20 @@ export interface RequisitionDto {
   title: string
   dueDate: string
   requestStatus: RequestStatus
-  endReason: RequestEndReason | null
-  offerMode: OfferMode | null
-  listStatus: OfferListStatus
-  endedAt: string | null
+  workflowStatus: WorkflowStatus
+  reviewType: RequisitionReviewType | null
   clientNotes: string | null
   createdAt: string
   receivedAt: string
-  auditLogs?: AuditLogDto[] | null
-  attachments?: AttachmentDto[] | null
+  updatedAt?: string | null
+  auditLogs?: AuditLogDto[]
+  attachments?: AttachmentDto[]
   createdById?: number | null
   assignedEmployeeName?: string | null
   responsibleManagerId?: number | null
-  parts?: OfferPartDto[] | null
-  clientResponseRounds?: ClientResponseRoundDto[] | null
-  updatedAt?: string | null
+  clientResponses?: ClientResponseRoundDto[]
+  completedAt?: string | null
+  cancelledAt?: string | null
 }
 
 export interface PagedResultDto<T> {
@@ -163,7 +101,7 @@ export interface UrgentRequisitionDto {
   clientName: string
   clientCompanyName: string
   dueDate: string
-  status: OfferListStatus
+  status: WorkflowStatus
   daysLeft: number
   nextAction?: string | null
 }
@@ -463,5 +401,6 @@ export interface ResetPasswordRequest {
 
 export interface WorkflowCountsDto {
   review: number
+  internal: number
   archive: number
 }

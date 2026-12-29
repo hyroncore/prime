@@ -52,11 +52,9 @@ import { api } from '@/lib/api'
 import {
   formatDateShort,
   formatIdentifier,
-  getListStatusLabel,
-  LIST_STATUS_OPTIONS,
-  OFFER_MODE_LABELS,
   requisitionsPageLabel,
   STATUS_OPTIONS,
+  WORKFLOW_STATUS_META,
 } from '@/lib/format'
 import { useAppStore } from '@/store'
 import type { RequisitionDto } from '@/lib/types'
@@ -65,7 +63,7 @@ type SortKey =
   | 'identifier'
   | 'clientName'
   | 'requestStatus'
-  | 'listStatus'
+  | 'workflowStatus'
   | 'assignedEmployee'
   | 'title'
   | 'createdAt'
@@ -74,7 +72,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'identifier', label: 'رقم الطلب' },
   { key: 'clientName', label: 'العميل' },
   { key: 'requestStatus', label: 'حالة الطلب' },
-  { key: 'listStatus', label: 'حالة العرض' },
+  { key: 'workflowStatus', label: 'مرحلة سير العمل' },
   { key: 'assignedEmployee', label: 'الموظف المسؤول' },
 ]
 
@@ -83,14 +81,9 @@ const EMPLOYEE_COLUMNS: { key: SortKey; label: string }[] = [
   { key: 'clientName', label: 'العميل' },
   { key: 'title', label: 'الموضوع' },
   { key: 'requestStatus', label: 'حالة الطلب' },
-  { key: 'listStatus', label: 'حالة العرض' },
+  { key: 'workflowStatus', label: 'مرحلة سير العمل' },
   { key: 'createdAt', label: 'تاريخ الإنشاء' },
 ]
-
-const OFFER_MODE_OPTIONS = Object.entries(OFFER_MODE_LABELS).map(([value, label]) => ({
-  value,
-  label,
-}))
 
 const PAGE_SIZE = 10
 const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
@@ -99,19 +92,16 @@ function getEmployeeAction(row: RequisitionDto): { label: string; href: string }
   if (row.requestStatus !== 'Active') {
     return { label: 'عرض سجل الطلب', href: `/requisitions/${row.id}` }
   }
-  switch (row.listStatus) {
-    case 'WaitingForEmployee':
-      return { label: 'متابعة إعداد الطلب', href: `/requisitions/${row.id}` }
-    case 'WaitingForClient':
-      return { label: 'تسجيل رد العميل', href: `/requisitions/${row.id}` }
-    case 'ReadyToSend':
-      return { label: 'إرسال العرض إلى العميل', href: `/requisitions/${row.id}` }
-    case 'InManagerReview':
-    case 'NeedsFinancialReview':
-      return { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
-    default:
-      return { label: 'إدارة المستندات والإجراء', href: `/requisitions/${row.id}` }
+  if (row.workflowStatus === 'Draft') {
+    return { label: 'متابعة إعداد الطلب', href: `/requisitions/${row.id}` }
   }
+  if (row.workflowStatus === 'InProgress') {
+    return { label: 'إدارة المستندات والإجراء', href: `/requisitions/${row.id}#attachments` }
+  }
+  if (row.workflowStatus === 'SentToClient') {
+    return { label: 'تسجيل رد العميل', href: `/requisitions/${row.id}#client-response` }
+  }
+  return { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
 }
 
 export function RequisitionsPage() {
@@ -182,19 +172,17 @@ export function RequisitionsPage() {
       clientId: null,
       sectorCode: null,
       status: null,
-      listStatus: null,
-      offerMode: null,
+      workflowStatus: null,
       dueFrom: null,
       dueTo: null,
       createdFrom: null,
       createdTo: null,
+      clientResponseStatus: null,
       actionRequired: false,
     }
     if (params.has('search')) patch.search = params.get('search') ?? ''
     if (params.has('status')) patch.status = params.get('status') || null
-    if (params.has('listStatus')) patch.listStatus = params.get('listStatus') || null
-    if (params.has('offerMode')) patch.offerMode = params.get('offerMode') || null
-    if (params.has('actionRequired')) patch.actionRequired = params.get('actionRequired') === 'true'
+    if (params.has('workflowStatus')) patch.workflowStatus = params.get('workflowStatus') || null
     setFilter(patch)
   }, [fetchRequisitions, location.search, setFilter])
 
@@ -234,13 +222,9 @@ export function RequisitionsPage() {
     () => (filters.status ? filters.status.split(',').filter(Boolean) : []),
     [filters.status]
   )
-  const listStatusList = useMemo(
-    () => (filters.listStatus ? filters.listStatus.split(',').filter(Boolean) : []),
-    [filters.listStatus],
-  )
-  const offerModeList = useMemo(
-    () => (filters.offerMode ? filters.offerMode.split(',').filter(Boolean) : []),
-    [filters.offerMode],
+  const workflowStatusList = useMemo(
+    () => (filters.workflowStatus ? filters.workflowStatus.split(',').filter(Boolean) : []),
+    [filters.workflowStatus],
   )
   const statusLabel =
     statusList.length === 0
@@ -248,24 +232,10 @@ export function RequisitionsPage() {
       : statusList.length === 1
         ? STATUS_OPTIONS.find((status) => status.value === statusList[0])?.label ?? 'مخصص'
         : 'مخصص'
-  const listStatusLabel =
-    listStatusList.length === 0
-      ? 'كل الحالات'
-      : listStatusList.length === 1
-        ? LIST_STATUS_OPTIONS.find((status) => status.value === listStatusList[0])?.label ?? 'مخصص'
-        : 'مخصص'
-  const offerModeLabel =
-    offerModeList.length === 0
-      ? 'كل الأنواع'
-      : offerModeList.length === 1
-        ? OFFER_MODE_OPTIONS.find((mode) => mode.value === offerModeList[0])?.label ?? 'مخصص'
-        : 'مخصص'
   const activeFilterCount = [
     filters.search !== '',
     filters.status !== null,
-    filters.listStatus !== null,
-    filters.offerMode !== null,
-    filters.actionRequired,
+    filters.workflowStatus !== null,
   ].filter(Boolean).length
   const hasActiveFilters = activeFilterCount > 0
 
@@ -293,18 +263,11 @@ export function RequisitionsPage() {
     setFilter({ status: next.length ? next.join(',') : null })
   }
 
-  const toggleListStatus = (value: string) => {
-    const next = listStatusList.includes(value)
-      ? listStatusList.filter((status) => status !== value)
-      : [...listStatusList, value]
-    setFilter({ listStatus: next.length ? next.join(',') : null })
-  }
-
-  const toggleOfferMode = (value: string) => {
-    const next = offerModeList.includes(value)
-      ? offerModeList.filter((mode) => mode !== value)
-      : [...offerModeList, value]
-    setFilter({ offerMode: next.length ? next.join(',') : null })
+  const toggleWorkflowStatus = (value: string) => {
+    const next = workflowStatusList.includes(value)
+      ? workflowStatusList.filter((status) => status !== value)
+      : [...workflowStatusList, value]
+    setFilter({ workflowStatus: next.length ? next.join(',') : null })
   }
 
   const handleSort = (key: SortKey) => {
@@ -358,9 +321,9 @@ export function RequisitionsPage() {
     </div>
   )
 
-  const renderWorkflowStage = (status: RequisitionDto['listStatus']) => (
+  const renderWorkflowStage = (status: RequisitionDto['workflowStatus']) => (
     <Badge variant="secondary" className="font-normal">
-      {getListStatusLabel(status)}
+      {WORKFLOW_STATUS_META[status].label}
     </Badge>
   )
 
@@ -369,10 +332,6 @@ export function RequisitionsPage() {
     size: 'icon-sm' | 'icon-xl' = 'icon-sm',
   ) => {
     const employeeAction = isEmployee ? getEmployeeAction(row) : null
-    const canManageRow =
-      currentUserId != null &&
-      (row.createdById === currentUserId ||
-        (role === 'Manager' && row.responsibleManagerId === currentUserId))
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -397,21 +356,23 @@ export function RequisitionsPage() {
             عرض التفاصيل
           </DropdownMenuItem>
           {canEditRequest &&
-            canManageRow &&
-            row.requestStatus === 'Active' && (
+            (row.createdById === currentUserId ||
+              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+            row.requestStatus === 'Active' &&
+            (row.workflowStatus === 'Draft' || row.workflowStatus === 'InProgress') && (
             <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}/edit`)}>
               تعديل
             </DropdownMenuItem>
           )}
           {isEmployee && row.requestStatus === 'Active' && (
-            <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}`)}>
+            <DropdownMenuItem onSelect={() => navigate(`/requisitions/${row.id}#attachments`)}>
               المرفقات وسجل النشاط
             </DropdownMenuItem>
           )}
           {canDeleteRequest &&
-            canManageRow &&
-            row.requestStatus === 'Active' &&
-            row.offerMode == null && (
+            (row.createdById === currentUserId ||
+              (role === 'Manager' && row.responsibleManagerId === currentUserId)) &&
+            row.workflowStatus === 'Draft' && row.requestStatus === 'Active' && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -504,7 +465,7 @@ export function RequisitionsPage() {
       <Card className="overflow-hidden">
         <CardContent
           id="requisition-filters-panel"
-          className="grid gap-4 bg-muted/20 p-4 sm:grid-cols-3 sm:px-5"
+          className="grid gap-4 bg-muted/20 p-4 sm:grid-cols-2 sm:px-5"
         >
           <div className="flex min-w-0 flex-col gap-2 sm:col-span-2">
             <Label htmlFor="requisition-search">البحث</Label>
@@ -550,71 +511,41 @@ export function RequisitionsPage() {
           </div>
 
           <div className="flex min-w-0 flex-col gap-2">
-            <Label id="requisition-list-status-label">حالة العرض</Label>
+            <Label id="requisition-workflow-status-label">مرحلة سير العمل</Label>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
-                  aria-labelledby="requisition-list-status-label"
+                  aria-labelledby="requisition-workflow-status-label"
                   className="w-full justify-between font-normal"
                 >
-                  <span className="min-w-0 truncate">{listStatusLabel}</span>
+                  <span className="min-w-0 truncate">
+                    {workflowStatusList.length ? 'مخصص' : 'كل المراحل'}
+                  </span>
                   <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                {LIST_STATUS_OPTIONS.map((option) => (
+                {Object.entries(WORKFLOW_STATUS_META).map(([value, meta]) => (
                   <DropdownMenuCheckboxItem
-                    key={option.value}
-                    checked={listStatusList.includes(option.value)}
-                    onCheckedChange={() => toggleListStatus(option.value)}
+                    key={value}
+                    checked={workflowStatusList.includes(value)}
+                    onCheckedChange={() => toggleWorkflowStatus(value)}
                   >
-                    {option.label}
+                    {meta.label}
                   </DropdownMenuCheckboxItem>
                 ))}
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setFilter({ listStatus: null })}>
-                  إظهار كل الحالات
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-
-          <div className="flex min-w-0 flex-col gap-2">
-            <Label id="requisition-offer-mode-label">نوع العرض</Label>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  type="button"
-                  variant="outline"
-                  aria-labelledby="requisition-offer-mode-label"
-                  className="w-full justify-between font-normal"
-                >
-                  <span className="min-w-0 truncate">{offerModeLabel}</span>
-                  <CaretDownIcon aria-hidden="true" className="text-muted-foreground" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                {OFFER_MODE_OPTIONS.map((option) => (
-                  <DropdownMenuCheckboxItem
-                    key={option.value}
-                    checked={offerModeList.includes(option.value)}
-                    onCheckedChange={() => toggleOfferMode(option.value)}
-                  >
-                    {option.label}
-                  </DropdownMenuCheckboxItem>
-                ))}
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => setFilter({ offerMode: null })}>
-                  إظهار كل الأنواع
+                <DropdownMenuItem onSelect={() => setFilter({ workflowStatus: null })}>
+                  إظهار كل المراحل
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
 
           {hasActiveFilters && (
-            <div className="flex flex-wrap items-center gap-2 sm:col-span-3">
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
               <Button
                 type="button"
                 variant="ghost"
@@ -756,7 +687,7 @@ export function RequisitionsPage() {
                             <p className="line-clamp-2 break-words leading-5" title={row.title}>{row.title}</p>
                           </TableCell>
                           <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                          <TableCell>{renderWorkflowStage(row.listStatus)}</TableCell>
+                          <TableCell>{renderWorkflowStage(row.workflowStatus)}</TableCell>
                           <TableCell className="whitespace-nowrap text-end tabular-nums">
                             {formatDateShort(row.createdAt)}
                           </TableCell>
@@ -764,7 +695,7 @@ export function RequisitionsPage() {
                       ) : (
                         <>
                           <TableCell><StatusBadge status={row.requestStatus} /></TableCell>
-                          <TableCell>{renderWorkflowStage(row.listStatus)}</TableCell>
+                          <TableCell>{renderWorkflowStage(row.workflowStatus)}</TableCell>
                           <TableCell className="max-w-48 truncate" title={row.assignedEmployeeName ?? undefined}>
                             {row.assignedEmployeeName ?? '—'}
                           </TableCell>
@@ -817,8 +748,8 @@ export function RequisitionsPage() {
                   </div>
                   <dl className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs">
                     <div className="flex items-center gap-1.5">
-                      <dt className="text-muted-foreground">حالة العرض</dt>
-                      <dd>{renderWorkflowStage(row.listStatus)}</dd>
+                      <dt className="text-muted-foreground">مرحلة سير العمل</dt>
+                      <dd>{renderWorkflowStage(row.workflowStatus)}</dd>
                     </div>
                     {isEmployee ? (
                       <div className="flex items-center gap-1.5">

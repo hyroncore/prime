@@ -19,10 +19,9 @@ public static class NotificationRules
         int followUpRepeatDays)
     {
         var results = new List<NotificationCandidate>();
-        var listStatus = OfferWorkflowService.DeriveListStatus(requisition);
 
         if (requisition.RequestStatus == nameof(RequestStatus.Active) &&
-            listStatus != OfferListStatus.WaitingForClient)
+            requisition.Status != nameof(WorkflowStatus.SentToClient))
         {
             var due = requisition.DueDate; // UTC midnight of the due day
             var today = nowUtc.Date;
@@ -50,7 +49,7 @@ public static class NotificationRules
             }
         }
         else if (requisition.RequestStatus == nameof(RequestStatus.Active) &&
-                 listStatus == OfferListStatus.WaitingForClient &&
+                 requisition.Status == nameof(WorkflowStatus.SentToClient) &&
                  submittedAtUtc.HasValue)
         {
             var daysSince = (nowUtc.Date - submittedAtUtc.Value.Date).Days;

@@ -11,14 +11,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import {
-  AUDIT_ACTION_META,
-  formatDateShort,
-  formatRelativeTime,
-  getListStatusLabel,
-  getUrgencyMeta,
-  toDateKey,
-} from '@/lib/format'
+import { formatDateShort, formatRelativeTime, getUrgencyMeta, toDateKey, WORKFLOW_STATUS_META, AUDIT_ACTION_META } from '@/lib/format'
 import { api } from '@/lib/api'
 import type { RequisitionDto, UserRecentActivityDto, UrgentRequisitionDto } from '@/lib/types'
 import { useAppStore } from '@/store'
@@ -35,29 +28,19 @@ function nextActionForRequest(
   actionRequired: UrgentRequisitionDto | undefined,
 ) {
   if (actionRequired?.nextAction) return actionRequired.nextAction
-  if (requisition.requestStatus === 'Completed') {
-    return 'اكتمل الطلب'
+  if (requisition.requestStatus === 'Completed' || requisition.workflowStatus === 'Archived') {
+    return 'اكتمل الطلب وتمت أرشفته'
   }
-  if (requisition.requestStatus === 'Cancelled') {
-    return requisition.endReason === 'ClientRejected'
-      ? 'تم رفض العرض من العميل'
-      : 'تم إلغاء الطلب'
-  }
-  switch (requisition.listStatus) {
-    case 'WaitingForEmployee':
-      return 'أكمل بيانات الطلب وأرسل النسخة للمراجعة'
-    case 'InManagerReview':
+  if (requisition.requestStatus === 'Cancelled') return 'تم إلغاء الطلب'
+  switch (requisition.workflowStatus) {
+    case 'Draft':
+      return 'أكمل بيانات الطلب وأرسله للمراجعة'
+    case 'InReview':
       return 'بانتظار قرار المدير'
-    case 'NeedsFinancialReview':
-      return 'بانتظار مراجعة المدير للعرض المالي'
-    case 'ReadyToSend':
-      return 'العرض جاهز للإرسال إلى العميل'
-    case 'WaitingForClient':
-      return 'بانتظار رد العميل'
-    case 'Processing':
+    case 'InProgress':
       return 'تابع تجهيز المستندات المطلوبة'
-    default:
-      return 'تابع حالة الطلب'
+    case 'SentToClient':
+      return 'بانتظار رد العميل'
   }
 }
 
@@ -193,13 +176,13 @@ export function UserDashboardPage() {
       title: 'بانتظار رد العميل',
       value: userStats.awaitingClientResponse,
       hint: 'أُرسلت للعميل ولم يُسجل رده بعد',
-      filters: { status: 'Active', listStatus: 'WaitingForClient' },
+      filters: { status: 'Active', workflowStatus: 'SentToClient', clientResponseStatus: 'Pending' },
     },
     {
       title: 'بانتظار مراجعة المدير',
       value: userStats.awaitingReview,
       hint: 'طلبات في بوابة المراجعة',
-      filters: { status: 'Active', listStatus: 'InManagerReview,NeedsFinancialReview' },
+      filters: { status: 'Active', workflowStatus: 'InReview' },
     },
     {
       title: 'الطلبات المتأخرة',
@@ -303,7 +286,7 @@ export function UserDashboardPage() {
                           <span className="mt-0.5 block truncate text-xs text-muted-foreground">{request.nextAction}</span>
                         </span>
                         <span className="text-sm text-muted-foreground">
-                          {getListStatusLabel(request.status)}
+                          {WORKFLOW_STATUS_META[request.status].label}
                         </span>
                         <span className="sm:text-end">
                           <span className={`block text-sm font-medium tabular-nums ${overdue ? 'text-destructive' : ''}`}>
@@ -363,7 +346,7 @@ export function UserDashboardPage() {
                         <span className="mt-0.5 block max-w-48 truncate text-xs text-muted-foreground">{request.title}</span>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
-                        {getListStatusLabel(request.listStatus)}
+                        {WORKFLOW_STATUS_META[request.workflowStatus].label}
                       </TableCell>
                       <TableCell className="max-w-72 whitespace-normal text-muted-foreground">
                         {nextActionForRequest(request, actionById.get(request.id))}

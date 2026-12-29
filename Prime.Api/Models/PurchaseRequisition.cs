@@ -30,15 +30,10 @@ public class PurchaseRequisition
     [Required]
     public string RequestStatus { get; set; } = nameof(Prime.Api.Models.RequestStatus.Active);
 
-    public string? OfferMode { get; set; }
+    [Required]
+    public string Status { get; set; } = nameof(Prime.Api.Models.WorkflowStatus.Draft);
 
-    public string? EndReason { get; set; }
-
-    public DateTime? EndedAt { get; set; }
-
-    public int? EndedById { get; set; }
-
-    public AppUser? EndedBy { get; set; }
+    public string? ReviewType { get; set; }
 
     public string? ClientNotes { get; set; }
 
@@ -46,21 +41,46 @@ public class PurchaseRequisition
 
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
+    // Tracking fields
     public int? CreatedById { get; set; }
-
     public AppUser? CreatedBy { get; set; }
 
+    public bool IsInternallyApproved { get; set; } = false;
+    public DateTime? InternalApprovedAt { get; set; }
+    public int? ApprovedById { get; set; }
+    public AppUser? ApprovedBy { get; set; }
+
+    public DateTime? SubmittedAt { get; set; }
+    public int? SubmittedById { get; set; }
+    public AppUser? SubmittedBy { get; set; }
+
+    public DateTime? ProcessedAt { get; set; }
+    public int? ProcessedById { get; set; }
+    public AppUser? ProcessedBy { get; set; }
+
+    public DateTime? RevisedAt { get; set; }
+    public int? RevisedById { get; set; }
+    public AppUser? RevisedBy { get; set; }
+    public string? RevisionNotes { get; set; }
+
+    public DateTime? OutcomeRecordedAt { get; set; }
+    public int? OutcomeRecordedById { get; set; }
+    public AppUser? OutcomeRecordedBy { get; set; }
+
+    public DateTime? DeclinedAt { get; set; }
+    public int? DeclinedById { get; set; }
+    public AppUser? DeclinedBy { get; set; }
+
     public DateTime? ArchivedAt { get; set; }
-
     public int? ArchivedById { get; set; }
-
     public AppUser? ArchivedBy { get; set; }
 
-    public List<OfferPart> Parts { get; set; } = new();
+    public DateTime? CompletedAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
 
     public List<RequisitionAuditLog> AuditLogs { get; set; } = new();
 
     public List<RequisitionAttachment> Attachments { get; set; } = new();
 
-    public List<ClientResponseRound> ClientResponseRounds { get; set; } = new();
+    public List<ClientResponseRound> ClientResponses { get; set; } = new();
 }

@@ -18,7 +18,6 @@ import type {
   RequisitionDto,
   RequisitionStatsDto,
   ClientResponseStatus,
-  OfferPartType,
   ResetPasswordRequest,
   SectorDto,
   SystemHealthDto,
@@ -144,14 +143,14 @@ export const api = {
       clientId?: number
       sectorCode?: string
       status?: string
-      listStatus?: string
-      offerMode?: string
+      workflowStatus?: string
       from?: string
       to?: string
       dueFrom?: string
       dueTo?: string
       createdFrom?: string
       createdTo?: string
+      clientResponseStatus?: string
       actionRequired?: boolean
       page?: number
       pageSize?: number
@@ -163,14 +162,14 @@ export const api = {
       if (params?.clientId) qs.set('clientId', String(params.clientId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
-      if (params?.listStatus) qs.set('listStatus', params.listStatus)
-      if (params?.offerMode) qs.set('offerMode', params.offerMode)
+      if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
       if (params?.from) qs.set('from', params.from)
       if (params?.to) qs.set('to', params.to)
       if (params?.dueFrom) qs.set('dueFrom', params.dueFrom)
       if (params?.dueTo) qs.set('dueTo', params.dueTo)
       if (params?.createdFrom) qs.set('createdFrom', params.createdFrom)
       if (params?.createdTo) qs.set('createdTo', params.createdTo)
+      if (params?.clientResponseStatus) qs.set('clientResponseStatus', params.clientResponseStatus)
       if (params?.actionRequired) qs.set('actionRequired', 'true')
       if (params?.page) qs.set('page', String(params.page))
       if (params?.pageSize) qs.set('pageSize', String(params.pageSize))
@@ -184,16 +183,14 @@ export const api = {
       clientId?: number
       sectorCode?: string
       status?: string
-      listStatus?: string
-      offerMode?: string
+      workflowStatus?: string
     }) => {
       const qs = new URLSearchParams()
       if (params?.search) qs.set('search', params.search)
       if (params?.clientId) qs.set('clientId', String(params.clientId))
       if (params?.sectorCode) qs.set('sectorCode', params.sectorCode)
       if (params?.status) qs.set('status', params.status)
-      if (params?.listStatus) qs.set('listStatus', params.listStatus)
-      if (params?.offerMode) qs.set('offerMode', params.offerMode)
+      if (params?.workflowStatus) qs.set('workflowStatus', params.workflowStatus)
       const query = qs.toString()
       return request<RequisitionStatsDto>(`/requisitions/stats${query ? `?${query}` : ''}`)
     },
@@ -203,60 +200,30 @@ export const api = {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-    parts: {
-      createVersion: (id: number, partType: OfferPartType, changeNote?: string | null) =>
-        request<RequisitionDto>(`/requisitions/${id}/parts/${partType}/versions`, {
-          method: 'POST',
-          body: JSON.stringify({ changeNote: changeNote ?? null }),
-        }),
-      updateVersion: (
-        id: number,
-        partType: OfferPartType,
-        versionId: number,
-        changeNote?: string | null,
-      ) =>
-        request<RequisitionDto>(`/requisitions/${id}/parts/${partType}/versions/${versionId}`, {
-          method: 'PUT',
-          body: JSON.stringify({ changeNote: changeNote ?? null }),
-        }),
-      submitForReview: (id: number, partType: OfferPartType, versionId: number, notes: string) =>
-        request<RequisitionDto>(
-          `/requisitions/${id}/parts/${partType}/versions/${versionId}/submit-review`,
-          {
-            method: 'POST',
-            body: JSON.stringify({ notes }),
-          },
-        ),
-      review: (
-        id: number,
-        partType: OfferPartType,
-        versionId: number,
-        action: 'approve' | 'confirm-unchanged' | 'changes-required',
-        notes: string,
-      ) =>
-        request<RequisitionDto>(
-          `/requisitions/${id}/parts/${partType}/versions/${versionId}/review`,
-          {
-            method: 'POST',
-            body: JSON.stringify({ action, notes }),
-          },
-        ),
-    },
-    submitToClient: (id: number, parts: OfferPartType[], notes: string) =>
+    submitForReview: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/submit-review`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
+    submitRevisedWork: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/submit-revised-work`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
+    submitToClient: (id: number, notes: string) =>
       request<RequisitionDto>(`/requisitions/${id}/submit-to-client`, {
         method: 'POST',
-        body: JSON.stringify({ parts, notes }),
+        body: JSON.stringify({ notes }),
       }),
-    recordClientResponse: (
-      id: number,
-      responseId: number,
-      responseType: Exclude<ClientResponseStatus, 'Pending' | 'Superseded'>,
-      responseDate: string,
-      comments: string,
-    ) =>
-      request<RequisitionDto>(`/requisitions/${id}/client-responses/${responseId}/record`, {
+    recordClientResponse: (id: number, responseType: Exclude<ClientResponseStatus, 'Pending'>, responseDate: string, comments: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/record-client-response`, {
         method: 'POST',
         body: JSON.stringify({ responseType, responseDate, comments }),
+      }),
+    complete: (id: number, notes: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/complete`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
       }),
     cancel: (id: number, notes: string) =>
       request<RequisitionDto>(`/requisitions/${id}/cancel`, {
@@ -274,18 +241,10 @@ export const api = {
       }),
     attachments: {
       list: (id: number) => request<AttachmentDto[]>(`/requisitions/${id}/attachments`),
-      upload: (
-        id: number,
-        file: File,
-        offerPartVersionId: number,
-        clientPartResponseId?: number,
-      ) => {
+      upload: (id: number, file: File, clientResponseRoundId?: number) => {
         const form = new FormData()
         form.append('file', file)
-        form.append('offerPartVersionId', String(offerPartVersionId))
-        if (clientPartResponseId != null) {
-          form.append('clientPartResponseId', String(clientPartResponseId))
-        }
+        if (clientResponseRoundId != null) form.append('clientResponseRoundId', String(clientResponseRoundId))
         return request<AttachmentDto>(`/requisitions/${id}/attachments`, {
           method: 'POST',
           body: form,
@@ -296,11 +255,16 @@ export const api = {
           method: 'DELETE',
         }),
     },
+    workflow: {
+      review: (id: number, action: 'approve' | 'changes-required' | 'reject', notes: string) =>
+        request<RequisitionDto>(`/requisitions/${id}/review`, {
+          method: 'POST',
+          body: JSON.stringify({ action, notes }),
+        }),
+    },
   },
   attachments: {
     downloadUrl: (id: number) => `${BASE_URL}/attachments/${id}/download`,
-    download: (id: number) =>
-      request<Blob>(`/attachments/${id}/download`, { responseType: 'blob' }),
   },
 
   clients: {

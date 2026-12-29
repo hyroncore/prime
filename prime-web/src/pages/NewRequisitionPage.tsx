@@ -33,7 +33,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { useToast } from '@/hooks/use-toast'
 import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'
-import { formatBytes, getDefaultDraftVersionId, toDateKey, validateAttachment } from '@/lib/format'
+import { formatBytes, toDateKey, validateAttachment } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useAppStore } from '@/store'
 
@@ -130,32 +130,23 @@ export function NewRequisitionPage() {
         clientNotes: values.clientNotes.trim() || null,
       })
       if (pendingFiles.length > 0) {
-        const draftVersionId = getDefaultDraftVersionId(created)
-        if (draftVersionId == null) {
+        let failures = 0
+        let firstUploadError: string | null = null
+        for (const file of pendingFiles) {
+          try {
+            await api.requisitions.attachments.upload(created.id, file)
+          } catch (error) {
+            failures += 1
+            firstUploadError ??=
+              error instanceof Error ? error.message : 'تعذر رفع أحد المرفقات'
+          }
+        }
+        if (failures > 0) {
           toast({
-            title: 'تعذر رفع المرفقات',
-            description: 'لم يتم العثور على نسخة مسودة مرتبطة بالطلب.',
+            title: `تعذر رفع ${failures} من المرفقات (${pendingFiles.length})`,
+            description: firstUploadError ?? undefined,
             variant: 'destructive',
           })
-        } else {
-          let failures = 0
-          let firstUploadError: string | null = null
-          for (const file of pendingFiles) {
-            try {
-              await api.requisitions.attachments.upload(created.id, file, draftVersionId)
-            } catch (error) {
-              failures += 1
-              firstUploadError ??=
-                error instanceof Error ? error.message : 'تعذر رفع أحد المرفقات'
-            }
-          }
-          if (failures > 0) {
-            toast({
-              title: `تعذر رفع ${failures} من المرفقات (${pendingFiles.length})`,
-              description: firstUploadError ?? undefined,
-              variant: 'destructive',
-            })
-          }
         }
       }
       navigate('/requisitions', { state: { createdIdentifier: created.identifier } })

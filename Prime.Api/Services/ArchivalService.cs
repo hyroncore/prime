@@ -57,16 +57,19 @@ public class ArchivalService : BackgroundService
         var toArchive = await db.PurchaseRequisitions
             .Include(r => r.CreatedBy)
             .Where(r =>
-                r.ArchivedAt == null &&
-                r.RequestStatus != nameof(RequestStatus.Active) &&
-                (r.EndedAt ?? r.UpdatedAt) < cutoff)
+                r.Status != nameof(WorkflowStatus.Archived) &&
+                ((r.RequestStatus == nameof(RequestStatus.Completed) &&
+                  (r.CompletedAt ?? r.UpdatedAt) < cutoff) ||
+                 (r.RequestStatus == nameof(RequestStatus.Cancelled) &&
+                  (r.CancelledAt ?? r.UpdatedAt) < cutoff)))
             .ToListAsync();
 
         if (toArchive.Count == 0) return;
 
         foreach (var r in toArchive)
         {
-            var previousStatus = r.RequestStatus;
+            var previousStatus = r.Status;
+            r.Status = nameof(WorkflowStatus.Archived);
             r.ArchivedAt = now;
 
             db.RequisitionAuditLogs.Add(new RequisitionAuditLog
@@ -74,7 +77,7 @@ public class ArchivalService : BackgroundService
                 RequisitionId = r.Id,
                 Action = "Archived",
                 StatusFrom = previousStatus,
-                StatusTo = "Archived",
+                StatusTo = nameof(WorkflowStatus.Archived),
                 Notes = "Auto-archived 60 days after completion or cancellation.",
                 CreatedAt = now
             });

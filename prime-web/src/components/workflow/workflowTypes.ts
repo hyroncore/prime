@@ -1,6 +1,6 @@
 export type TabKey = 'review' | 'archive'
 
-export type WorkflowActionType = 'approve' | 'confirm-unchanged' | 'changes-required'
+export type WorkflowActionType = 'approve' | 'changes-required' | 'reject'
 
 export interface WorkflowFilters {
   search: string
@@ -25,8 +25,8 @@ export const ACTION_LABELS: Record<
   { label: string; variant: 'default' | 'destructive' | 'outline' }
 > = {
   approve: { label: 'موافقة', variant: 'default' },
-  'confirm-unchanged': { label: 'تأكيد عدم التغيير', variant: 'default' },
   'changes-required': { label: 'طلب تعديلات', variant: 'outline' },
+  reject: { label: 'رفض', variant: 'destructive' },
 }
 
 export const EMPTY_MESSAGES: Record<TabKey, string> = {

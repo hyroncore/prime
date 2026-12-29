@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api'
-import { formatDate, formatDateTime, getListStatusLabel, OFFER_MODE_LABELS } from '@/lib/format'
+import { formatDate, formatDateTime } from '@/lib/format'
 import type { RequisitionDto } from '@/lib/types'
 
 export function RequisitionPrintPage() {
@@ -61,10 +61,6 @@ export function RequisitionPrintPage() {
     { label: 'تاريخ استلام الطلب', value: formatDate(requisition.receivedAt) },
     { label: 'تاريخ الاستحقاق', value: formatDate(requisition.dueDate) },
     { label: 'تاريخ الإنشاء', value: formatDate(requisition.createdAt) },
-    { label: 'حالة العرض', value: getListStatusLabel(requisition.listStatus) },
-    ...(requisition.offerMode
-      ? [{ label: 'نوع العرض', value: OFFER_MODE_LABELS[requisition.offerMode] ?? requisition.offerMode }]
-      : []),
   ]
 
   return (

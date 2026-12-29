@@ -7,63 +7,26 @@ public enum RequestStatus
     Cancelled
 }
 
-public enum RequestEndReason
-{
-    Completed,
-    ManagerCancelled,
-    ClientRejected
-}
-
-public enum OfferMode
-{
-    Combined,
-    Split
-}
-
-public enum OfferPartType
-{
-    Technical,
-    Financial
-}
-
-public enum OfferVersionStatus
+public enum WorkflowStatus
 {
     Draft,
     InReview,
-    Approved,
-    ChangesRequested,
-    NeedsReview
+    InProgress,
+    SentToClient,
+    Archived
+}
+
+public enum RequisitionReviewType
+{
+    InitialReview,
+    ClientChangesReview,
+    RevisedWorkReview
 }
 
 public enum ClientResponseStatus
 {
     Pending,
     Approved,
-    ChangesRequested,
-    DiscountRequested,
     Rejected,
-    Superseded
-}
-
-public enum OfferListStatus
-{
-    ClientRejected,
-    Cancelled,
-    Completed,
-    NeedsFinancialReview,
-    InManagerReview,
-    WaitingForEmployee,
-    ReadyToSend,
-    WaitingForClient,
-    Processing
-}
-
-public static class OfferReviewReasons
-{
-    public const string Initial = "Initial";
-    public const string ClientChanges = "ClientChanges";
-    public const string DiscountRequested = "DiscountRequested";
-    public const string RevisedWork = "RevisedWork";
-    public const string TechnicalChange = "TechnicalChange";
-    public const string FinancialRevision = "FinancialRevision";
+    ChangesRequested
 }

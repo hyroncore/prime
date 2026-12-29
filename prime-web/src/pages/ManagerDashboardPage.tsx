@@ -14,7 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { formatDateShort, getUrgencyMeta } from '@/lib/format'
-import type { OfferListStatus } from '@/lib/types'
+import type { WorkflowStatus } from '@/lib/types'
 import { api } from '@/lib/api'
 import { useAppStore } from '@/store'
 
@@ -27,7 +27,7 @@ type RequestRowProps = {
   title: string
   clientName: string
   clientCompanyName: string
-  status: OfferListStatus
+  status: WorkflowStatus
   date: string
   dateLabel: string
   urgent?: boolean

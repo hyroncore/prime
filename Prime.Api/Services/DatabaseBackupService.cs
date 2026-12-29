@@ -92,16 +92,29 @@ public class DatabaseBackupService
                     r.Title,
                     r.DueDate,
                     r.RequestStatus,
-                    r.OfferMode,
-                    r.EndReason,
-                    r.EndedAt,
-                    r.EndedById,
+                    r.Status,
+                    r.ReviewType,
                     r.ClientNotes,
                     r.CreatedAt,
                     r.ReceivedAt,
                     r.CreatedById,
-                    r.ArchivedAt,
+                    r.ApprovedById,
+                    r.SubmittedById,
+                    r.RevisedById,
+                    r.OutcomeRecordedById,
+                    r.DeclinedById,
                     r.ArchivedById,
+                    r.IsInternallyApproved,
+                    r.InternalApprovedAt,
+                    r.ProcessedAt,
+                    r.RevisedAt,
+                    r.SubmittedAt,
+                    r.OutcomeRecordedAt,
+                    r.DeclinedAt,
+                    r.ArchivedAt,
+                    r.CompletedAt,
+                    r.CancelledAt,
+                    r.RevisionNotes,
                     r.UpdatedAt
                 })
                 .ToListAsync(ct), ct);
@@ -130,64 +143,22 @@ public class DatabaseBackupService
                     a.StoredFileName,
                     a.ContentType,
                     a.SizeBytes,
-                    a.OfferPartVersionId,
-                    a.ClientPartResponseId,
+                    a.ClientResponseRoundId,
                     a.UploadedAt
                 })
                 .ToListAsync(ct), ct);
 
-            tableCounts["OfferParts"] = await BackupTableAsync(writer, "OfferParts", () => _db.OfferParts
-                .Select(part => new
-                {
-                    part.Id,
-                    part.RequisitionId,
-                    part.PartType
-                })
-                .ToListAsync(ct), ct);
-
-            tableCounts["OfferPartVersions"] = await BackupTableAsync(writer, "OfferPartVersions", () => _db.OfferPartVersions
-                .Select(version => new
-                {
-                    version.Id,
-                    version.OfferPartId,
-                    version.VersionNumber,
-                    version.ChangeNote,
-                    version.WorkflowStatus,
-                    version.ReviewReason,
-                    version.SubmittedAt,
-                    version.SubmittedById,
-                    version.SubmittedNotes,
-                    version.ReviewedAt,
-                    version.ReviewedById,
-                    version.ReviewNotes,
-                    version.NeedsReviewAt,
-                    version.CreatedAt,
-                    version.UpdatedAt
-                })
-                .ToListAsync(ct), ct);
-
             tableCounts["ClientResponseRounds"] = await BackupTableAsync(writer, "ClientResponseRounds", () => _db.ClientResponseRounds
-                .Select(round => new
-                {
-                    round.Id,
-                    round.RequisitionId,
-                    round.SubmittedAt,
-                    round.SubmittedById,
-                    round.Notes
-                })
-                .ToListAsync(ct), ct);
-
-            tableCounts["ClientPartResponses"] = await BackupTableAsync(writer, "ClientPartResponses", () => _db.ClientPartResponses
                 .Select(response => new
                 {
                     response.Id,
-                    response.ClientResponseRoundId,
-                    response.OfferPartVersionId,
+                    response.RequisitionId,
                     response.Status,
+                    response.SubmittedAt,
+                    response.SubmittedById,
                     response.ResponseDate,
                     response.Comments,
-                    response.RecordedById,
-                    response.RecordedAt
+                    response.RecordedById
                 })
                 .ToListAsync(ct), ct);
 

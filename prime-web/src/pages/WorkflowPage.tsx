@@ -9,7 +9,6 @@ import { WorkflowActionDialog } from '@/components/workflow/WorkflowActionDialog
 import { WorkflowEmptyState } from '@/components/workflow/WorkflowEmptyState'
 import { WorkflowPagination } from '@/components/workflow/WorkflowPagination'
 import type { WorkflowActionType } from '@/components/workflow/workflowTypes'
-import type { OfferPartType } from '@/lib/types'
 
 export function WorkflowPage() {
   const {
@@ -35,19 +34,11 @@ export function WorkflowPage() {
   const [actionDialog, setActionDialog] = useState<{
     type: WorkflowActionType
     id: number
-    partType: OfferPartType
-    versionId: number
   } | null>(null)
 
   const handleActionConfirm = async (notes: string) => {
     if (!actionDialog) return
-    await review(
-      actionDialog.id,
-      actionDialog.partType,
-      actionDialog.versionId,
-      actionDialog.type,
-      notes,
-    )
+    await review(actionDialog.id, actionDialog.type, notes)
   }
 
   const isFiltered = Object.values(filters).some(
@@ -125,9 +116,7 @@ export function WorkflowPage() {
             <WorkflowTable
               items={items}
               activeTab={activeTab}
-              onAction={(id, partType, versionId, type) =>
-                setActionDialog({ id, partType, versionId, type })
-              }
+              onAction={(id, type) => setActionDialog({ id, type })}
               loading={loading}
             />
           ) : error ? (

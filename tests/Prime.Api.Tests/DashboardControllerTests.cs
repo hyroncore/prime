@@ -85,105 +85,49 @@ public sealed class DashboardControllerTests : IDisposable
     {
         var requests = new[]
         {
-            Req("TP-03-0001", RequestStatus.Active, 2,
-                technicalStatus: OfferVersionStatus.InReview),
-            Req("TP-03-0002", RequestStatus.Active, 2,
-                technicalStatus: OfferVersionStatus.Approved,
-                offerMode: OfferMode.Split),
-            Req("TP-03-0003", RequestStatus.Active, 3,
-                technicalStatus: OfferVersionStatus.InReview),
-            Req("TP-03-0004", RequestStatus.Active, 4),
-            Req("TP-03-0005", RequestStatus.Completed, 2,
-                technicalStatus: OfferVersionStatus.Approved,
-                financialStatus: OfferVersionStatus.Approved,
-                offerMode: OfferMode.Combined,
-                endReason: RequestEndReason.Completed),
-            Req("TP-03-0006", RequestStatus.Cancelled, 3,
-                technicalStatus: OfferVersionStatus.Approved,
-                financialStatus: OfferVersionStatus.Approved,
-                offerMode: OfferMode.Combined,
-                endReason: RequestEndReason.ClientRejected),
-            Req("TP-03-0007", RequestStatus.Cancelled, 2,
-                technicalStatus: OfferVersionStatus.InReview,
-                endReason: RequestEndReason.ManagerCancelled),
-            Req("TP-03-0008", RequestStatus.Cancelled, 2,
-                technicalStatus: OfferVersionStatus.InReview,
-                endReason: RequestEndReason.ManagerCancelled,
-                archivedAt: DateTime.UtcNow.AddDays(-1)),
+            Req("TP-03-0001", WorkflowStatus.InReview, RequestStatus.Active, 2),
+            Req("TP-03-0002", WorkflowStatus.SentToClient, RequestStatus.Active, 2),
+            Req("TP-03-0003", WorkflowStatus.InReview, RequestStatus.Active, 3),
+            Req("TP-03-0004", WorkflowStatus.Draft, RequestStatus.Active, 4),
+            Req("TP-03-0005", WorkflowStatus.SentToClient, RequestStatus.Completed, 2),
+            Req("TP-03-0006", WorkflowStatus.SentToClient, RequestStatus.Completed, 3),
+            Req("TP-03-0007", WorkflowStatus.InReview, RequestStatus.Cancelled, 2),
+            Req("TP-03-0008", WorkflowStatus.Archived, RequestStatus.Cancelled, 2),
         };
         _db.PurchaseRequisitions.AddRange(requests);
         await _db.SaveChangesAsync();
-        await AddResponseAsync(requests[1], OfferPartType.Technical, ClientResponseStatus.Pending);
+        _db.ClientResponseRounds.AddRange(
+            Response(requests[1].Id, ClientResponseStatus.Pending),
+            Response(requests[4].Id, ClientResponseStatus.Approved),
+            Response(requests[5].Id, ClientResponseStatus.Rejected));
+        await _db.SaveChangesAsync();
     }
 
     private PurchaseRequisition Req(
         string identifier,
+        WorkflowStatus workflowStatus,
         RequestStatus requestStatus,
-        int createdById,
-        OfferVersionStatus technicalStatus = OfferVersionStatus.Draft,
-        OfferVersionStatus financialStatus = OfferVersionStatus.Draft,
-        OfferMode? offerMode = null,
-        RequestEndReason? endReason = null,
-        DateTime? archivedAt = null)
+        int createdById) => new()
     {
-        var request = new PurchaseRequisition
-        {
-            Identifier = identifier,
-            ExternalRef = identifier,
-            ClientId = _clientId,
-            SectorCode = "03",
-            Title = identifier,
-            DueDate = DateTime.UtcNow.AddDays(5),
-            RequestStatus = requestStatus.ToString(),
-            OfferMode = offerMode?.ToString(),
-            EndReason = endReason?.ToString(),
-            EndedAt = requestStatus == RequestStatus.Active ? null : DateTime.UtcNow,
-            ArchivedAt = archivedAt,
-            CreatedById = createdById,
-        };
-        request.Parts.Add(BuildPart(OfferPartType.Technical, technicalStatus));
-        request.Parts.Add(BuildPart(OfferPartType.Financial, financialStatus));
-        return request;
-    }
-
-    private static OfferPart BuildPart(OfferPartType type, OfferVersionStatus status) => new()
-    {
-        PartType = type.ToString(),
-        Versions =
-        {
-            new OfferPartVersion
-            {
-                VersionNumber = 1,
-                WorkflowStatus = status.ToString(),
-            },
-        },
+        Identifier = identifier,
+        ExternalRef = identifier,
+        ClientId = _clientId,
+        SectorCode = "03",
+        Title = identifier,
+        DueDate = DateTime.UtcNow.AddDays(5),
+        RequestStatus = requestStatus.ToString(),
+        Status = workflowStatus.ToString(),
+        CreatedById = createdById,
     };
 
-    private async Task AddResponseAsync(
-        PurchaseRequisition requisition,
-        OfferPartType partType,
-        ClientResponseStatus status)
+    private static ClientResponseRound Response(int requisitionId, ClientResponseStatus status) => new()
     {
-        var version = requisition.Parts
-            .Single(part => part.PartType == partType.ToString())
-            .Versions.Single();
-        var round = new ClientResponseRound
-        {
-            RequisitionId = requisition.Id,
-            SubmittedAt = DateTime.UtcNow.AddDays(-1),
-        };
-        _db.ClientResponseRounds.Add(round);
-        await _db.SaveChangesAsync();
-        _db.ClientPartResponses.Add(new ClientPartResponse
-        {
-            ClientResponseRoundId = round.Id,
-            OfferPartVersionId = version.Id,
-            Status = status.ToString(),
-            ResponseDate = status == ClientResponseStatus.Pending ? null : DateTime.UtcNow,
-            RecordedById = status == ClientResponseStatus.Pending ? null : 1,
-        });
-        await _db.SaveChangesAsync();
-    }
+        RequisitionId = requisitionId,
+        Status = status.ToString(),
+        SubmittedAt = DateTime.UtcNow.AddDays(-1),
+        ResponseDate = status == ClientResponseStatus.Pending ? null : DateTime.UtcNow,
+        RecordedById = status == ClientResponseStatus.Pending ? null : 1,
+    };
 
     [Fact]
     public async Task GetStatsSeparatesRequestLifecycleFromWorkflowAndResponses()
@@ -194,13 +138,12 @@ public sealed class DashboardControllerTests : IDisposable
         Assert.Equal(7, response.TotalCount);
         Assert.Equal(3, response.OpenCount);
         Assert.Equal(0, response.NewCount);
-        Assert.Equal(2, response.ReviewCount);
-        Assert.Equal(0, response.ProcessingCount);
-        Assert.Equal(1, response.SubmittedCount);
+        Assert.Equal(3, response.ReviewCount);
+        Assert.Equal(3, response.SubmittedCount);
         Assert.Equal(1, response.ArchivedCount);
         Assert.Equal(1, response.WonCount);
         Assert.Equal(1, response.LostCount);
-        Assert.Equal(3, response.CancelledCount);
+        Assert.Equal(2, response.CancelledCount);
         Assert.Equal(50, response.WinRate);
     }
 
@@ -294,29 +237,33 @@ public sealed class DashboardControllerTests : IDisposable
     public async Task GetUserStatsOnlyListsActionsThatAreReadyForTheEmployee()
     {
         SetCurrentUser(2, UserRoles.User);
-        var draft = Req("TP-03-0010", RequestStatus.Active, 2);
-        var revision = Req("TP-03-0011", RequestStatus.Active, 2,
-            technicalStatus: OfferVersionStatus.ChangesRequested);
-        var approved = Req("TP-03-0012", RequestStatus.Active, 2,
-            technicalStatus: OfferVersionStatus.Approved,
-            financialStatus: OfferVersionStatus.Approved,
-            offerMode: OfferMode.Combined);
-        _db.PurchaseRequisitions.AddRange(draft, revision, approved);
+        var draft = Req("TP-03-0010", WorkflowStatus.Draft, RequestStatus.Active, 2);
+        var revision = Req("TP-03-0011", WorkflowStatus.InProgress, RequestStatus.Active, 2);
+        var approvedResponse = Req("TP-03-0012", WorkflowStatus.SentToClient, RequestStatus.Active, 2);
+        _db.PurchaseRequisitions.AddRange(draft, revision, approvedResponse);
+        await _db.SaveChangesAsync();
+        _db.ClientResponseRounds.Add(Response(approvedResponse.Id, ClientResponseStatus.Approved));
+        _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
+        {
+            RequisitionId = revision.Id,
+            Action = "ReviewChangesRequired",
+            CreatedAt = DateTime.UtcNow,
+        });
         await _db.SaveChangesAsync();
 
         var response = Assert.IsType<UserDashboardStatsDto>(
             Assert.IsType<OkObjectResult>((await _controller.GetUserStats()).Result).Value);
 
         Assert.Equal(
-            new[] { draft.Id, revision.Id, approved.Id }.OrderBy(id => id),
+            new[] { draft.Id, revision.Id, approvedResponse.Id }.OrderBy(id => id),
             response.ActionRequired.Select(request => request.Id).OrderBy(id => id));
         Assert.DoesNotContain(response.ActionRequired, request => request.Id == 2);
         Assert.Contains(response.ActionRequired, request =>
             request.Id == revision.Id &&
-            request.NextAction == "نفّذ ملاحظات المدير أو تعديلات العميل ثم أرسل نسخة جديدة");
+            request.NextAction == "نفّذ ملاحظات المدير ثم أرسل العمل المعدّل للمراجعة");
         Assert.Contains(response.ActionRequired, request =>
-            request.Id == approved.Id &&
-            request.NextAction == "أرسل النسخة المعتمدة إلى العميل");
+            request.Id == approvedResponse.Id &&
+            request.NextAction == "استكمل الإغلاق وأكمل الطلب");
     }
 
     [Fact]

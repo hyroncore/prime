@@ -10,29 +10,25 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { StatusBadge } from '@/components/StatusBadge'
-import {
-  getOfferVersionStatusLabel,
-  getPartTypeLabel,
-  getPendingReviewVersions,
-  getReviewReasonLabel,
-} from '@/lib/format'
+import { WORKFLOW_STATUS_META } from '@/lib/format'
 import { useAppStore } from '@/store'
-import type { OfferPartType, RequisitionDto } from '@/lib/types'
+import type { RequisitionDto } from '@/lib/types'
 import type { TabKey, WorkflowActionType } from './workflowTypes'
 
 interface WorkflowTableProps {
   items: RequisitionDto[]
   activeTab: TabKey
-  onAction: (
-    id: number,
-    partType: OfferPartType,
-    versionId: number,
-    action: WorkflowActionType,
-  ) => void
+  onAction: (id: number, action: WorkflowActionType) => void
   loading: boolean
 }
 
-const headers = ['المعرف', 'الطلب', 'الموظف المسؤول', 'حالة الطلب', 'حالة العرض', 'الإجراءات'] as const
+const headers = ['المعرف', 'الطلب', 'الموظف المسؤول', 'حالة الطلب', 'سير العمل', 'الإجراءات'] as const
+
+const REVIEW_TYPE_LABELS: Record<string, string> = {
+  InitialReview: 'مراجعة أولية',
+  ClientChangesReview: 'مراجعة تغييرات العميل',
+  RevisedWorkReview: 'مراجعة العمل المعدل',
+}
 
 export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowTableProps) {
   const openDrawer = useAppStore((state) => state.openDrawer)
@@ -61,9 +57,7 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
         </TableBody>
       ) : (
         <TableBody>
-          {items.map((request) => {
-            const pendingVersions = getPendingReviewVersions(request)
-            return (
+          {items.map((request) => (
             <TableRow key={request.id}>
               <TableCell>
                 <Button
@@ -83,77 +77,34 @@ export function WorkflowTable({ items, activeTab, onAction, loading }: WorkflowT
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {request.clientName} · {request.clientCompanyName}
                 </p>
+                {request.reviewType && (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {REVIEW_TYPE_LABELS[request.reviewType] ?? request.reviewType}
+                  </p>
+                )}
               </TableCell>
               <TableCell>{request.assignedEmployeeName ?? '—'}</TableCell>
               <TableCell><StatusBadge status={request.requestStatus} /></TableCell>
+              <TableCell>{WORKFLOW_STATUS_META[request.workflowStatus].label}</TableCell>
               <TableCell>
-                <div className="flex flex-col items-start gap-1">
-                  <StatusBadge status={request.listStatus} />
-                  {pendingVersions.map(({ partType, version }) => (
-                    <span key={version.id} className="text-xs text-muted-foreground">
-                      {getPartTypeLabel(partType)} · النسخة {version.versionNumber} ·{' '}
-                      {getOfferVersionStatusLabel(version.workflowStatus)}
-                      {version.reviewReason ? ` · ${getReviewReasonLabel(version.reviewReason)}` : ''}
-                    </span>
-                  ))}
-                </div>
-              </TableCell>
-              <TableCell>
-                {activeTab === 'review' && request.requestStatus === 'Active' && pendingVersions.length > 0 ? (
-                  <div className="flex flex-col gap-2">
-                    {pendingVersions.map(({ partType, version }) => (
-                      <div key={version.id} className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs text-muted-foreground">
-                          {getPartTypeLabel(partType)}
-                        </span>
-                        {version.workflowStatus === 'InReview' && (
-                          <>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => onAction(request.id, partType, version.id, 'approve')}
-                            >
-                              موافقة
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onAction(request.id, partType, version.id, 'changes-required')}
-                            >
-                              طلب تعديلات
-                            </Button>
-                          </>
-                        )}
-                        {version.workflowStatus === 'NeedsReview' && (
-                          <>
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => onAction(request.id, partType, version.id, 'confirm-unchanged')}
-                            >
-                              تأكيد عدم التغيير
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onAction(request.id, partType, version.id, 'changes-required')}
-                            >
-                              طلب تعديلات
-                            </Button>
-                          </>
-                        )}
-                      </div>
-                    ))}
+                {activeTab === 'review' && request.requestStatus === 'Active' ? (
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" size="sm" onClick={() => onAction(request.id, 'approve')}>
+                      موافقة
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" onClick={() => onAction(request.id, 'changes-required')}>
+                      طلب تعديلات
+                    </Button>
+                    <Button type="button" variant="destructive" size="sm" onClick={() => onAction(request.id, 'reject')}>
+                      رفض
+                    </Button>
                   </div>
                 ) : (
                   <span className="text-xs text-muted-foreground">للاطلاع فقط</span>
                 )}
               </TableCell>
             </TableRow>
-            )
-          })}
+          ))}
         </TableBody>
       )}
     </Table>
