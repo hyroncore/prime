@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { CalendarBlankIcon } from '@phosphor-icons/react'
+import {
+  ArrowRightIcon,
+  CalendarBlankIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { ar } from 'date-fns/locale'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Card } from '@/components/ui/card'
 import {
   Form,
   FormControl,
@@ -56,7 +56,15 @@ function RequiredMark() {
 }
 
 const dateFieldClassName =
-  'relative inline-flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background not-dark:bg-clip-padding px-[calc(--spacing(3)-1px)] text-start text-base leading-8.5 text-foreground shadow-xs/5 outline-none transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] not-focus-visible:not-aria-invalid:before:shadow-[0_1px_--theme(--color-black/4%)] focus-visible:border-ring focus-visible:aria-invalid:border-destructive/64 aria-invalid:border-destructive/36 disabled:pointer-events-none disabled:opacity-64 sm:h-8 sm:text-sm sm:leading-7.5 dark:bg-input/32 dark:not-focus-visible:not-aria-invalid:before:shadow-[0_-1px_--theme(--color-white/6%)]'
+  'relative inline-flex h-8.5 w-full min-w-0 cursor-pointer items-center justify-between gap-2 rounded-lg border border-input bg-background not-dark:bg-clip-padding px-[calc(--spacing(3)-1px)] text-start text-base leading-8.5 text-foreground shadow-xs/5 outline-none transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] not-focus-visible:not-aria-invalid:before:shadow-[0_1px_--theme(--color-black/4%)] focus-visible:border-ring focus-visible:aria-invalid:border-destructive/64 aria-invalid:border-destructive/36 disabled:pointer-events-none disabled:opacity-64 sm:h-7.5 sm:text-sm sm:leading-7.5 dark:bg-input/32 dark:not-focus-visible:not-aria-invalid:before:shadow-[0_-1px_--theme(--color-white/6%)]'
+
+const REQUIRED_FIELD_LABELS: [keyof FormValues, string][] = [
+  ['clientId', 'العميل'],
+  ['sectorCode', 'القسم'],
+  ['title', 'عنوان الطلب'],
+  ['externalRef', 'المرجع الخارجي'],
+  ['dueDate', 'تاريخ الاستحقاق'],
+]
 
 export function NewRequisitionPage() {
   const navigate = useNavigate()
@@ -116,6 +124,11 @@ export function NewRequisitionPage() {
     shouldFocusError: true,
   })
 
+  const { errors, isSubmitted } = form.formState
+  const missingFieldLabels = isSubmitted
+    ? REQUIRED_FIELD_LABELS.filter(([name]) => Boolean(errors[name])).map(([, label]) => label)
+    : []
+
   const onSubmit = async (values: FormValues) => {
     setSubmitting(true)
     setServerError(null)
@@ -159,27 +172,33 @@ export function NewRequisitionPage() {
   }
 
   return (
-    <div dir="rtl" className="mx-auto w-full max-w-4xl space-y-6">
-      <header className="space-y-3">
-        <Button
-          type="button"
-          variant="ghost"
-          onClick={() => navigate('/requisitions')}
-          className="min-h-11 px-2"
-        >
-          العودة إلى الطلبات
-        </Button>
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">طلب شراء جديد</h1>
-          <p className="mt-0.5 text-sm text-muted-foreground">
+    <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-6">
+      <header className="space-y-4">
+        <nav aria-label="مسار التنقل" className="flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
+          <Link
+            to="/requisitions"
+            className="inline-flex items-center gap-1 rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+          >
+            <ArrowRightIcon aria-hidden="true" className="size-4" />
+            الطلبات
+          </Link>
+          <span aria-hidden="true" className="text-muted-foreground/60">/</span>
+          <span aria-current="page" className="text-foreground">طلب شراء جديد</span>
+        </nav>
+        <div className="min-w-0 space-y-2">
+          <h1 className="text-2xl font-semibold text-foreground">طلب شراء جديد</h1>
+          <p className="text-sm leading-relaxed text-muted-foreground">
             سيُولّد المعرف تلقائياً بصيغة S-[القسم]-[تسلسل] مثل: S-10-00001
           </p>
         </div>
       </header>
 
       {optionsError && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/5 p-4">
-          <p className="text-sm text-destructive">{optionsError}</p>
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+        >
+          <span className="min-w-0 break-words">{optionsError}</span>
           <Button
             type="button"
             variant="outline"
@@ -200,122 +219,200 @@ export function NewRequisitionPage() {
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
           aria-busy={submitting}
-          className="space-y-6"
+          className="min-w-0"
         >
-          <section aria-labelledby="requisition-participants-heading">
-            <Card>
-              <CardHeader>
-                <CardTitle id="requisition-participants-heading" className="text-base font-bold">
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+            <aside
+              className="min-w-0 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1"
+              aria-labelledby="save-panel-heading"
+            >
+              <Card className="min-w-0">
+                <div className="space-y-4 p-5 sm:p-6">
+                  <h2 id="save-panel-heading" className="text-base font-semibold text-foreground">
+                    حفظ الطلب
+                  </h2>
+
+                  {serverError && (
+                    <p
+                      role="alert"
+                      className="break-words rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    >
+                      {serverError}
+                    </p>
+                  )}
+
+                  {missingFieldLabels.length > 0 && (
+                    <div
+                      role="alert"
+                      className="space-y-1.5 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-destructive"
+                    >
+                      <p className="text-sm font-medium">الحقول المطلوبة ناقصة</p>
+                      <ul className="list-inside list-disc space-y-0.5 text-xs">
+                        {missingFieldLabels.map((label) => (
+                          <li key={label}>{label}</li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  <div className="space-y-2">
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      disabled={submitting}
+                      loading={submitting}
+                    >
+                      حفظ الطلب
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => navigate('/requisitions')}
+                      disabled={submitting}
+                      className="w-full"
+                    >
+                      إلغاء
+                    </Button>
+                  </div>
+
+                  <p className="border-t pt-4 text-sm leading-relaxed text-muted-foreground">
+                    يُحفظ الطلب كمسودة، ثم يمكنك إرساله للمراجعة من صفحة الطلب.
+                  </p>
+                </div>
+              </Card>
+            </aside>
+
+            <main className="min-w-0 space-y-8 lg:col-start-1 lg:row-start-1">
+              <section aria-labelledby="requisition-participants-heading" className="min-w-0 space-y-4">
+                <h2 id="requisition-participants-heading" className="text-base font-semibold text-foreground">
                   الجهة والقسم
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="grid grid-cols-1 items-start gap-6 border-t pt-5 sm:grid-cols-2">
-                <FormField
-                  control={form.control}
-                  name="clientId"
-                  rules={{ required: 'يرجى اختيار العميل' }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        العميل<RequiredMark />
-                      </FormLabel>
-                      {activeClients.length === 0 ? (
-                        <div className="space-y-2">
-                          <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
-                            لا يوجد عملاء نشطون — أضف عميلاً من صفحة العملاء أولاً.
-                          </p>
-                          <Button
-                            type="button"
-                            variant="link"
-                            onClick={() => navigate('/clients')}
-                            className="min-h-11 px-0"
+                </h2>
+                <div className="grid grid-cols-1 items-start gap-x-10 gap-y-6 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="clientId"
+                    rules={{ required: 'يرجى اختيار العميل' }}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
+                          العميل<RequiredMark />
+                        </FormLabel>
+                        {activeClients.length === 0 ? (
+                          <div className="space-y-2">
+                            <p className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+                              لا يوجد عملاء نشطون — أضف عميلاً من صفحة العملاء أولاً.
+                            </p>
+                            <Button
+                              type="button"
+                              variant="link"
+                              onClick={() => navigate('/clients')}
+                              className="min-h-11 px-0"
+                            >
+                              الانتقال إلى صفحة العملاء
+                            </Button>
+                          </div>
+                        ) : (
+                          <Select
+                            value={field.value}
+                            onValueChange={field.onChange}
+                            itemToStringLabel={(value) => {
+                              const client = activeClients.find((item) => String(item.id) === String(value))
+                              return client
+                                ? `${client.name} — ${client.companyName}`
+                                : String(value ?? '')
+                            }}
                           >
-                            الانتقال إلى صفحة العملاء
-                          </Button>
-                        </div>
-                      ) : (
+                            <FormControl>
+                              <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
+                                <SelectValue placeholder="اختر العميل" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectPopup>
+                              {activeClients.map((client) => (
+                                <SelectItem key={client.id} value={String(client.id)}>
+                                  {client.name} — {client.companyName}
+                                </SelectItem>
+                              ))}
+                            </SelectPopup>
+                          </Select>
+                        )}
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  <FormField
+                    control={form.control}
+                    name="sectorCode"
+                    rules={{ required: 'يرجى اختيار القسم' }}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
+                          القسم<RequiredMark />
+                        </FormLabel>
                         <Select
                           value={field.value}
                           onValueChange={field.onChange}
                           itemToStringLabel={(value) => {
-                            const client = activeClients.find((item) => String(item.id) === String(value))
-                            return client
-                              ? `${client.name} — ${client.companyName}`
+                            const sector = sectors.find((item) => item.code === String(value))
+                            return sector
+                              ? `${sector.code} - ${sector.nameArabic}`
                               : String(value ?? '')
                           }}
                         >
                           <FormControl>
                             <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
-                              <SelectValue placeholder="اختر العميل" />
+                              <SelectValue placeholder="اختر القسم" />
                             </SelectTrigger>
                           </FormControl>
                           <SelectPopup>
-                            {activeClients.map((client) => (
-                              <SelectItem key={client.id} value={String(client.id)}>
-                                {client.name} — {client.companyName}
+                            {sectors.map((sector) => (
+                              <SelectItem key={sector.code} value={sector.code}>
+                                {sector.code} - {sector.nameArabic}
                               </SelectItem>
                             ))}
                           </SelectPopup>
                         </Select>
-                      )}
-                      <FormDescription>
-                        لا يظهر في القائمة إلا العملاء النشطون
-                      </FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                        <FormDescription>يدخل في تكوين معرف الطلب.</FormDescription>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </section>
 
-                <FormField
-                  control={form.control}
-                  name="sectorCode"
-                  rules={{ required: 'يرجى اختيار القسم' }}
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>
-                        القسم<RequiredMark />
-                      </FormLabel>
-                      <Select
-                        value={field.value}
-                        onValueChange={field.onChange}
-                        itemToStringLabel={(value) => {
-                          const sector = sectors.find((item) => item.code === String(value))
-                          return sector
-                            ? `${sector.code} - ${sector.nameArabic}`
-                            : String(value ?? '')
-                        }}
-                      >
-                        <FormControl>
-                          <SelectTrigger ref={field.ref} onBlur={field.onBlur}>
-                            <SelectValue placeholder="اختر القسم" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectPopup>
-                          {sectors.map((sector) => (
-                            <SelectItem key={sector.code} value={sector.code}>
-                              {sector.code} - {sector.nameArabic}
-                            </SelectItem>
-                          ))}
-                        </SelectPopup>
-                      </Select>
-                      <FormDescription>القسم المختص بالطلب (يدخل في تكوين المعرف)</FormDescription>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          </section>
-
-          <section aria-labelledby="requisition-details-heading">
-            <Card>
-              <CardHeader>
-                <CardTitle id="requisition-details-heading" className="text-base font-bold">
+              <section
+                aria-labelledby="requisition-details-heading"
+                className="min-w-0 space-y-4 border-t pt-6"
+              >
+                <h2 id="requisition-details-heading" className="text-base font-semibold text-foreground">
                   تفاصيل الطلب
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6 border-t pt-5">
-                <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
+                </h2>
+                <div className="grid grid-cols-1 items-start gap-x-10 gap-y-6 sm:grid-cols-2">
+                  <FormField
+                    control={form.control}
+                    name="title"
+                    rules={{
+                      required: 'يرجى إدخال عنوان الطلب',
+                      validate: (value) =>
+                        Boolean(value.trim()) || 'يرجى إدخال عنوان الطلب',
+                    }}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
+                          عنوان الطلب<RequiredMark />
+                        </FormLabel>
+                        <FormControl>
+                          <Input
+                            {...field}
+                            placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
                   <FormField
                     control={form.control}
                     name="externalRef"
@@ -326,7 +423,7 @@ export function NewRequisitionPage() {
                     }}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
                           المرجع الخارجي<RequiredMark />
                         </FormLabel>
                         <FormControl>
@@ -337,7 +434,6 @@ export function NewRequisitionPage() {
                             className="text-start"
                           />
                         </FormControl>
-                        <FormDescription>الرقم المرجعي الصادر من جهة العميل</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -348,7 +444,9 @@ export function NewRequisitionPage() {
                     name="receivedAt"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>تاريخ استلام الطلب</FormLabel>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
+                          تاريخ استلام الطلب
+                        </FormLabel>
                         <Popover>
                           <PopoverTrigger asChild>
                             <FormControl>
@@ -359,11 +457,11 @@ export function NewRequisitionPage() {
                                 onBlur={field.onBlur}
                                 className={cn(
                                   dateFieldClassName,
-                                  !field.value && 'text-muted-foreground/72'
+                                  !field.value && 'text-muted-foreground/72',
                                 )}
                               >
                                 <span dir="ltr" className="text-start tabular-nums">
-                                  {toDateKey(field.value)}
+                                  {field.value ? toDateKey(field.value) : 'اختر التاريخ'}
                                 </span>
                                 <CalendarBlankIcon
                                   className="size-4 shrink-0 opacity-80"
@@ -381,23 +479,18 @@ export function NewRequisitionPage() {
                             />
                           </PopoverContent>
                         </Popover>
-                        <FormDescription>
-                          تاريخ وصول الطلب من العميل (يمكن أن يكون سابقاً)
-                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
                   />
-                </div>
 
-                <div className="grid grid-cols-1 items-start gap-6 sm:grid-cols-2">
                   <FormField
                     control={form.control}
                     name="dueDate"
                     rules={{ required: 'يرجى تحديد تاريخ الاستحقاق' }}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
                           تاريخ الاستحقاق<RequiredMark />
                         </FormLabel>
                         <Popover>
@@ -410,7 +503,7 @@ export function NewRequisitionPage() {
                                 onBlur={field.onBlur}
                                 className={cn(
                                   dateFieldClassName,
-                                  !field.value && 'text-muted-foreground/72'
+                                  !field.value && 'text-muted-foreground/72',
                                 )}
                               >
                                 {field.value ? (
@@ -436,7 +529,6 @@ export function NewRequisitionPage() {
                             />
                           </PopoverContent>
                         </Popover>
-                        <FormDescription>آخر موعد لتقديم العرض</FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -444,73 +536,40 @@ export function NewRequisitionPage() {
 
                   <FormField
                     control={form.control}
-                    name="title"
-                    rules={{
-                      required: 'يرجى إدخال عنوان الطلب',
-                      validate: (value) =>
-                        Boolean(value.trim()) || 'يرجى إدخال عنوان الطلب',
-                    }}
+                    name="clientNotes"
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          عنوان الطلب<RequiredMark />
+                      <FormItem className="sm:col-span-2">
+                        <FormLabel className="text-sm font-normal text-muted-foreground">
+                          ملاحظات العميل
                         </FormLabel>
                         <FormControl>
-                          <Input
+                          <Textarea
                             {...field}
-                            placeholder="وصف مختصر للطلب، مثال: توريد قطع غيار مضخات الأسمنت"
+                            placeholder="أي تفاصيل إضافية وردت من العميل (اختياري)"
+                            rows={4}
                           />
                         </FormControl>
-                        <FormMessage />
                       </FormItem>
                     )}
                   />
                 </div>
+              </section>
 
-                <FormField
-                  control={form.control}
-                  name="clientNotes"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>ملاحظات العميل</FormLabel>
-                      <FormControl>
-                        <Textarea
-                          {...field}
-                          placeholder="أي تفاصيل إضافية وردت من العميل (اختياري)"
-                          rows={4}
-                        />
-                      </FormControl>
-                      <FormDescription>اختياري — تظهر في تفاصيل الطلب وسجل التدقيق</FormDescription>
-                    </FormItem>
-                  )}
-                />
-              </CardContent>
-            </Card>
-          </section>
-
-          <section aria-labelledby="requisition-attachments-heading">
-            <Card>
-              <CardHeader>
-                <CardTitle id="requisition-attachments-heading" className="text-base font-bold">
-                  المرفقات
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 border-t pt-5">
-                <div
-                  {...dropzone.handlers}
-                  className={`rounded-lg border-2 border-dashed p-5 text-center transition-colors ${
-                    dropzone.isDragOver
-                      ? 'border-primary bg-primary/5'
-                      : 'border-border bg-muted/30'
-                  }`}
-                >
+              <section
+                aria-labelledby="requisition-attachments-heading"
+                className="min-w-0 space-y-4 border-t pt-6"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id="requisition-attachments-heading" className="text-base font-semibold text-foreground">
+                    المرفقات
+                  </h2>
                   <Input
                     ref={fileInputRef}
                     type="file"
                     multiple
                     hidden
                     className="hidden"
-                    aria-label="اختيار مرفقات الطلب"
+                    aria-label="اختيار ملفات لإرفاقها بالطلب"
                     onChange={(event) => {
                       const files = Array.from(event.target.files ?? [])
                       event.target.value = ''
@@ -522,89 +581,72 @@ export function NewRequisitionPage() {
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={submitting}
-                    className="min-h-11"
                   >
+                    <PlusIcon aria-hidden="true" />
                     إضافة ملفات
                   </Button>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    اسحب الملفات وأفلتها هنا أو اختر من جهازك
+                </div>
+
+                <div
+                  {...dropzone.handlers}
+                  aria-busy={submitting || undefined}
+                  className={`min-w-0 rounded-xl border border-dashed p-4 transition-colors ${
+                    dropzone.isDragOver ? 'border-primary bg-primary/5' : 'border-border'
+                  }`}
+                >
+                  <p className="text-sm text-muted-foreground">
+                    اسحب الملفات وأفلتها هنا أو استخدم زر «إضافة ملفات».
                   </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
+
+                  {fileErrors.length > 0 && (
+                    <ul role="alert" className="mt-4 space-y-2">
+                      {fileErrors.map((error, index) => (
+                        <li
+                          key={index}
+                          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                        >
+                          {error}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  {pendingFiles.length > 0 && (
+                    <ul aria-label="الملفات المختارة" className="mt-4 divide-y divide-border">
+                      {pendingFiles.map((file, index) => (
+                        <li
+                          key={`${file.name}-${file.size}-${index}`}
+                          className="flex min-w-0 flex-wrap items-center gap-2 py-3"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <p dir="ltr" className="truncate text-start text-sm font-medium text-foreground">
+                              {file.name}
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">
+                              {formatBytes(file.size)}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            onClick={() => removeFile(index)}
+                            disabled={submitting}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            <TrashIcon aria-hidden="true" />
+                            إزالة
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
+                  <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
                     PDF وWord وExcel وDWG وZIP وغيرها — الحد الأقصى 10 م.ب للملف الواحد
                   </p>
                 </div>
-
-                {pendingFiles.length > 0 && (
-                  <ul aria-label="الملفات المختارة" className="divide-y divide-border">
-                    {pendingFiles.map((file, index) => (
-                      <li
-                        key={`${file.name}-${file.size}-${index}`}
-                        className="flex items-center justify-between gap-3 py-2.5"
-                      >
-                        <div className="min-w-0">
-                          <p dir="ltr" className="truncate text-sm font-medium text-start">
-                            {file.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {formatBytes(file.size)}
-                          </p>
-                        </div>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => removeFile(index)}
-                          disabled={submitting}
-                          className="min-h-11 shrink-0 text-destructive hover:text-destructive"
-                        >
-                          إزالة
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-
-                {fileErrors.length > 0 && (
-                  <ul role="alert" className="space-y-2">
-                    {fileErrors.map((error, index) => (
-                      <li
-                        key={index}
-                        className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                      >
-                        {error}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
-          </section>
-
-          {serverError && (
-            <p
-              role="alert"
-              className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-3 text-sm text-destructive"
-            >
-              {serverError}
-            </p>
-          )}
-
-          <div className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center">
-            <Button
-              type="submit"
-              disabled={submitting}
-              className="min-h-11 w-full sm:w-auto sm:min-w-40"
-            >
-              {submitting ? 'جارٍ حفظ الطلب...' : 'حفظ الطلب'}
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => navigate('/requisitions')}
-              disabled={submitting}
-              className="min-h-11 w-full sm:w-auto"
-            >
-              إلغاء
-            </Button>
+              </section>
+            </main>
           </div>
         </form>
       </Form>
