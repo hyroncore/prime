@@ -30,7 +30,7 @@ import { useAppStore } from '@/store'
 type NavItem = {
   to: string
   label: string
-  icon: ComponentType<{ className?: string }>
+  icon: ComponentType<{ className?: string; 'aria-hidden'?: boolean | 'true' | 'false' }>
 }
 
 const USER_SECTIONS: NavItem[] = [
@@ -53,7 +53,9 @@ const ADMIN_SECTIONS: NavItem[] = [
 ]
 
 function isItemActive(pathname: string, to: string): boolean {
-  if (to === '/requisitions') return pathname.startsWith('/requisitions')
+  if (to === '/requisitions') {
+    return pathname === '/requisitions' || pathname.startsWith('/requisitions/')
+  }
   return pathname === to || pathname.startsWith(`${to}/`)
 }
 
@@ -75,7 +77,7 @@ function SidebarCollapseButton() {
           ) : (
             <CaretRightIcon className="size-4" aria-hidden="true" />
           )}
-          <span>{label}</span>
+          <span className="group-data-[collapsible=icon]:hidden">{label}</span>
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>
@@ -115,10 +117,11 @@ export function Sidebar() {
                 <SidebarMenuItem key={section.to}>
                   <SidebarMenuButton
                     isActive={isItemActive(pathname, section.to)}
+                    aria-current={isItemActive(pathname, section.to) ? 'page' : undefined}
                     render={<NavLink to={section.to} />}
                     tooltip={{ children: section.label, side: 'left' }}
                   >
-                    <Icon className="size-4" />
+                    <Icon className="size-4" aria-hidden="true" />
                     <span>{section.label}</span>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
