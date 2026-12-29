@@ -445,7 +445,7 @@ export function RequisitionsPage() {
               id="requisition-search"
               type="search"
               aria-label="البحث"
-              placeholder="البحث: الرقم أو المرجع أو الموضوع أو العميل أو الجهة"
+              placeholder="ابحث بالرقم أو المرجع أو الموضوع أو العميل أو الجهة"
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
             />
@@ -635,7 +635,7 @@ export function RequisitionsPage() {
                           className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground"
                           title={row.clientCompanyName}
                         >
-                          الجهة: {row.clientCompanyName}
+                          {row.clientCompanyName}
                         </p>
                       </div>
                     </TableCell>
@@ -689,7 +689,7 @@ export function RequisitionsPage() {
                     className="line-clamp-2 break-words text-xs leading-5 text-muted-foreground"
                     title={row.clientCompanyName}
                   >
-                    الجهة: {row.clientCompanyName}
+                   {row.clientCompanyName}
                   </p>
                 </div>
                 <p
