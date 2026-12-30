@@ -445,7 +445,7 @@ export function RequisitionsPage() {
               id="requisition-search"
               type="search"
               aria-label="البحث"
-              placeholder="ابحث بالرقم أو المرجع أو الموضوع أو العميل أو الجهة"
+              placeholder="ابحث بالرقم أو رقم العرض أو المرجع أو الموضوع أو العميل أو الجهة"
               value={filters.search}
               onChange={(event) => setFilter({ search: event.target.value })}
             />

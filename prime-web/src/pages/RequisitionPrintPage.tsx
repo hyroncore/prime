@@ -3,8 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { api } from '@/lib/api'
-import { formatDate, formatDateTime } from '@/lib/format'
-import type { RequisitionDto } from '@/lib/types'
+import { formatDate, formatDateTime, formatOfferReference, OFFER_PART_META } from '@/lib/format'
+import type { OfferPartType, RequisitionDto } from '@/lib/types'
 
 export function RequisitionPrintPage() {
   const { id } = useParams<{ id: string }>()
@@ -62,6 +62,26 @@ export function RequisitionPrintPage() {
     { label: 'تاريخ الاستحقاق', value: formatDate(requisition.dueDate) },
     { label: 'تاريخ الإنشاء', value: formatDate(requisition.createdAt) },
   ]
+
+  const latestOfferByPart = new Map<OfferPartType, string>()
+  const roundsOldestFirst = [...(requisition.clientResponses ?? [])].sort(
+    (first, second) =>
+      Date.parse(first.submittedAt) - Date.parse(second.submittedAt) || first.id - second.id,
+  )
+  for (const round of roundsOldestFirst) {
+    for (const response of round.responses ?? []) {
+      const reference = formatOfferReference(response.offerNumber, response.offerRevision)
+      if (reference) latestOfferByPart.set(response.partType, reference)
+    }
+  }
+  const offerReferences = (['Technical', 'Financial'] as const)
+    .map((partType) => {
+      const reference = latestOfferByPart.get(partType)
+      return reference
+        ? { label: OFFER_PART_META[partType].label, reference }
+        : null
+    })
+    .filter((item): item is { label: string; reference: string } => item !== null)
 
   return (
     <div
@@ -125,6 +145,25 @@ export function RequisitionPrintPage() {
             <p className="mt-0.5 text-[11px] leading-relaxed text-black">
               {requisition.clientNotes}
             </p>
+          </div>
+        )}
+
+        {offerReferences.length > 0 && (
+          <div className="border-e border-b border-black/50 px-3 py-2">
+            <p className="text-[10px] text-black">أرقام العروض</p>
+            <ul className="mt-1 space-y-1">
+              {offerReferences.map((item) => (
+                <li
+                  key={item.label}
+                  className="flex flex-wrap items-baseline gap-2 text-[11px] text-black"
+                >
+                  <span>{item.label}:</span>
+                  <span dir="ltr" className="tabular-nums">
+                    {item.reference}
+                  </span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </div>

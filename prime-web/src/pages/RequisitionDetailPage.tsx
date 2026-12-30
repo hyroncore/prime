@@ -50,6 +50,7 @@ import {
   formatBytes,
   formatDate,
   formatDateTime,
+  formatOfferReference,
   getWorkflowStatusLabel,
   OFFER_PART_META,
   OFFER_TYPE_META,
@@ -81,6 +82,11 @@ type DetailTab = 'request' | 'offers'
 interface FailedAttachment {
   file: File
   error: string
+}
+
+interface PartSendEntry {
+  round: ClientResponseRoundDto
+  response: ClientPartResponseDto
 }
 
 function sortRoundsNewestFirst(rounds: ClientResponseRoundDto[]): ClientResponseRoundDto[] {
@@ -659,6 +665,26 @@ export function RequisitionDetailPage() {
   const isManagerReviewer = role === 'Manager' && (isResponsibleManager || isOwner)
   const clientResponseRounds = detail.clientResponses ?? []
   const sortedResponseRounds = sortRoundsNewestFirst(clientResponseRounds)
+  const partSends: Record<OfferPartType, PartSendEntry[]> = {
+    Technical: [],
+    Financial: [],
+  }
+  for (const round of sortedResponseRounds) {
+    for (const partResponse of round.responses ?? []) {
+      if (partResponse.partType === 'Technical' || partResponse.partType === 'Financial') {
+        partSends[partResponse.partType].push({ round, response: partResponse })
+      }
+    }
+  }
+  const legacyResponseRounds = sortedResponseRounds.filter(
+    (round) => (round.responses ?? []).length === 0,
+  )
+  const roundLevelAttachmentRounds = sortedResponseRounds
+    .map((round) => ({
+      round,
+      attachments: round.attachments.filter((attachment) => !attachment.partType),
+    }))
+    .filter((item) => item.attachments.length > 0)
   const auditLogs = detail.auditLogs ?? []
   const requisitionAttachments = (detail.attachments ?? []).filter(
     (attachment) => attachment.clientResponseRoundId == null,
@@ -842,7 +868,7 @@ export function RequisitionDetailPage() {
 
   const handleRecordClientResponse = async () => {
     if (!pendingRound) {
-      setStatusError('لا توجد جولة رد عميل معلقة لتسجيل الرد.')
+      setStatusError('لا يوجد إرسال معلق بانتظار رد العميل.')
       return
     }
     if (!responseDate.date.trim() || !responseDate.time.trim()) {
@@ -884,6 +910,91 @@ export function RequisitionDetailPage() {
     } finally {
       setBusyAction(null)
     }
+  }
+
+  const renderPartSend = (entry: PartSendEntry, isEarlier = false) => {
+    const { round, response } = entry
+    const partAttachments = round.attachments.filter(
+      (attachment) => attachment.partType === response.partType,
+    )
+    const offerReference = formatOfferReference(response.offerNumber, response.offerRevision)
+    return (
+      <article
+        key={`${round.id}-${response.partType}`}
+        className="min-w-0 space-y-2 rounded-xl border border-border p-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {offerReference && (
+              <span
+                dir="ltr"
+                className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-foreground"
+              >
+                {offerReference}
+              </span>
+            )}
+            {isEarlier && (
+              <span className="text-xs text-muted-foreground">إرسال سابق</span>
+            )}
+          </div>
+          <StatusBadge status={response.status} />
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+          <time className="tabular-nums" dateTime={round.submittedAt}>
+            أُرسل {formatDateTime(round.submittedAt)}
+          </time>
+          {round.submittedByName && (
+            <span>سُجّل الإرسال بواسطة {round.submittedByName}</span>
+          )}
+        </div>
+        {response.submissionNotes && (
+          <div className="space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">ملاحظات الإرسال</p>
+            <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+              {response.submissionNotes}
+            </p>
+          </div>
+        )}
+        {response.responseDate && (
+          <p className="text-xs text-muted-foreground tabular-nums">
+            تاريخ الرد: {formatDateTime(response.responseDate)}
+          </p>
+        )}
+        {response.comments && (
+          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+            {response.comments}
+          </p>
+        )}
+        {response.recordedByName && (
+          <p className="text-xs text-muted-foreground">
+            سُجل يدوياً بواسطة {response.recordedByName}
+          </p>
+        )}
+        {partAttachments.length > 0 && (
+          <ul className="min-w-0 space-y-2 border-t pt-2">
+            {partAttachments.map((attachment) => (
+              <li
+                key={attachment.id}
+                className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
+              >
+                <button
+                  type="button"
+                  dir="ltr"
+                  onClick={() => void handleAttachmentDownload(attachment)}
+                  disabled={downloadingAttachmentId !== null}
+                  className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
+                >
+                  {attachment.fileName}
+                </button>
+                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                  {formatBytes(attachment.sizeBytes)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </article>
+    )
   }
 
   return (
@@ -1649,6 +1760,14 @@ export function RequisitionDetailPage() {
                           {log.actorDisplayName && (
                             <p className="mt-1 text-xs text-muted-foreground">بواسطة {log.actorDisplayName}</p>
                           )}
+                          {log.offerReference && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              رقم العرض:{' '}
+                              <span dir="ltr" className="font-medium tabular-nums text-foreground">
+                                {log.offerReference}
+                              </span>
+                            </p>
+                          )}
                           {log.notes && (
                             <p className="mt-1 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                               {log.notes}
@@ -1713,7 +1832,7 @@ export function RequisitionDetailPage() {
                     </EmptyMedia>
                     <EmptyTitle>لم يتم إرسال العرض بعد</EmptyTitle>
                     <EmptyDescription>
-                      بعد تسجيل الإرسال إلى العميل ستظهر هنا جولات العرض وردود العميل لكل جزء.
+                      بعد تسجيل الإرسال إلى العميل ستظهر هنا العروض وردود العميل لكل جزء.
                     </EmptyDescription>
                   </EmptyHeader>
                 </Empty>
@@ -1729,183 +1848,153 @@ export function RequisitionDetailPage() {
                     سجل العروض وردود العميل
                   </h2>
 
-                  {responseAttachmentRoundId === null && responseFiles.length > 0 && responseAttachmentError && (
-                    <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
-                      {responseAttachmentError}
-                    </p>
+                  {canSubmitAsOwner && responseFiles.length > 0 && responseAttachmentError && (
+                    <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                      <p className="text-sm text-destructive">
+                        تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
+                      </p>
+                      <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
+                      <ul className="space-y-0.5 text-xs text-destructive">
+                        {responseFiles.map((file, index) => (
+                          <li key={`${file.name}-${file.size}-${index}`} dir="ltr" className="truncate text-start">
+                            {file.name}
+                          </li>
+                        ))}
+                      </ul>
+                      {responseAttachmentRoundId !== null && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          onClick={() => void retryResponseAttachments(responseAttachmentRoundId)}
+                          disabled={busy}
+                          loading={busyAction === 'retry-response-attachments'}
+                        >
+                          إعادة رفع المرفقات ({responseFiles.length})
+                        </Button>
+                      )}
+                    </div>
                   )}
 
-                  <div className="min-w-0 space-y-5">
-                    {sortedResponseRounds.map((response, index) => {
-                      const responses = response.responses ?? []
-                      const roundAttachments = response.attachments.filter(
-                        (attachment) => !attachment.partType,
-                      )
-                      const roundNumber = clientResponseRounds.length - index
+                  <div className="min-w-0 space-y-6">
+                    {(['Technical', 'Financial'] as OfferPartType[]).map((partType) => {
+                      const sends = partSends[partType]
+                      if (sends.length === 0) return null
+                      const current = sends[0]
+                      const earlier = sends.slice(1)
                       return (
-                        <article key={response.id} className={index > 0 ? 'border-t pt-5' : undefined}>
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <h3 className="text-sm font-semibold text-foreground">
-                                الجولة {roundNumber}
-                              </h3>
-                              <StatusBadge status={response.status} />
-                            </div>
-                            <time
-                              className="text-xs text-muted-foreground tabular-nums"
-                              dateTime={response.submittedAt}
-                            >
-                              أُرسل {formatDateTime(response.submittedAt)}
-                            </time>
-                          </div>
-                          {response.submittedByName && (
-                            <p className="mt-1 text-xs text-muted-foreground">
-                              سُجّل الإرسال بواسطة {response.submittedByName}
-                            </p>
+                        <section
+                          key={partType}
+                          aria-labelledby={`${partType}-offers-heading`}
+                          className="min-w-0 space-y-3"
+                        >
+                          <h3
+                            id={`${partType}-offers-heading`}
+                            className="text-sm font-semibold text-foreground"
+                          >
+                            {OFFER_PART_META[partType].label}
+                          </h3>
+                          {renderPartSend(current)}
+                          {earlier.length > 0 && (
+                            <details className="group rounded-xl border border-border bg-muted/10">
+                              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground outline-none marker:hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
+                                <span>الإرسالات السابقة ({earlier.length})</span>
+                                <CaretDownIcon
+                                  aria-hidden="true"
+                                  className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                                />
+                              </summary>
+                              <div className="min-w-0 space-y-3 border-t p-4">
+                                {earlier.map((entry) => renderPartSend(entry, true))}
+                              </div>
+                            </details>
                           )}
+                        </section>
+                      )
+                    })}
 
-                          {responses.length > 0 ? (
-                            <div className="mt-3 grid min-w-0 grid-cols-1 gap-3">
-                              {responses.map((partResponse) => {
-                                const partAttachments = response.attachments.filter(
-                                  (attachment) => attachment.partType === partResponse.partType,
-                                )
-                                return (
-                                  <div
-                                    key={partResponse.id}
-                                    className="min-w-0 space-y-2 rounded-xl border border-border p-4"
-                                  >
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
-                                      <h4 className="text-sm font-semibold text-foreground">
-                                        {OFFER_PART_META[partResponse.partType].label}
-                                      </h4>
-                                      <StatusBadge status={partResponse.status} />
-                                    </div>
-                                    {partResponse.submissionNotes && (
-                                      <div className="space-y-1">
-                                        <p className="text-xs font-medium text-muted-foreground">
-                                          ملاحظات الإرسال
-                                        </p>
-                                        <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
-                                          {partResponse.submissionNotes}
-                                        </p>
-                                      </div>
-                                    )}
-                                    {partResponse.responseDate && (
-                                      <p className="text-xs text-muted-foreground tabular-nums">
-                                        تاريخ الرد: {formatDateTime(partResponse.responseDate)}
-                                      </p>
-                                    )}
-                                    {partResponse.comments && (
-                                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
-                                        {partResponse.comments}
-                                      </p>
-                                    )}
-                                    {partResponse.recordedByName && (
-                                      <p className="text-xs text-muted-foreground">
-                                        سُجل يدوياً بواسطة {partResponse.recordedByName}
-                                      </p>
-                                    )}
-                                    {partAttachments.length > 0 && (
-                                      <ul className="min-w-0 space-y-2 border-t pt-2">
-                                        {partAttachments.map((attachment) => (
-                                          <li
-                                            key={attachment.id}
-                                            className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
-                                          >
-                                            <button
-                                              type="button"
-                                              dir="ltr"
-                                              onClick={() => void handleAttachmentDownload(attachment)}
-                                              disabled={downloadingAttachmentId !== null}
-                                              className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
-                                            >
-                                              {attachment.fileName}
-                                            </button>
-                                            <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                              {formatBytes(attachment.sizeBytes)}
-                                            </span>
-                                          </li>
-                                        ))}
-                                      </ul>
-                                    )}
-                                  </div>
-                                )
-                              })}
-                            </div>
-                          ) : (
-                            <>
+                    {legacyResponseRounds.length > 0 && (
+                      <section aria-labelledby="legacy-responses-heading" className="min-w-0 space-y-3">
+                        <h3 id="legacy-responses-heading" className="text-sm font-semibold text-foreground">
+                          سجل الإرسال السابق
+                        </h3>
+                        <div className="min-w-0 space-y-3">
+                          {legacyResponseRounds.map((response) => (
+                            <article
+                              key={response.id}
+                              className="min-w-0 space-y-2 rounded-xl border border-border p-4"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <time
+                                  className="text-xs text-muted-foreground tabular-nums"
+                                  dateTime={response.submittedAt}
+                                >
+                                  أُرسل {formatDateTime(response.submittedAt)}
+                                </time>
+                                <StatusBadge status={response.status} />
+                              </div>
+                              {response.submittedByName && (
+                                <p className="text-xs text-muted-foreground">
+                                  سُجّل الإرسال بواسطة {response.submittedByName}
+                                </p>
+                              )}
                               {response.responseDate && (
-                                <p className="mt-2 text-xs text-muted-foreground tabular-nums">
+                                <p className="text-xs text-muted-foreground tabular-nums">
                                   تاريخ الرد: {formatDateTime(response.responseDate)}
                                 </p>
                               )}
                               {response.comments && (
-                                <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
                                   {response.comments}
                                 </p>
                               )}
                               {response.recordedByName && response.responseDate && (
-                                <p className="mt-2 text-xs text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                   سُجل يدوياً بواسطة {response.recordedByName}
                                 </p>
                               )}
-                            </>
-                          )}
+                            </article>
+                          ))}
+                        </div>
+                      </section>
+                    )}
 
-                          {roundAttachments.length > 0 && (
-                            <ul className="mt-3 min-w-0 space-y-2">
-                              {roundAttachments.map((attachment) => (
-                                <li
-                                  key={attachment.id}
-                                  className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
-                                >
-                                  <button
-                                    type="button"
-                                    dir="ltr"
-                                    onClick={() => void handleAttachmentDownload(attachment)}
-                                    disabled={downloadingAttachmentId !== null}
-                                    className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
-                                  >
-                                    {attachment.fileName}
-                                  </button>
-                                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                    {formatBytes(attachment.sizeBytes)}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-
-                          {canSubmitAsOwner && responseAttachmentRoundId === response.id && responseFiles.length > 0 && (
-                            <div role="alert" className="mt-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                              <p className="text-sm text-destructive">
-                                تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
+                    {roundLevelAttachmentRounds.length > 0 && (
+                      <section aria-labelledby="round-attachments-heading" className="min-w-0 space-y-3">
+                        <h3 id="round-attachments-heading" className="text-sm font-semibold text-foreground">
+                          مرفقات الإرسال
+                        </h3>
+                        <div className="min-w-0 space-y-3">
+                          {roundLevelAttachmentRounds.map(({ round, attachments }) => (
+                            <div key={round.id} className="min-w-0 space-y-2 rounded-xl border border-border p-4">
+                              <p className="text-xs text-muted-foreground tabular-nums">
+                                {formatDateTime(round.submittedAt)}
                               </p>
-                              {responseAttachmentError && (
-                                <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
-                              )}
-                              <ul className="space-y-0.5 text-xs text-destructive">
-                                {responseFiles.map((file, index) => (
-                                  <li key={`${file.name}-${file.size}-${index}`} dir="ltr" className="truncate text-start">
-                                    {file.name}
+                              <ul className="min-w-0 space-y-2">
+                                {attachments.map((attachment) => (
+                                  <li
+                                    key={attachment.id}
+                                    className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
+                                  >
+                                    <button
+                                      type="button"
+                                      dir="ltr"
+                                      onClick={() => void handleAttachmentDownload(attachment)}
+                                      disabled={downloadingAttachmentId !== null}
+                                      className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
+                                    >
+                                      {attachment.fileName}
+                                    </button>
+                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                      {formatBytes(attachment.sizeBytes)}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => void retryResponseAttachments(response.id)}
-                                disabled={busy}
-                                loading={busyAction === 'retry-response-attachments'}
-                              >
-                                إعادة رفع المرفقات ({responseFiles.length})
-                              </Button>
                             </div>
-                          )}
-                        </article>
-                      )
-                    })}
+                          ))}
+                        </div>
+                      </section>
+                    )}
                   </div>
                 </section>
               )}

@@ -95,6 +95,8 @@ public class DatabaseBackupService
                     r.Status,
                     r.ReviewType,
                     r.OfferType,
+                    r.OfferSequenceYear,
+                    r.OfferSequenceValue,
                     r.ClientNotes,
                     r.CreatedAt,
                     r.ReceivedAt,
@@ -130,6 +132,7 @@ public class DatabaseBackupService
                     a.StatusTo,
                     a.Notes,
                     a.ReviewType,
+                    a.OfferReference,
                     a.ActorUserId,
                     a.CreatedAt
                 })
@@ -171,6 +174,8 @@ public class DatabaseBackupService
                     response.ClientResponseRoundId,
                     response.PartType,
                     response.Status,
+                    response.OfferNumber,
+                    response.OfferRevision,
                     response.SubmissionNotes,
                     response.ResponseDate,
                     response.Comments,
@@ -200,6 +205,15 @@ public class DatabaseBackupService
                 {
                     s.Id,
                     s.SectorCode,
+                    s.CurrentValue
+                })
+                .ToListAsync(ct), ct);
+
+            tableCounts["OfferSequences"] = await BackupTableAsync(writer, "OfferSequences", () => _db.OfferSequences
+                .Select(s => new
+                {
+                    s.Id,
+                    s.Year,
                     s.CurrentValue
                 })
                 .ToListAsync(ct), ct);

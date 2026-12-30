@@ -18,6 +18,8 @@ public class RequisitionAuditLog
 
     public string? ReviewType { get; set; }
 
+    public string? OfferReference { get; set; }
+
     public int? ActorUserId { get; set; }
 
     public AppUser? ActorUser { get; set; }

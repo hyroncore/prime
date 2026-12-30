@@ -144,6 +144,13 @@ namespace Prime.Api.Migrations
                     b.Property<string>("Comments")
                         .HasColumnType("text");
 
+                    b.Property<string>("OfferNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("OfferRevision")
+                        .HasColumnType("integer");
+
                     b.Property<string>("PartType")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -174,6 +181,9 @@ namespace Prime.Api.Migrations
                     b.HasIndex("Status");
 
                     b.HasIndex("ClientResponseRoundId", "PartType")
+                        .IsUnique();
+
+                    b.HasIndex("OfferNumber", "OfferRevision")
                         .IsUnique();
 
                     b.ToTable("ClientPartResponses");
@@ -309,6 +319,28 @@ namespace Prime.Api.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("Prime.Api.Models.OfferSequence", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CurrentValue")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Year")
+                        .IsUnique();
+
+                    b.ToTable("OfferSequences");
+                });
+
             modelBuilder.Entity("Prime.Api.Models.Permission", b =>
                 {
                     b.Property<int>("Id")
@@ -400,6 +432,12 @@ namespace Prime.Api.Migrations
                     b.Property<bool>("IsInternallyApproved")
                         .HasColumnType("boolean");
 
+                    b.Property<int?>("OfferSequenceValue")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("OfferSequenceYear")
+                        .HasColumnType("integer");
+
                     b.Property<string>("OfferType")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
@@ -484,6 +522,9 @@ namespace Prime.Api.Migrations
 
                     b.HasIndex("SubmittedById");
 
+                    b.HasIndex("OfferSequenceYear", "OfferSequenceValue")
+                        .IsUnique();
+
                     b.HasIndex("RequestStatus", "Status");
 
                     b.ToTable("PurchaseRequisitions");
@@ -558,6 +599,10 @@ namespace Prime.Api.Migrations
 
                     b.Property<string>("Notes")
                         .HasColumnType("text");
+
+                    b.Property<string>("OfferReference")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int>("RequisitionId")
                         .HasColumnType("integer");

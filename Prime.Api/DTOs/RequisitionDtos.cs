@@ -13,7 +13,8 @@ public record AuditLogDto(
     DateTime CreatedAt,
     string? ReviewType = null,
     int? ActorUserId = null,
-    string? ActorDisplayName = null);
+    string? ActorDisplayName = null,
+    string? OfferReference = null);
 
 public record AttachmentDto(
     int Id,
@@ -35,7 +36,9 @@ public record ClientPartResponseDto(
     string? Comments,
     int? RecordedById,
     string? RecordedByName,
-    DateTime? RecordedAt);
+    DateTime? RecordedAt,
+    string? OfferNumber = null,
+    int? OfferRevision = null);
 
 public record ClientResponseRoundDto(
     int Id,

@@ -55,15 +55,7 @@ public class RequisitionsController : ControllerBase
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            query = query.Where(r =>
-                r.Identifier.Contains(term) ||
-                r.ExternalRef.Contains(term) ||
-                r.Title.Contains(term) ||
-                r.Client!.Name.Contains(term) ||
-                r.Client.CompanyName.Contains(term));
-        }
+            query = ApplySearch(query, search);
 
         if (clientId.HasValue) query = query.Where(r => r.ClientId == clientId.Value);
         if (!string.IsNullOrWhiteSpace(sectorCode)) query = query.Where(r => r.SectorCode == sectorCode);
@@ -200,15 +192,7 @@ public class RequisitionsController : ControllerBase
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
         var query = RequisitionAccess.ApplyScope(_db.PurchaseRequisitions.AsQueryable(), User);
         if (!string.IsNullOrWhiteSpace(search))
-        {
-            var term = search.Trim();
-            query = query.Where(r =>
-                r.Identifier.Contains(term) ||
-                r.ExternalRef.Contains(term) ||
-                r.Title.Contains(term) ||
-                r.Client!.Name.Contains(term) ||
-                r.Client.CompanyName.Contains(term));
-        }
+            query = ApplySearch(query, search);
         if (clientId.HasValue) query = query.Where(r => r.ClientId == clientId.Value);
         if (!string.IsNullOrWhiteSpace(sectorCode)) query = query.Where(r => r.SectorCode == sectorCode);
         if (!string.IsNullOrWhiteSpace(status))
@@ -357,6 +341,7 @@ public class RequisitionsController : ControllerBase
         string notificationType;
         string notificationTitle;
         string notificationMessage;
+        var sentResponses = new List<ClientPartResponse>();
 
         if (request.Action == "reject")
         {
@@ -416,7 +401,7 @@ public class RequisitionsController : ControllerBase
 
                 if (partsToResend.Count > 0)
                 {
-                    CreatePendingResponseRound(
+                    sentResponses = await CreatePendingResponseRoundAsync(
                         requisition,
                         now,
                         partsToResend.Select(partType => (partType, (string?)null)),
@@ -424,7 +409,10 @@ public class RequisitionsController : ControllerBase
                 }
                 else
                 {
-                    CreatePendingResponseRound(requisition, now, requisition.CreatedById);
+                    sentResponses = await CreatePendingResponseRoundAsync(
+                        requisition,
+                        now,
+                        submittedById: requisition.CreatedById);
                 }
 
                 notificationType = NotificationTypes.DocumentResubmittedToClient;
@@ -441,7 +429,8 @@ public class RequisitionsController : ControllerBase
             requisition.Status,
             request.Notes.Trim(),
             now,
-            previousReviewType);
+            previousReviewType,
+            OfferNumbering.BuildReferenceList(sentResponses));
         AddWorkflowNotifications(requisition, notificationType, notificationTitle, notificationMessage);
         await _db.SaveChangesAsync();
 
@@ -532,14 +521,21 @@ public class RequisitionsController : ControllerBase
         var now = DateTime.UtcNow;
         var previousStatus = requisition.Status;
         requisition.Status = nameof(WorkflowStatus.SentToClient);
-        CreatePendingResponseRound(requisition, now, parts);
+        var sentResponses = await CreatePendingResponseRoundAsync(requisition, now, parts);
         requisition.UpdatedAt = now;
         var auditNotes = NormalizeNotes(request.Notes) ??
             string.Join(" | ", parts
                 .Where(part => part.Notes is not null)
                 .Select(part => $"{part.PartType}: {part.Notes}"));
         if (string.IsNullOrWhiteSpace(auditNotes)) auditNotes = null;
-        AddAudit(requisition, "SubmittedToClient", previousStatus, requisition.Status, auditNotes, now);
+        AddAudit(
+            requisition,
+            "SubmittedToClient",
+            previousStatus,
+            requisition.Status,
+            auditNotes,
+            now,
+            offerReference: OfferNumbering.BuildReferenceList(sentResponses));
         AddWorkflowNotifications(
             requisition,
             NotificationTypes.DocumentSubmittedToClient,
@@ -869,6 +865,35 @@ public class RequisitionsController : ControllerBase
         return NoContent();
     }
 
+    private static IQueryable<PurchaseRequisition> ApplySearch(
+        IQueryable<PurchaseRequisition> query,
+        string search)
+    {
+        var term = search.Trim();
+        var offerTerm = term;
+        int? offerRevision = null;
+        const string revisionMarker = " rev. ";
+        var revisionIndex = term.IndexOf(revisionMarker, StringComparison.OrdinalIgnoreCase);
+        if (revisionIndex > 0 &&
+            int.TryParse(term[(revisionIndex + revisionMarker.Length)..].Trim(), out var revision))
+        {
+            offerTerm = term[..revisionIndex].Trim();
+            offerRevision = revision;
+        }
+        var offerTermLower = offerTerm.ToLower();
+
+        return query.Where(r =>
+            r.Identifier.Contains(term) ||
+            r.ExternalRef.Contains(term) ||
+            r.Title.Contains(term) ||
+            r.Client!.Name.Contains(term) ||
+            r.Client.CompanyName.Contains(term) ||
+            r.ClientResponses.Any(round => round.Responses.Any(part =>
+                part.OfferNumber != null &&
+                part.OfferNumber.ToLower().Contains(offerTermLower) &&
+                (!offerRevision.HasValue || part.OfferRevision == offerRevision.Value))));
+    }
+
     private static List<string> ParseFilter(string value) =>
         value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
             .Select(item => item.Trim())
@@ -909,15 +934,13 @@ public class RequisitionsController : ControllerBase
             $"تم تسجيل الرد «{responseType}» يدوياً بواسطة الموظف {GetActorDisplayName()}.");
     }
 
-    private void CreatePendingResponseRound(
+    private Task<List<ClientPartResponse>> CreatePendingResponseRoundAsync(
         PurchaseRequisition requisition,
         DateTime now,
-        int? submittedById = null)
-    {
-        CreatePendingResponseRound(requisition, now, null, submittedById);
-    }
+        int? submittedById = null) =>
+        CreatePendingResponseRoundAsync(requisition, now, null, submittedById);
 
-    private void CreatePendingResponseRound(
+    private async Task<List<ClientPartResponse>> CreatePendingResponseRoundAsync(
         PurchaseRequisition requisition,
         DateTime now,
         IEnumerable<(OfferPartType PartType, string? Notes)>? parts,
@@ -932,21 +955,52 @@ public class RequisitionsController : ControllerBase
             SubmittedAt = now,
             SubmittedById = requisition.SubmittedById,
         };
-        if (parts is not null)
+
+        var sentResponses = new List<ClientPartResponse>();
+        var partList = parts?.ToList();
+        if (partList is { Count: > 0 })
         {
-            foreach (var (partType, notes) in parts)
+            var offerYear = requisition.OfferSequenceYear;
+            var offerSequence = requisition.OfferSequenceValue;
+            if (!offerYear.HasValue || !offerSequence.HasValue)
             {
-                round.Responses.Add(new ClientPartResponse
+                offerYear = now.Year;
+                offerSequence = await OfferNumbering.NextSequenceAsync(_db, offerYear.Value);
+                requisition.OfferSequenceYear = offerYear;
+                requisition.OfferSequenceValue = offerSequence;
+            }
+
+            foreach (var (partType, notes) in partList)
+            {
+                var partName = partType.ToString();
+                var priorRevisions = requisition.ClientResponses
+                    .SelectMany(existingRound => existingRound.Responses)
+                    .Where(response => response.PartType == partName)
+                    .Select(response => response.OfferRevision ?? 0)
+                    .ToList();
+                var priorCount = requisition.ClientResponses
+                    .SelectMany(existingRound => existingRound.Responses)
+                    .Count(response => response.PartType == partName);
+                var nextRevision = Math.Max(
+                    priorCount,
+                    priorRevisions.Count == 0 ? 0 : priorRevisions.Max()) + 1;
+
+                var partResponse = new ClientPartResponse
                 {
-                    PartType = partType.ToString(),
+                    PartType = partName,
                     Status = nameof(ClientResponseStatus.Pending),
                     SubmissionNotes = notes,
-                });
+                    OfferNumber = OfferNumbering.BuildNumber(partType, offerYear.Value, offerSequence.Value),
+                    OfferRevision = nextRevision,
+                };
+                round.Responses.Add(partResponse);
+                sentResponses.Add(partResponse);
             }
         }
         _db.ClientResponseRounds.Add(round);
         if (!requisition.ClientResponses.Contains(round))
             requisition.ClientResponses.Add(round);
+        return sentResponses;
     }
 
     private void AddAudit(
@@ -956,7 +1010,8 @@ public class RequisitionsController : ControllerBase
         string? statusTo,
         string? notes,
         DateTime createdAt,
-        string? reviewType = null)
+        string? reviewType = null,
+        string? offerReference = null)
     {
         var actorUserId = GetCurrentUserId();
         _db.RequisitionAuditLogs.Add(new RequisitionAuditLog
@@ -967,6 +1022,7 @@ public class RequisitionsController : ControllerBase
             StatusTo = statusTo,
             Notes = notes,
             ReviewType = reviewType,
+            OfferReference = offerReference,
             ActorUserId = actorUserId > 0 ? actorUserId : null,
             CreatedAt = createdAt,
         });
@@ -1061,7 +1117,8 @@ public class RequisitionsController : ControllerBase
                     log.CreatedAt,
                     log.ReviewType,
                     log.ActorUserId,
-                    log.ActorUser?.DisplayName))
+                    log.ActorUser?.DisplayName,
+                    log.OfferReference))
                 .ToList()
             : null,
         includeHistory
@@ -1096,7 +1153,9 @@ public class RequisitionsController : ControllerBase
                             partResponse.Comments,
                             partResponse.RecordedById,
                             partResponse.RecordedBy?.DisplayName,
-                            partResponse.RecordedAt))
+                            partResponse.RecordedAt,
+                            partResponse.OfferNumber,
+                            partResponse.OfferRevision))
                         .ToList()))
                 .ToList()
             : null,

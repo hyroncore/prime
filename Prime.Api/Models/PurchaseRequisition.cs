@@ -37,6 +37,10 @@ public class PurchaseRequisition
 
     public string? OfferType { get; set; }
 
+    public int? OfferSequenceYear { get; set; }
+
+    public int? OfferSequenceValue { get; set; }
+
     public string? ClientNotes { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

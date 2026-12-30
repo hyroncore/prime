@@ -1068,6 +1068,176 @@ public sealed class RequisitionsControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task CombinedFirstSendAssignsSharedNumberAndRevisionToBothParts()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+
+        var sent = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var year = DateTime.UtcNow.Year;
+        var parts = Assert.Single(sent.ClientResponses!).Responses!;
+        var technical = parts.Single(part => part.PartType == nameof(OfferPartType.Technical));
+        var financial = parts.Single(part => part.PartType == nameof(OfferPartType.Financial));
+
+        Assert.Equal($"OT-{year:D4}-0001", technical.OfferNumber);
+        Assert.Equal(1, technical.OfferRevision);
+        Assert.Equal($"OF-{year:D4}-0001", financial.OfferNumber);
+        Assert.Equal(1, financial.OfferRevision);
+
+        var audit = sent.AuditLogs!.Single(log => log.Action == "SubmittedToClient");
+        Assert.Equal(
+            $"OT-{year:D4}-0001 rev. 01 | OF-{year:D4}-0001 rev. 01",
+            audit.OfferReference);
+    }
+
+    [Fact]
+    public async Task ResendingPartIncrementsOnlyThatPartRevisionAndKeepsNumber()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+        var year = DateTime.UtcNow.Year;
+
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Technical)));
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.ChangesRequested),
+                DateTime.UtcNow,
+                "Reduce price",
+                nameof(OfferPartType.Financial)));
+
+        SetCurrentUser(2, UserRoles.Manager);
+        await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Changes approved"));
+        SetCurrentUser(1, UserRoles.User);
+        await _controller.SubmitRevisedWork(requisition.Id, new RequestSubmitRequest());
+        SetCurrentUser(2, UserRoles.Manager);
+        var firstResend = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Revised work approved")));
+
+        var firstResendRound = firstResend.ClientResponses!
+            .OrderBy(round => round.SubmittedAt)
+            .ThenBy(round => round.Id)
+            .Last();
+        var resentFinancial = Assert.Single(firstResendRound.Responses!);
+        Assert.Equal(nameof(OfferPartType.Financial), resentFinancial.PartType);
+        Assert.Equal($"OF-{year:D4}-0001", resentFinancial.OfferNumber);
+        Assert.Equal(2, resentFinancial.OfferRevision);
+
+        var allParts = firstResend.ClientResponses!
+            .SelectMany(round => round.Responses ?? [])
+            .ToList();
+        var technical = allParts.Single(part => part.PartType == nameof(OfferPartType.Technical));
+        Assert.Equal($"OT-{year:D4}-0001", technical.OfferNumber);
+        Assert.Equal(1, technical.OfferRevision);
+        var resendAudit = firstResend.AuditLogs!
+            .Where(log => log.Action == "ReviewApproved")
+            .OrderByDescending(log => log.CreatedAt)
+            .ThenByDescending(log => log.Id)
+            .First();
+        Assert.Equal($"OF-{year:D4}-0001 rev. 02", resendAudit.OfferReference);
+
+        SetCurrentUser(1, UserRoles.User);
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.DiscountRequested),
+                DateTime.UtcNow,
+                "Discount requested",
+                nameof(OfferPartType.Financial)));
+        SetCurrentUser(2, UserRoles.Manager);
+        await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Discount approved"));
+        SetCurrentUser(1, UserRoles.User);
+        await _controller.SubmitRevisedWork(requisition.Id, new RequestSubmitRequest());
+        SetCurrentUser(2, UserRoles.Manager);
+        var secondResend = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Discount applied")));
+        var latestFinancial = secondResend.ClientResponses!
+            .SelectMany(round => round.Responses ?? [])
+            .Where(part => part.PartType == nameof(OfferPartType.Financial))
+            .OrderByDescending(part => part.OfferRevision)
+            .First();
+        Assert.Equal($"OF-{year:D4}-0001", latestFinancial.OfferNumber);
+        Assert.Equal(3, latestFinancial.OfferRevision);
+    }
+
+    [Fact]
+    public async Task SeparateFinancialSendSharesRequisitionSequenceAndStartsAtRevisionOne()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)));
+
+        var sentTechnical = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var technical = Assert.Single(Assert.Single(sentTechnical.ClientResponses!).Responses!);
+        var year = DateTime.UtcNow.Year;
+        Assert.Equal($"OT-{year:D4}-0001", technical.OfferNumber);
+        Assert.Equal(1, technical.OfferRevision);
+
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Technical)));
+        var sentFinancial = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var financial = Assert.Single(sentFinancial.ClientResponses!
+            .OrderBy(round => round.SubmittedAt)
+            .ThenBy(round => round.Id)
+            .Last()
+            .Responses!);
+        Assert.Equal($"OF-{year:D4}-0001", financial.OfferNumber);
+        Assert.Equal(1, financial.OfferRevision);
+    }
+
+    [Fact]
+    public async Task ListAndStatsSearchFindOfferNumberAndRevision()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+        var year = DateTime.UtcNow.Year;
+
+        foreach (var term in new[]
+                 {
+                     $"OT-{year:D4}-0001",
+                     $"ot-{year:D4}-0001",
+                     $"OF-{year:D4}-0001 rev. 01",
+                 })
+        {
+            var listResult = await _controller.List(search: term);
+            var page = Assert.IsType<PagedResultDto<RequisitionDto>>(
+                Assert.IsType<OkObjectResult>(listResult.Result).Value);
+            Assert.Equal(requisition.Id, Assert.Single(page.Items).Id);
+
+            var statsResult = await _controller.Stats(search: term);
+            var stats = Assert.IsType<RequisitionStatsDto>(
+                Assert.IsType<OkObjectResult>(statsResult.Result).Value);
+            Assert.Equal(1, stats.TotalCount);
+        }
+
+        var missResult = await _controller.List(search: $"OT-{year:D4}-0002");
+        var missPage = Assert.IsType<PagedResultDto<RequisitionDto>>(
+            Assert.IsType<OkObjectResult>(missResult.Result).Value);
+        Assert.Empty(missPage.Items);
+    }
+
+    [Fact]
     public async Task OnlyResponsibleManagerCanReviewTheAssignedRequest()
     {
         var requisition = await SeedRequisitionAsync(WorkflowStatus.InReview);

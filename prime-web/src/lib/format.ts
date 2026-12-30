@@ -15,6 +15,15 @@ export function formatIdentifier(identifier: string): string {
   return identifier.trim().toUpperCase()
 }
 
+export function formatOfferReference(
+  offerNumber?: string | null,
+  offerRevision?: number | null,
+): string | null {
+  if (!offerNumber) return null
+  if (offerRevision == null) return offerNumber
+  return `${offerNumber} rev. ${String(offerRevision).padStart(2, '0')}`
+}
+
 export const SECTORS: { code: string; nameArabic: string }[] = [
   { code: '01', nameArabic: 'الكهرباء والتحكم الآلي' },
   { code: '02', nameArabic: 'الميكانيكا ونقل الحركة والهيدروليك' },

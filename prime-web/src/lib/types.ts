@@ -21,6 +21,7 @@ export interface AuditLogDto {
   reviewType?: RequisitionReviewType | null
   actorUserId?: number | null
   actorDisplayName?: string | null
+  offerReference?: string | null
 }
 
 export interface AttachmentDto {
@@ -45,6 +46,8 @@ export interface ClientPartResponseDto {
   recordedById: number | null
   recordedByName: string | null
   recordedAt: string | null
+  offerNumber?: string | null
+  offerRevision?: number | null
 }
 
 export interface ClientResponseRoundDto {

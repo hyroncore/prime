@@ -11,6 +11,7 @@ public class PrimeDbContext : DbContext
 
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<RequisitionSequence> RequisitionSequences => Set<RequisitionSequence>();
+    public DbSet<OfferSequence> OfferSequences => Set<OfferSequence>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
     public DbSet<RequisitionAttachment> RequisitionAttachments => Set<RequisitionAttachment>();
@@ -45,6 +46,12 @@ public class PrimeDbContext : DbContext
             entity.HasIndex(s => s.SectorCode).IsUnique();
         });
 
+        modelBuilder.Entity<OfferSequence>(entity =>
+        {
+            entity.Property(s => s.Year).IsRequired();
+            entity.HasIndex(s => s.Year).IsUnique();
+        });
+
         modelBuilder.Entity<PurchaseRequisition>(entity =>
         {
             entity.Property(r => r.Identifier).IsRequired();
@@ -58,6 +65,7 @@ public class PrimeDbContext : DbContext
             entity.Property(r => r.OfferType).HasMaxLength(20);
             entity.Property(r => r.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasIndex(r => new { r.RequestStatus, r.Status });
+            entity.HasIndex(r => new { r.OfferSequenceYear, r.OfferSequenceValue }).IsUnique();
 
             entity.HasOne(r => r.Client)
                   .WithMany(c => c.Requisitions)
@@ -118,6 +126,7 @@ public class PrimeDbContext : DbContext
         modelBuilder.Entity<RequisitionAuditLog>(entity =>
         {
             entity.Property(a => a.Action).IsRequired();
+            entity.Property(a => a.OfferReference).HasMaxLength(100);
             entity.Property(a => a.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
             entity.HasOne(a => a.ActorUser)
                   .WithMany()
@@ -147,9 +156,12 @@ public class PrimeDbContext : DbContext
         modelBuilder.Entity<ClientPartResponse>(entity =>
         {
             entity.Property(response => response.PartType).IsRequired().HasMaxLength(20);
+            entity.Property(response => response.OfferNumber).HasMaxLength(20);
             entity.Property(response => response.Status).IsRequired()
                   .HasDefaultValue(nameof(ClientResponseStatus.Pending));
             entity.HasIndex(response => new { response.ClientResponseRoundId, response.PartType })
+                  .IsUnique();
+            entity.HasIndex(response => new { response.OfferNumber, response.OfferRevision })
                   .IsUnique();
             entity.HasIndex(response => response.Status);
             entity.HasOne(response => response.RecordedBy)

@@ -12,6 +12,10 @@ public class ClientPartResponse
 
     public string Status { get; set; } = nameof(ClientResponseStatus.Pending);
 
+    public string? OfferNumber { get; set; }
+
+    public int? OfferRevision { get; set; }
+
     public string? SubmissionNotes { get; set; }
 
     public DateTime? ResponseDate { get; set; }
