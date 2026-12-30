@@ -24,12 +24,17 @@ public class AttachmentsController : ControllerBase
     };
 
     private readonly PrimeDbContext _db;
-    private readonly IWebHostEnvironment _env;
+    private readonly IFileStorage _storage;
+    private readonly ILogger<AttachmentsController> _logger;
 
-    public AttachmentsController(PrimeDbContext db, IWebHostEnvironment env)
+    public AttachmentsController(
+        PrimeDbContext db,
+        IFileStorage storage,
+        ILogger<AttachmentsController> logger)
     {
         _db = db;
-        _env = env;
+        _storage = storage;
+        _logger = logger;
     }
 
     [HttpPost("requisitions/{id:int}/attachments")]
@@ -119,15 +124,16 @@ public class AttachmentsController : ControllerBase
             return BadRequest(new { message = "لا يمكن إضافة أكثر من 10 مرفقات للطلب." });
         }
 
-        var folder = Path.Combine(_env.ContentRootPath, "uploads", "requisitions", id.ToString());
-        Directory.CreateDirectory(folder);
-
         var storedName = $"{Guid.NewGuid():N}{extension}";
-        var path = Path.Combine(folder, storedName);
+        var storageKey = AttachmentStorageKeys.For(id, storedName);
 
-        await using (var stream = System.IO.File.Create(path))
+        await using (var stream = file.OpenReadStream())
         {
-            await file.CopyToAsync(stream);
+            await _storage.SaveAsync(
+                storageKey,
+                stream,
+                file.ContentType,
+                HttpContext.RequestAborted);
         }
 
         var attachment = new Models.RequisitionAttachment
@@ -150,7 +156,28 @@ public class AttachmentsController : ControllerBase
             ActorUserId = GetCurrentUserId(),
             ReviewType = requisition.ReviewType,
         });
-        await _db.SaveChangesAsync();
+
+        try
+        {
+            await _db.SaveChangesAsync();
+        }
+        catch (Exception)
+        {
+            try
+            {
+                await _storage.DeleteAsync(storageKey, CancellationToken.None);
+            }
+            catch (Exception cleanupException)
+            {
+                _logger.LogError(
+                    cleanupException,
+                    "Failed to delete storage object {StorageKey} after upload rollback for requisition {RequisitionId}",
+                    storageKey,
+                    id);
+            }
+
+            throw;
+        }
 
         return CreatedAtAction(nameof(Download), new { id = attachment.Id }, ToDto(attachment));
     }
@@ -191,7 +218,7 @@ public class AttachmentsController : ControllerBase
 
         if (attachment is null)
         {
-            return NotFound();
+            return NotFound(new { message = "المرفق غير موجود." });
         }
 
         if (attachment.Requisition is null ||
@@ -200,19 +227,16 @@ public class AttachmentsController : ControllerBase
             return Forbid();
         }
 
-        var path = Path.Combine(
-            _env.ContentRootPath,
-            "uploads",
-            "requisitions",
-            attachment.RequisitionId.ToString(),
+        var storageKey = AttachmentStorageKeys.For(
+            attachment.RequisitionId,
             attachment.StoredFileName);
-
-        if (!System.IO.File.Exists(path))
+        var stream = await _storage.OpenReadAsync(storageKey, HttpContext.RequestAborted);
+        if (stream is null)
         {
-            return NotFound();
+            return NotFound(new { message = "الملف غير موجود." });
         }
 
-        return PhysicalFile(path, attachment.ContentType, attachment.FileName);
+        return File(stream, attachment.ContentType, attachment.FileName);
     }
 
     [Authorize(Policy = "req:edit")]
@@ -253,16 +277,20 @@ public class AttachmentsController : ControllerBase
         _db.RequisitionAttachments.Remove(attachment);
         await _db.SaveChangesAsync();
 
-        var path = Path.Combine(
-            _env.ContentRootPath,
-            "uploads",
-            "requisitions",
-            attachment.RequisitionId.ToString(),
+        var storageKey = AttachmentStorageKeys.For(
+            attachment.RequisitionId,
             attachment.StoredFileName);
-
-        if (System.IO.File.Exists(path))
+        try
         {
-            System.IO.File.Delete(path);
+            await _storage.DeleteAsync(storageKey, CancellationToken.None);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogError(
+                exception,
+                "Failed to delete storage object {StorageKey} for attachment {AttachmentId}",
+                storageKey,
+                id);
         }
 
         return NoContent();

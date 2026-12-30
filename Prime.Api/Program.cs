@@ -44,6 +44,7 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
     });
 
+builder.Services.AddFileStorage(builder.Configuration, builder.Environment);
 builder.Services.AddHealthChecks();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ArrowSquareOutIcon, PrinterIcon } from '@phosphor-icons/react'
 import { StatusBadge } from '@/components/StatusBadge'
@@ -9,6 +10,7 @@ import {
   SheetPanel,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useToast } from '@/hooks/use-toast'
 import { api } from '@/lib/api'
 import {
   formatBytes,
@@ -16,15 +18,35 @@ import {
   formatIdentifier,
   getWorkflowStatusLabel,
 } from '@/lib/format'
+import type { AttachmentDto } from '@/lib/types'
 import { useAppStore } from '@/store'
 
 export function RequisitionDrawer() {
   const navigate = useNavigate()
+  const { toast } = useToast()
   const open = useAppStore((s) => s.drawerOpen)
   const close = useAppStore((s) => s.closeDrawer)
   const requisition = useAppStore((s) => s.activeRequisition)
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null)
 
   if (!requisition) return null
+
+  const handleAttachmentDownload = async (attachment: AttachmentDto) => {
+    if (downloadingAttachmentId !== null) return
+    setDownloadingAttachmentId(attachment.id)
+    try {
+      await api.attachments.download(attachment.id, attachment.fileName)
+    } catch (error) {
+      toast({
+        title: 'تعذر تحميل المرفق',
+        description:
+          error instanceof Error ? error.message : 'حدث خطأ أثناء تحميل المرفق',
+        variant: 'destructive',
+      })
+    } finally {
+      setDownloadingAttachmentId(null)
+    }
+  }
 
   return (
     <Sheet open={open} onOpenChange={(o) => !o && close()}>
@@ -166,10 +188,12 @@ export function RequisitionDrawer() {
               </h2>
               <div className="divide-y divide-border">
                 {requisition.attachments.map((attachment) => (
-                  <a
+                  <button
                     key={attachment.id}
-                    href={api.attachments.downloadUrl(attachment.id)}
-                    className="flex items-center justify-between gap-3 rounded-md py-3 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    type="button"
+                    onClick={() => void handleAttachmentDownload(attachment)}
+                    disabled={downloadingAttachmentId !== null}
+                    className="flex w-full items-center justify-between gap-3 rounded-md py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-64"
                   >
                     <div className="min-w-0">
                       <p
@@ -183,9 +207,9 @@ export function RequisitionDrawer() {
                       </p>
                     </div>
                     <span className="shrink-0 text-sm font-medium text-primary">
-                      تحميل
+                      {downloadingAttachmentId === attachment.id ? 'جارٍ التحميل...' : 'تحميل'}
                     </span>
-                  </a>
+                  </button>
                 ))}
               </div>
             </section>

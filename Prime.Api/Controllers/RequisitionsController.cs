@@ -15,13 +15,19 @@ namespace Prime.Api.Controllers;
 public class RequisitionsController : ControllerBase
 {
     private readonly PrimeDbContext _db;
-    private readonly IWebHostEnvironment _env;
+    private readonly IFileStorage _storage;
+    private readonly ILogger<RequisitionsController> _logger;
     private readonly bool _notificationsEnabled;
 
-    public RequisitionsController(PrimeDbContext db, IWebHostEnvironment env, IConfiguration config)
+    public RequisitionsController(
+        PrimeDbContext db,
+        IFileStorage storage,
+        ILogger<RequisitionsController> logger,
+        IConfiguration config)
     {
         _db = db;
-        _env = env;
+        _storage = storage;
+        _logger = logger;
         _notificationsEnabled = config.GetValue("Notifications:Enabled", false);
     }
 
@@ -838,15 +844,28 @@ public class RequisitionsController : ControllerBase
             requisition.RequestStatus != nameof(RequestStatus.Active))
             return BadRequest(new { message = "Only active Draft requests can be deleted." });
 
-        var paths = requisition.Attachments
-            .Select(a => Path.Combine(_env.ContentRootPath, "uploads", "requisitions", id.ToString(), a.StoredFileName))
+        var storageKeys = requisition.Attachments
+            .Select(a => AttachmentStorageKeys.For(id, a.StoredFileName))
             .ToList();
         _db.PurchaseRequisitions.Remove(requisition);
         await _db.SaveChangesAsync();
-        foreach (var path in paths)
+
+        foreach (var storageKey in storageKeys)
         {
-            if (System.IO.File.Exists(path)) System.IO.File.Delete(path);
+            try
+            {
+                await _storage.DeleteAsync(storageKey, CancellationToken.None);
+            }
+            catch (Exception exception)
+            {
+                _logger.LogError(
+                    exception,
+                    "Failed to delete storage object {StorageKey} for deleted requisition {RequisitionId}",
+                    storageKey,
+                    id);
+            }
         }
+
         return NoContent();
     }
 

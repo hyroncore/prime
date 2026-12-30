@@ -19,6 +19,16 @@ services:
         value: Prime.Web
       - key: Jwt__ExpiryHours
         value: "12"
+      - key: Storage__Provider
+        sync: false
+      - key: Storage__Endpoint
+        sync: false
+      - key: Storage__Bucket
+        sync: false
+      - key: Storage__KeyId
+        sync: false
+      - key: Storage__Key
+        sync: false
 
 databases:
   - name: prime-db

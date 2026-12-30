@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging.Abstractions;
 using Prime.Api.Controllers;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
@@ -54,7 +54,8 @@ public sealed class RequisitionsControllerTests : IDisposable
         _db.SaveChanges();
         _controller = new RequisitionsController(
             _db,
-            new FakeEnvironment(_contentRoot),
+            CreateStorage(),
+            NullLogger<RequisitionsController>.Instance,
             new ConfigurationBuilder().Build());
         SetCurrentUser(1, UserRoles.User);
     }
@@ -311,11 +312,27 @@ public sealed class RequisitionsControllerTests : IDisposable
     }
 
     [Fact]
+    public async Task DeletingRequisitionDeletesStoredAttachmentObjects()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        var attachments = CreateAttachmentsController();
+        SetCurrentUser(attachments, 1, UserRoles.User);
+        await attachments.Upload(requisition.Id, PdfFile("draft.pdf"));
+
+        var uploadsRoot = Path.Combine(_contentRoot, "uploads");
+        Assert.Single(Directory.EnumerateFiles(uploadsRoot, "*", SearchOption.AllDirectories));
+
+        Assert.IsType<NoContentResult>(await _controller.Delete(requisition.Id));
+
+        Assert.Empty(Directory.EnumerateFiles(uploadsRoot, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
     public async Task Attachments_UseTheSameScopeAsTheRequisitionsList()
     {
         var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
         await SeedScopedAccessUsersAsync();
-        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+        var attachments = CreateAttachmentsController();
 
         SetCurrentUser(attachments, 10, UserRoles.User);
         var forbiddenUpload = await attachments.Upload(requisition.Id, PdfFile("blocked.pdf"));
@@ -329,14 +346,18 @@ public sealed class RequisitionsControllerTests : IDisposable
         var uploadedDto = Assert.IsType<AttachmentDto>(created.Value);
         var ownerList = Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
         Assert.Single(Assert.IsAssignableFrom<List<AttachmentDto>>(ownerList.Value));
-        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+        var ownerDownload = Assert.IsType<FileStreamResult>(await attachments.Download(uploadedDto.Id));
+        Assert.Equal("application/pdf", ownerDownload.ContentType);
+        Assert.Equal("owner.pdf", ownerDownload.FileDownloadName);
+        await ownerDownload.FileStream.DisposeAsync();
 
         SetCurrentUser(attachments, 10, UserRoles.User);
         Assert.IsType<ForbidResult>(await attachments.Download(uploadedDto.Id));
 
         SetCurrentUser(attachments, 2, UserRoles.Manager);
         Assert.IsType<OkObjectResult>((await attachments.List(requisition.Id)).Result);
-        Assert.IsType<PhysicalFileResult>(await attachments.Download(uploadedDto.Id));
+        var managerDownload = Assert.IsType<FileStreamResult>(await attachments.Download(uploadedDto.Id));
+        await managerDownload.FileStream.DisposeAsync();
 
         SetCurrentUser(attachments, 11, UserRoles.Manager);
         Assert.IsType<ForbidResult>((await attachments.List(requisition.Id)).Result);
@@ -354,7 +375,7 @@ public sealed class RequisitionsControllerTests : IDisposable
     {
         var requisition = await SeedRequisitionAsync(WorkflowStatus.Draft);
         await SeedScopedAccessUsersAsync();
-        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+        var attachments = CreateAttachmentsController();
 
         SetCurrentUser(attachments, 1, UserRoles.User);
         var uploaded = await attachments.Upload(requisition.Id, PdfFile("owner.pdf"));
@@ -395,7 +416,7 @@ public sealed class RequisitionsControllerTests : IDisposable
             new RecordClientResponseRequest(
                 nameof(ClientResponseStatus.Approved), DateTime.UtcNow, null, "Technical"));
 
-        var attachments = new AttachmentsController(_db, new FakeEnvironment(_contentRoot));
+        var attachments = CreateAttachmentsController();
         SetCurrentUser(attachments, 1, UserRoles.User);
         var linked = await attachments.Upload(
             requisition.Id, PdfFile("technical.pdf"), roundId, nameof(OfferPartType.Technical));
@@ -1115,13 +1136,9 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.Equal("ReviewRejected", (await _db.RequisitionAuditLogs.SingleAsync()).Action);
     }
 
-    private sealed class FakeEnvironment(string contentRoot) : IWebHostEnvironment
-    {
-        public string ApplicationName { get; set; } = "Prime.Api.Tests";
-        public IFileProvider WebRootFileProvider { get; set; } = new NullFileProvider();
-        public string WebRootPath { get; set; } = Path.Combine(contentRoot, "wwwroot");
-        public string EnvironmentName { get; set; } = "Test";
-        public string ContentRootPath { get; set; } = contentRoot;
-        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
-    }
+    private LocalFileStorage CreateStorage() =>
+        new(Path.Combine(_contentRoot, "uploads"));
+
+    private AttachmentsController CreateAttachmentsController() =>
+        new(_db, CreateStorage(), NullLogger<AttachmentsController>.Instance);
 }

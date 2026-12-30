@@ -78,6 +78,10 @@ const REVIEW_TYPE_LABELS = {
 
 type ConfirmationAction = 'reject' | 'cancel'
 type DetailTab = 'request' | 'offers'
+interface FailedAttachment {
+  file: File
+  error: string
+}
 
 function sortRoundsNewestFirst(rounds: ClientResponseRoundDto[]): ClientResponseRoundDto[] {
   return [...rounds].sort(
@@ -260,7 +264,8 @@ export function RequisitionDetailPage() {
   const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const [attachmentsBusy, setAttachmentsBusy] = useState(false)
-  const [attachmentErrors, setAttachmentErrors] = useState<string[]>([])
+  const [attachmentFailures, setAttachmentFailures] = useState<FailedAttachment[]>([])
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null)
   const [confirmAttachmentDelete, setConfirmAttachmentDelete] = useState<AttachmentDto | null>(null)
   const [attachmentDeleting, setAttachmentDeleting] = useState(false)
   const [attachmentDeleteError, setAttachmentDeleteError] = useState<string | null>(null)
@@ -326,42 +331,57 @@ export function RequisitionDetailPage() {
     }
   }, [])
 
-  const uploadFiles = async (files: File[]) => {
+  const uploadFiles = async (files: File[], replaceFailures = false) => {
     if (files.length === 0 || attachmentsBusy) return
 
-    const errors: string[] = []
+    const failures: FailedAttachment[] = []
     const accepted: File[] = []
     for (const file of files) {
       const error = validateAttachment(file)
-      if (error) errors.push(error)
+      if (error) failures.push({ file, error })
       else accepted.push(file)
     }
-    setAttachmentErrors(errors)
-    if (accepted.length === 0) return
 
-    setAttachmentsBusy(true)
-    let failures = 0
-    let firstUploadError: string | null = null
-    for (const file of accepted) {
-      try {
-        await api.requisitions.attachments.upload(requisitionId, file)
-      } catch (error) {
-        failures += 1
-        firstUploadError ??=
-          error instanceof Error ? error.message : 'تعذر رفع أحد المرفقات'
+    if (accepted.length > 0) {
+      setAttachmentsBusy(true)
+      for (const file of accepted) {
+        try {
+          await api.requisitions.attachments.upload(requisitionId, file)
+        } catch (error) {
+          failures.push({
+            file,
+            error: error instanceof Error ? error.message : 'تعذر رفع أحد المرفقات',
+          })
+        }
       }
+      setAttachmentsBusy(false)
     }
-    setAttachmentsBusy(false)
-    if (failures > 0) {
+
+    setAttachmentFailures((current) =>
+      replaceFailures ? failures : [...current, ...failures],
+    )
+
+    if (failures.length > 0) {
       toast({
-        title: `تعذر رفع ${failures} من المرفقات (${accepted.length})`,
-        description: firstUploadError ?? undefined,
+        title: `تعذر رفع ${failures.length} من المرفقات (${files.length})`,
+        description: failures[0].error,
         variant: 'destructive',
       })
     } else {
       successToast('تم رفع المرفقات بنجاح')
     }
-    await load({ silent: true })
+
+    if (accepted.length > 0) {
+      await load({ silent: true })
+    }
+  }
+
+  const retryFailedAttachments = () => {
+    if (attachmentsBusy || attachmentFailures.length === 0) return
+    void uploadFiles(
+      attachmentFailures.map((failure) => failure.file),
+      true,
+    )
   }
 
   const handleAttachmentFiles = (e: ChangeEvent<HTMLInputElement>) => {
@@ -370,7 +390,27 @@ export function RequisitionDetailPage() {
     void uploadFiles(files)
   }
 
-  const dropzone = useFileDropzone((files) => void uploadFiles(files))
+  const dropzone = useFileDropzone(
+    (files) => void uploadFiles(files),
+    attachmentsBusy,
+  )
+
+  const handleAttachmentDownload = async (attachment: AttachmentDto) => {
+    if (downloadingAttachmentId !== null) return
+    setDownloadingAttachmentId(attachment.id)
+    try {
+      await api.attachments.download(attachment.id, attachment.fileName)
+    } catch (error) {
+      toast({
+        title: 'تعذر تحميل المرفق',
+        description:
+          error instanceof Error ? error.message : 'حدث خطأ أثناء تحميل المرفق',
+        variant: 'destructive',
+      })
+    } finally {
+      setDownloadingAttachmentId(null)
+    }
+  }
 
   const handleAttachmentDelete = async () => {
     if (!confirmAttachmentDelete) return
@@ -1444,6 +1484,7 @@ export function RequisitionDetailPage() {
                 className="hidden"
                 aria-label="اختيار ملفات لإرفاقها بالطلب"
                 onChange={handleAttachmentFiles}
+                disabled={attachmentsBusy}
               />
               <Button
                 type="button"
@@ -1468,17 +1509,32 @@ export function RequisitionDetailPage() {
                 اسحب الملفات وأفلتها هنا أو استخدم زر «إضافة ملفات».
               </p>
 
-              {attachmentErrors.length > 0 && (
-                <ul role="alert" className="mb-4 space-y-2">
-                  {attachmentErrors.map((error, index) => (
-                    <li
-                      key={index}
-                      className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
-                    >
-                      {error}
-                    </li>
-                  ))}
-                </ul>
+              {attachmentFailures.length > 0 && (
+                <div
+                  role="alert"
+                  className="mb-4 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3"
+                >
+                  <ul className="space-y-1 text-sm text-destructive">
+                    {attachmentFailures.map((failure, index) => (
+                      <li
+                        key={`${failure.file.name}-${failure.file.size}-${index}`}
+                        className="break-words"
+                      >
+                        {failure.file.name}: {failure.error}
+                      </li>
+                    ))}
+                  </ul>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={retryFailedAttachments}
+                    disabled={attachmentsBusy}
+                    loading={attachmentsBusy}
+                  >
+                    إعادة رفع المرفقات ({attachmentFailures.length})
+                  </Button>
+                </div>
               )}
 
               {requisitionAttachments.length > 0 ? (
@@ -1486,10 +1542,12 @@ export function RequisitionDetailPage() {
                   <ul className="divide-y divide-border">
                     {requisitionAttachments.map((attachment) => (
                       <li key={attachment.id} className="flex min-w-0 flex-wrap items-center gap-2 py-3">
-                        <a
-                          href={api.attachments.downloadUrl(attachment.id)}
+                        <button
+                          type="button"
                           dir="ltr"
-                          className="min-w-0 flex-1 rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                          onClick={() => void handleAttachmentDownload(attachment)}
+                          disabled={downloadingAttachmentId !== null}
+                          className="min-w-0 flex-1 rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
                         >
                           <span className="block truncate text-sm font-medium text-foreground hover:text-primary">
                             {attachment.fileName}
@@ -1497,15 +1555,20 @@ export function RequisitionDetailPage() {
                           <span className="mt-0.5 block text-xs text-muted-foreground tabular-nums">
                             {formatBytes(attachment.sizeBytes)}، {formatDate(attachment.uploadedAt)}
                           </span>
-                        </a>
-                        <a
-                          href={api.attachments.downloadUrl(attachment.id)}
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
                           aria-label={`تحميل ${attachment.fileName}`}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-primary hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                          onClick={() => void handleAttachmentDownload(attachment)}
+                          disabled={downloadingAttachmentId !== null}
+                          loading={downloadingAttachmentId === attachment.id}
+                          className="shrink-0 text-primary"
                         >
                           <DownloadSimpleIcon aria-hidden="true" className="size-4" />
                           تحميل
-                        </a>
+                        </Button>
                         {canEdit && (
                           <Button
                             type="button"
@@ -1750,13 +1813,15 @@ export function RequisitionDetailPage() {
                                             key={attachment.id}
                                             className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
                                           >
-                                            <a
-                                              href={api.attachments.downloadUrl(attachment.id)}
+                                            <button
+                                              type="button"
                                               dir="ltr"
-                                              className="min-w-0 break-all rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                              onClick={() => void handleAttachmentDownload(attachment)}
+                                              disabled={downloadingAttachmentId !== null}
+                                              className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
                                             >
                                               {attachment.fileName}
-                                            </a>
+                                            </button>
                                             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                               {formatBytes(attachment.sizeBytes)}
                                             </span>
@@ -1795,13 +1860,15 @@ export function RequisitionDetailPage() {
                                   key={attachment.id}
                                   className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
                                 >
-                                  <a
-                                    href={api.attachments.downloadUrl(attachment.id)}
+                                  <button
+                                    type="button"
                                     dir="ltr"
-                                    className="min-w-0 break-all rounded-sm text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background"
+                                    onClick={() => void handleAttachmentDownload(attachment)}
+                                    disabled={downloadingAttachmentId !== null}
+                                    className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
                                   >
                                     {attachment.fileName}
-                                  </a>
+                                  </button>
                                   <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                     {formatBytes(attachment.sizeBytes)}
                                   </span>
@@ -1818,6 +1885,13 @@ export function RequisitionDetailPage() {
                               {responseAttachmentError && (
                                 <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
                               )}
+                              <ul className="space-y-0.5 text-xs text-destructive">
+                                {responseFiles.map((file, index) => (
+                                  <li key={`${file.name}-${file.size}-${index}`} dir="ltr" className="truncate text-start">
+                                    {file.name}
+                                  </li>
+                                ))}
+                              </ul>
                               <Button
                                 type="button"
                                 variant="outline"

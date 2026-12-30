@@ -80,6 +80,10 @@ export function NewRequisitionPage() {
   const [optionsError, setOptionsError] = useState<string | null>(null)
   const [pendingFiles, setPendingFiles] = useState<File[]>([])
   const [fileErrors, setFileErrors] = useState<string[]>([])
+  const [createdRequisition, setCreatedRequisition] = useState<{
+    id: number
+    identifier: string
+  } | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { toast } = useToast()
 
@@ -92,6 +96,7 @@ export function NewRequisitionPage() {
   }, [fetchClients, clients.length])
 
   const handleFiles = (files: File[]) => {
+    if (submitting || createdRequisition) return
     const errors: string[] = []
     const accepted: File[] = []
     for (const file of files) {
@@ -103,10 +108,11 @@ export function NewRequisitionPage() {
     setFileErrors(errors)
   }
 
-  const dropzone = useFileDropzone(handleFiles)
+  const dropzone = useFileDropzone(handleFiles, submitting || createdRequisition !== null)
 
   const removeFile = (index: number) => {
     setPendingFiles((prev) => prev.filter((_, i) => i !== index))
+    setFileErrors([])
   }
 
   const form = useForm<FormValues>({
@@ -129,7 +135,29 @@ export function NewRequisitionPage() {
     ? REQUIRED_FIELD_LABELS.filter(([name]) => Boolean(errors[name])).map(([, label]) => label)
     : []
 
+  const uploadPendingFiles = async (
+    target: { id: number },
+    files: File[],
+  ) => {
+    const failedFiles: File[] = []
+    const errors: string[] = []
+    for (const file of files) {
+      try {
+        await api.requisitions.attachments.upload(target.id, file)
+      } catch (error) {
+        failedFiles.push(file)
+        errors.push(
+          `${file.name}: ${error instanceof Error ? error.message : 'تعذر رفع المرفق'}`,
+        )
+      }
+    }
+    setPendingFiles(failedFiles)
+    setFileErrors(errors)
+    return { succeeded: failedFiles.length === 0, firstError: errors[0] }
+  }
+
   const onSubmit = async (values: FormValues) => {
+    if (submitting || createdRequisition) return
     setSubmitting(true)
     setServerError(null)
     try {
@@ -143,23 +171,16 @@ export function NewRequisitionPage() {
         clientNotes: values.clientNotes.trim() || null,
       })
       if (pendingFiles.length > 0) {
-        let failures = 0
-        let firstUploadError: string | null = null
-        for (const file of pendingFiles) {
-          try {
-            await api.requisitions.attachments.upload(created.id, file)
-          } catch (error) {
-            failures += 1
-            firstUploadError ??=
-              error instanceof Error ? error.message : 'تعذر رفع أحد المرفقات'
-          }
-        }
-        if (failures > 0) {
+        const createdRef = { id: created.id, identifier: created.identifier }
+        setCreatedRequisition(createdRef)
+        const { succeeded, firstError } = await uploadPendingFiles(createdRef, pendingFiles)
+        if (!succeeded) {
           toast({
-            title: `تعذر رفع ${failures} من المرفقات (${pendingFiles.length})`,
-            description: firstUploadError ?? undefined,
+            title: `تم إنشاء الطلب لكن تعذر رفع بعض المرفقات`,
+            description: firstError ?? undefined,
             variant: 'destructive',
           })
+          return
         }
       }
       navigate('/requisitions', { state: { createdIdentifier: created.identifier } })
@@ -169,6 +190,40 @@ export function NewRequisitionPage() {
     } finally {
       setSubmitting(false)
     }
+  }
+
+  const handleRetryPendingFiles = async () => {
+    if (!createdRequisition || pendingFiles.length === 0 || submitting) return
+    setSubmitting(true)
+    setServerError(null)
+    try {
+      const { succeeded, firstError } = await uploadPendingFiles(
+        createdRequisition,
+        pendingFiles,
+      )
+      if (!succeeded) {
+        toast({
+          title: 'تعذر رفع بعض المرفقات',
+          description: firstError ?? undefined,
+          variant: 'destructive',
+        })
+        return
+      }
+      navigate('/requisitions', {
+        state: { createdIdentifier: createdRequisition.identifier },
+      })
+      void openDrawer(createdRequisition.id)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const openCreatedRequisition = () => {
+    if (!createdRequisition) return
+    navigate('/requisitions', {
+      state: { createdIdentifier: createdRequisition.identifier },
+    })
+    void openDrawer(createdRequisition.id)
   }
 
   return (
@@ -255,29 +310,63 @@ export function NewRequisitionPage() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <Button
-                      type="submit"
-                      className="w-full"
-                      disabled={submitting}
-                      loading={submitting}
-                    >
-                      حفظ الطلب
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      onClick={() => navigate('/requisitions')}
-                      disabled={submitting}
-                      className="w-full"
-                    >
-                      إلغاء
-                    </Button>
-                  </div>
+                  {createdRequisition ? (
+                    <div className="space-y-3">
+                      <p className="text-sm leading-relaxed text-muted-foreground">
+                        تم إنشاء الطلب{' '}
+                        <span dir="ltr" className="font-medium text-foreground">
+                          {createdRequisition.identifier}
+                        </span>
+                        {pendingFiles.length > 0
+                          ? '، لكن تعذر رفع بعض المرفقات. أعد المحاولة أو افتح الطلب.'
+                          : '.'}
+                      </p>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => void handleRetryPendingFiles()}
+                        disabled={submitting || pendingFiles.length === 0}
+                        loading={submitting}
+                      >
+                        إعادة رفع المرفقات ({pendingFiles.length})
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full"
+                        onClick={openCreatedRequisition}
+                        disabled={submitting}
+                      >
+                        فتح الطلب
+                      </Button>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="space-y-2">
+                        <Button
+                          type="submit"
+                          className="w-full"
+                          disabled={submitting}
+                          loading={submitting}
+                        >
+                          حفظ الطلب
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          onClick={() => navigate('/requisitions')}
+                          disabled={submitting}
+                          className="w-full"
+                        >
+                          إلغاء
+                        </Button>
+                      </div>
 
-                  <p className="border-t pt-4 text-sm leading-relaxed text-muted-foreground">
-                    يُحفظ الطلب كمسودة، ثم يمكنك إرساله للمراجعة من صفحة الطلب.
-                  </p>
+                      <p className="border-t pt-4 text-sm leading-relaxed text-muted-foreground">
+                        يُحفظ الطلب كمسودة، ثم يمكنك إرساله للمراجعة من صفحة الطلب.
+                      </p>
+                    </>
+                  )}
                 </div>
               </Card>
             </aside>
@@ -570,6 +659,7 @@ export function NewRequisitionPage() {
                     hidden
                     className="hidden"
                     aria-label="اختيار ملفات لإرفاقها بالطلب"
+                    disabled={submitting || createdRequisition !== null}
                     onChange={(event) => {
                       const files = Array.from(event.target.files ?? [])
                       event.target.value = ''
@@ -580,7 +670,8 @@ export function NewRequisitionPage() {
                     type="button"
                     variant="outline"
                     onClick={() => fileInputRef.current?.click()}
-                    disabled={submitting}
+                    disabled={submitting || createdRequisition !== null}
+                    loading={submitting}
                   >
                     <PlusIcon aria-hidden="true" />
                     إضافة ملفات
@@ -599,16 +690,30 @@ export function NewRequisitionPage() {
                   </p>
 
                   {fileErrors.length > 0 && (
-                    <ul role="alert" className="mt-4 space-y-2">
-                      {fileErrors.map((error, index) => (
-                        <li
-                          key={index}
-                          className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    <div role="alert" className="mt-4 space-y-2">
+                      <ul className="space-y-2">
+                        {fileErrors.map((error, index) => (
+                          <li
+                            key={index}
+                            className="break-words rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                          >
+                            {error}
+                          </li>
+                        ))}
+                      </ul>
+                      {createdRequisition && pendingFiles.length > 0 && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleRetryPendingFiles()}
+                          disabled={submitting}
+                          loading={submitting}
                         >
-                          {error}
-                        </li>
-                      ))}
-                    </ul>
+                          إعادة رفع المرفقات ({pendingFiles.length})
+                        </Button>
+                      )}
+                    </div>
                   )}
 
                   {pendingFiles.length > 0 && (

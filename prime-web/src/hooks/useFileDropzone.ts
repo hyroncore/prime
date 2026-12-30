@@ -1,54 +1,74 @@
 import { useEffect, useRef, useState } from 'react'
 import type { DragEvent as ReactDragEvent } from 'react'
 
-export function useFileDropzone(onFiles: (files: File[]) => void) {
+function carriesFiles(dataTransfer: DataTransfer | null): boolean {
+  return Boolean(dataTransfer && Array.from(dataTransfer.types).includes('Files'))
+}
+
+export function useFileDropzone(
+  onFiles: (files: File[]) => void,
+  disabled = false,
+) {
   const [isDragOver, setIsDragOver] = useState(false)
   const depthRef = useRef(0)
 
   useEffect(() => {
-    const prevent = (e: DragEvent) => e.preventDefault()
     const reset = () => {
       depthRef.current = 0
       setIsDragOver(false)
     }
-    window.addEventListener('dragover', prevent)
-    window.addEventListener('drop', prevent)
-    window.addEventListener('dragend', reset)
-    window.addEventListener('dragleave', reset)
-    return () => {
-      window.removeEventListener('dragover', prevent)
-      window.removeEventListener('drop', prevent)
-      window.removeEventListener('dragend', reset)
-      window.removeEventListener('dragleave', reset)
+
+    if (disabled) {
+      reset()
+      return
     }
-  }, [])
 
-  const carriesFiles = (e: ReactDragEvent) => Array.from(e.dataTransfer.types).includes('Files')
+    const preventFileDrag = (event: DragEvent) => {
+      if (carriesFiles(event.dataTransfer)) event.preventDefault()
+    }
+    const handleDrop = (event: DragEvent) => {
+      if (!carriesFiles(event.dataTransfer)) return
+      event.preventDefault()
+      reset()
+    }
+    const resetDrag = () => reset()
 
-  const onDragEnter = (e: ReactDragEvent) => {
-    e.preventDefault()
-    if (!carriesFiles(e)) return
+    window.addEventListener('dragover', preventFileDrag)
+    window.addEventListener('drop', handleDrop)
+    window.addEventListener('dragend', resetDrag)
+    return () => {
+      window.removeEventListener('dragover', preventFileDrag)
+      window.removeEventListener('drop', handleDrop)
+      window.removeEventListener('dragend', resetDrag)
+    }
+  }, [disabled])
+
+  const onDragEnter = (event: ReactDragEvent) => {
+    if (disabled || !carriesFiles(event.dataTransfer)) return
+    event.preventDefault()
     depthRef.current += 1
     setIsDragOver(true)
   }
 
-  const onDragOver = (e: ReactDragEvent) => {
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'copy'
+  const onDragOver = (event: ReactDragEvent) => {
+    if (disabled || !carriesFiles(event.dataTransfer)) return
+    event.preventDefault()
+    event.dataTransfer.dropEffect = 'copy'
   }
 
-  const onDragLeave = (e: ReactDragEvent) => {
-    e.preventDefault()
-    if (!carriesFiles(e)) return
+  const onDragLeave = (event: ReactDragEvent) => {
+    if (disabled || !carriesFiles(event.dataTransfer)) return
+    event.preventDefault()
     depthRef.current = Math.max(0, depthRef.current - 1)
     if (depthRef.current === 0) setIsDragOver(false)
   }
 
-  const onDrop = (e: ReactDragEvent) => {
-    e.preventDefault()
+  const onDrop = (event: ReactDragEvent) => {
+    if (disabled || !carriesFiles(event.dataTransfer)) return
+    event.preventDefault()
     depthRef.current = 0
     setIsDragOver(false)
-    const files = Array.from(e.dataTransfer.files ?? [])
+    const files = Array.from(event.dataTransfer.files ?? [])
     if (files.length === 0) return
     onFiles(files)
   }
