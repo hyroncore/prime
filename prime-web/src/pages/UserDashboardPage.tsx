@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -21,6 +21,16 @@ const numberFormatter = new Intl.NumberFormat('ar-LY-u-nu-latn')
 function filterUrl(filters: Record<string, string>) {
   const query = new URLSearchParams(filters)
   return `/requisitions?${query.toString()}`
+}
+
+interface DashboardSectionErrors {
+  stats: string | null
+  requests: string | null
+  activities: string | null
+}
+
+function isAbortError(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
 }
 
 function nextActionForRequest(
@@ -74,68 +84,117 @@ export function UserDashboardPage() {
   const [recentRequests, setRecentRequests] = useState<RequisitionDto[]>([])
   const [canCreateRequest, setCanCreateRequest] = useState(false)
   const [permissionError, setPermissionError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(!userStats)
+  const [loadingStats, setLoadingStats] = useState(!userStats)
+  const [loadingRequests, setLoadingRequests] = useState(true)
+  const [loadingActivities, setLoadingActivities] = useState(true)
+  const [sectionErrors, setSectionErrors] = useState<DashboardSectionErrors>({
+    stats: null,
+    requests: null,
+    activities: null,
+  })
   const [error, setError] = useState<string | null>(null)
   const requestSequence = useRef(0)
+  const loading = loadingStats || loadingRequests || loadingActivities
 
-  const loadDashboard = useCallback(async () => {
+  const loadDashboard = useCallback(async (signal?: AbortSignal) => {
     const sequence = ++requestSequence.current
-    setLoading(true)
+    setLoadingStats(true)
+    setLoadingRequests(true)
+    setLoadingActivities(true)
     setError(null)
+    setSectionErrors({ stats: null, requests: null, activities: null })
     try {
-      const [stats, recentActivity, requests] = await Promise.all([
-        api.dashboard.userStats(),
-        api.dashboard.userActivity(8),
-        api.requisitions.list({ page: 1, pageSize: 5, sortBy: 'updatedAt', sortDirection: 'desc' }),
+      const [statsResult, activityResult, requestsResult] = await Promise.allSettled([
+        api.dashboard.userStats(signal),
+        api.dashboard.userActivity(8, signal),
+        api.requisitions.list(
+          { page: 1, pageSize: 5, sortBy: 'updatedAt', sortDirection: 'desc' },
+          signal,
+        ),
       ])
-      if (sequence !== requestSequence.current) return
-      setUserStats(stats)
-      setActivities(recentActivity)
-      setRecentRequests(requests.items)
+      if (sequence !== requestSequence.current || signal?.aborted) return
+
+      if (statsResult.status === 'fulfilled') {
+        setUserStats(statsResult.value)
+      }
+      if (activityResult.status === 'fulfilled') {
+        setActivities(activityResult.value)
+      }
+      if (requestsResult.status === 'fulfilled') {
+        setRecentRequests(requestsResult.value.items)
+      }
+
+      const allFailed =
+        statsResult.status === 'rejected' &&
+        activityResult.status === 'rejected' &&
+        requestsResult.status === 'rejected'
+      if (allFailed) {
+        const reason = statsResult.reason
+        setError(reason instanceof Error ? reason.message : 'تعذر تحميل بيانات لوحة التحكم')
+        setSectionErrors({ stats: null, requests: null, activities: null })
+      } else {
+        setSectionErrors({
+          stats: statsResult.status === 'rejected' ? 'تعذر تحميل ملخص العمل.' : null,
+          requests: requestsResult.status === 'rejected' ? 'تعذر تحميل ملخص طلباتي.' : null,
+          activities: activityResult.status === 'rejected' ? 'تعذر تحميل آخر النشاطات.' : null,
+        })
+      }
     } catch (loadError) {
-      if (sequence === requestSequence.current) {
+      if (sequence === requestSequence.current && !isAbortError(loadError)) {
         setError(loadError instanceof Error ? loadError.message : 'تعذر تحميل بيانات لوحة التحكم')
       }
     } finally {
-      if (sequence === requestSequence.current) setLoading(false)
+      if (sequence === requestSequence.current) {
+        setLoadingStats(false)
+        setLoadingRequests(false)
+        setLoadingActivities(false)
+      }
     }
   }, [setUserStats])
 
   useEffect(() => {
-    void loadDashboard()
+    const controller = new AbortController()
+    void loadDashboard(controller.signal)
     return () => {
       requestSequence.current += 1
+      controller.abort()
     }
   }, [loadDashboard])
 
   useEffect(() => {
     let active = true
-    api.permissions.myPermissions()
+    const controller = new AbortController()
+    api.permissions.myPermissions(controller.signal)
       .then((permissions) => {
         if (active) setCanCreateRequest(permissions.includes('req:create'))
       })
       .catch((permissionLoadError: unknown) => {
-        if (active) {
-          setPermissionError(
-            permissionLoadError instanceof Error
-              ? permissionLoadError.message
-              : 'تعذر التحقق من صلاحية إنشاء الطلبات',
-          )
-        }
+        if (!active || isAbortError(permissionLoadError)) return
+        setPermissionError(
+          permissionLoadError instanceof Error
+            ? permissionLoadError.message
+            : 'تعذر التحقق من صلاحية إنشاء الطلبات',
+        )
       })
     return () => {
       active = false
+      controller.abort()
     }
   }, [])
 
   if (loading && !userStats) return <DashboardSkeleton />
-  if (!userStats) {
+  if (!userStats && error) {
     return (
       <div dir="rtl" className="mx-auto w-full max-w-screen-xl space-y-5">
         <header>
           <h1 className="text-2xl font-semibold tracking-tight">لوحة التحكم</h1>
           <p className="mt-1 text-sm text-muted-foreground">ملخص المهام والطلبات المسندة إليك</p>
         </header>
+        {permissionError && (
+          <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+            {permissionError}
+          </p>
+        )}
         <Card>
           <CardContent className="flex flex-wrap items-center justify-between gap-4 p-5">
             <p role="alert" className="text-sm text-destructive">
@@ -150,7 +209,8 @@ export function UserDashboardPage() {
     )
   }
 
-  const actionById = new Map(userStats.actionRequired.map((request) => [request.id, request]))
+  const actionRequired = userStats?.actionRequired ?? []
+  const actionById = new Map(actionRequired.map((request) => [request.id, request]))
   const overdueThrough = new Date()
   overdueThrough.setDate(overdueThrough.getDate() - 1)
   const metrics: {
@@ -159,39 +219,41 @@ export function UserDashboardPage() {
     hint: string
     filters: Record<string, string>
     attention?: boolean
-  }[] = [
-    {
-      title: 'طلباتي النشطة',
-      value: userStats.myActiveRequisitions,
-      hint: 'كل الطلبات المفتوحة المسندة إليك',
-      filters: { status: 'Active' },
-    },
-    {
-      title: 'بانتظار إجراء مني',
-      value: userStats.actionRequired.length,
-      hint: 'طلبات تتطلب متابعة أو إكمالاً',
-      filters: { actionRequired: 'true' },
-    },
-    {
-      title: 'بانتظار رد العميل',
-      value: userStats.awaitingClientResponse,
-      hint: 'أُرسلت للعميل ولم يُسجل رده بعد',
-      filters: { status: 'Active', workflowStatus: 'SentToClient', clientResponseStatus: 'Pending' },
-    },
-    {
-      title: 'بانتظار مراجعة المدير',
-      value: userStats.awaitingReview,
-      hint: 'طلبات في بوابة المراجعة',
-      filters: { status: 'Active', workflowStatus: 'InReview' },
-    },
-    {
-      title: 'الطلبات المتأخرة',
-      value: userStats.overdueCount,
-      hint: 'طلبات نشطة تجاوزت تاريخ الاستحقاق',
-      filters: { status: 'Active', dueTo: toDateKey(overdueThrough) },
-      attention: userStats.overdueCount > 0,
-    },
-  ]
+  }[] = userStats
+    ? [
+        {
+          title: 'طلباتي النشطة',
+          value: userStats.myActiveRequisitions,
+          hint: 'كل الطلبات المفتوحة المسندة إليك',
+          filters: { status: 'Active' },
+        },
+        {
+          title: 'بانتظار إجراء مني',
+          value: userStats.actionRequired.length,
+          hint: 'طلبات تتطلب متابعة أو إكمالاً',
+          filters: { actionRequired: 'true' },
+        },
+        {
+          title: 'بانتظار رد العميل',
+          value: userStats.awaitingClientResponse,
+          hint: 'أُرسلت للعميل ولم يُسجل رده بعد',
+          filters: { status: 'Active', workflowStatus: 'SentToClient', clientResponseStatus: 'Pending' },
+        },
+        {
+          title: 'بانتظار مراجعة المدير',
+          value: userStats.awaitingReview,
+          hint: 'طلبات في بوابة المراجعة',
+          filters: { status: 'Active', workflowStatus: 'InReview' },
+        },
+        {
+          title: 'الطلبات المتأخرة',
+          value: userStats.overdueCount,
+          hint: 'طلبات نشطة تجاوزت تاريخ الاستحقاق',
+          filters: { status: 'Active', dueTo: toDateKey(overdueThrough) },
+          attention: userStats.overdueCount > 0,
+        },
+      ]
+    : []
 
   const displayName = user?.displayName || user?.username || 'موظفنا'
   const currentDate = new Intl.DateTimeFormat('ar-LY-u-nu-latn', { dateStyle: 'full' }).format(new Date())
@@ -228,47 +290,56 @@ export function UserDashboardPage() {
         </div>
       )}
 
-      <section aria-label="ملخص العمل" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        {metrics.map((metric) => (
-          <button
-            key={metric.title}
-            type="button"
-            onClick={() => navigate(filterUrl(metric.filters))}
-            className="rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            aria-label={`${metric.title}: ${numberFormatter.format(metric.value)}. عرض الطلبات`}
-          >
-            <Card className="h-full transition-colors hover:border-primary/40 hover:bg-muted/20">
-              <CardContent className="flex h-full flex-col gap-2 p-4">
-                <h2 className="text-sm font-medium text-muted-foreground">{metric.title}</h2>
-                <p className={`text-3xl font-semibold tabular-nums ${metric.attention ? 'text-destructive' : ''}`}>
-                  {numberFormatter.format(metric.value)}
-                </p>
-                <p className="mt-auto text-xs text-muted-foreground">{metric.hint}</p>
-              </CardContent>
-            </Card>
-          </button>
-        ))}
-      </section>
+      {sectionErrors.stats && (
+        <p role="alert" className="text-xs text-muted-foreground">
+          {sectionErrors.stats}
+        </p>
+      )}
 
-      <section aria-labelledby="employee-actions-title">
-        <Card>
-          <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
-            <div>
-              <CardTitle id="employee-actions-title" className="text-base">ما يتطلب إجراءك</CardTitle>
-              <p className="mt-1 text-sm text-muted-foreground">
-                تظهر هنا الطلبات التي تحتاج إلى عمل منك، ولا تشمل ما ينتظر العميل أو المدير.
-              </p>
-            </div>
-            <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} className="min-h-10">
-              عرض الكل
-            </Button>
-          </CardHeader>
-          <CardContent className="border-t pt-2">
-            {userStats.actionRequired.length === 0 ? (
-              <p className="py-9 text-center text-sm text-muted-foreground">لا توجد طلبات تتطلب إجراءً منك حالياً.</p>
-            ) : (
-              <ul className="divide-y divide-border">
-                {userStats.actionRequired.slice(0, 6).map((request) => {
+      {userStats && (
+        <section aria-label="ملخص العمل" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          {metrics.map((metric) => (
+            <button
+              key={metric.title}
+              type="button"
+              onClick={() => navigate(filterUrl(metric.filters))}
+              className="rounded-xl text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`${metric.title}: ${numberFormatter.format(metric.value)}. عرض الطلبات`}
+            >
+              <Card className="h-full transition-colors hover:border-primary/40 hover:bg-muted/20">
+                <CardContent className="flex h-full flex-col gap-2 p-4">
+                  <span className="block text-sm font-medium text-muted-foreground">{metric.title}</span>
+                  <p className={`text-3xl font-semibold tabular-nums ${metric.attention ? 'text-destructive' : ''}`}>
+                    {numberFormatter.format(metric.value)}
+                  </p>
+                  <p className="mt-auto text-xs text-muted-foreground">{metric.hint}</p>
+                </CardContent>
+              </Card>
+            </button>
+          ))}
+        </section>
+      )}
+
+      {userStats && (
+        <section aria-labelledby="employee-actions-title">
+          <Card>
+            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
+              <div>
+                <h2 id="employee-actions-title" className="font-heading text-base font-semibold leading-none">ما يتطلب إجراءك</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  تظهر هنا الطلبات التي تحتاج إلى عمل منك، ولا تشمل ما ينتظر العميل أو المدير.
+                </p>
+              </div>
+              <Button type="button" variant="outline" onClick={() => navigate(filterUrl({ actionRequired: 'true' }))} className="min-h-10">
+                عرض الكل
+              </Button>
+            </CardHeader>
+            <CardContent className="border-t pt-2">
+              {actionRequired.length === 0 ? (
+                <p className="py-9 text-center text-sm text-muted-foreground">لا توجد طلبات تتطلب إجراءً منك حالياً.</p>
+              ) : (
+                <ul className="divide-y divide-border">
+                  {actionRequired.slice(0, 6).map((request) => {
                   const urgency = getUrgencyMeta(request.daysLeft)
                   const overdue = request.daysLeft < 0
                   return (
@@ -304,26 +375,38 @@ export function UserDashboardPage() {
             )}
           </CardContent>
         </Card>
-      </section>
+        </section>
+      )}
 
       <section aria-labelledby="my-requests-overview-title">
         <Card className="overflow-hidden">
           <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
             <div>
-              <CardTitle id="my-requests-overview-title" className="text-base">ملخص طلباتي</CardTitle>
+              <h2 id="my-requests-overview-title" className="font-heading text-base font-semibold leading-none">ملخص طلباتي</h2>
               <p className="mt-1 text-sm text-muted-foreground">الأحدث تحديثاً من بين طلباتك</p>
             </div>
             <Button type="button" variant="ghost" size="sm" onClick={() => navigate('/requisitions')}>
               جميع الطلبات
             </Button>
           </CardHeader>
-          {recentRequests.length === 0 ? (
-            <CardContent className="border-t py-8 text-center text-sm text-muted-foreground">
-              لا توجد طلبات لعرضها.
+          {sectionErrors.requests && (
+            <p role="alert" className="border-t px-6 py-3 text-xs text-muted-foreground">
+              {sectionErrors.requests}
+            </p>
+          )}
+          {loadingRequests && recentRequests.length === 0 ? (
+            <CardContent className="border-t py-8" aria-busy="true">
+              <Skeleton className="mx-auto h-5 w-40 rounded-md" />
             </CardContent>
+          ) : recentRequests.length === 0 ? (
+            sectionErrors.requests ? null : (
+              <CardContent className="border-t py-8 text-center text-sm text-muted-foreground">
+                لا توجد طلبات لعرضها.
+              </CardContent>
+            )
           ) : (
             <div className="border-t">
-              <Table className="min-w-[700px]">
+              <Table className="min-w-[700px]" aria-labelledby="my-requests-overview-title">
                 <TableHeader>
                   <TableRow>
                     <TableHead scope="col">رقم الطلب</TableHead>
@@ -367,11 +450,23 @@ export function UserDashboardPage() {
         <section aria-labelledby="recent-activity-title">
           <Card className="h-full">
             <CardHeader>
-              <CardTitle id="recent-activity-title" className="text-base">آخر النشاطات</CardTitle>
+              <h2 id="recent-activity-title" className="font-heading text-base font-semibold leading-none">آخر النشاطات</h2>
             </CardHeader>
             <CardContent className="border-t pt-2">
-              {activities.length === 0 ? (
-                <p className="py-8 text-center text-sm text-muted-foreground">لا توجد نشاطات حديثة.</p>
+              {sectionErrors.activities && (
+                <p role="alert" className="py-3 text-xs text-muted-foreground">
+                  {sectionErrors.activities}
+                </p>
+              )}
+              {loadingActivities && activities.length === 0 ? (
+                <div className="space-y-3 py-4" aria-busy="true">
+                  <Skeleton className="h-12 w-full rounded-md" />
+                  <Skeleton className="h-12 w-full rounded-md" />
+                </div>
+              ) : activities.length === 0 ? (
+                sectionErrors.activities ? null : (
+                  <p className="py-8 text-center text-sm text-muted-foreground">لا توجد نشاطات حديثة.</p>
+                )
               ) : (
                 <ol className="divide-y divide-border">
                   {activities.slice(0, 6).map((activity) => {

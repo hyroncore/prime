@@ -126,9 +126,10 @@ export const api = {
 
   dashboard: {
     stats: () => request<DashboardStatsDto>('/dashboard/stats'),
-    userStats: () => request<UserDashboardStatsDto>('/dashboard/user-stats'),
-    userActivity: (limit = 8) =>
-      request<UserRecentActivityDto[]>(`/dashboard/user-activity?limit=${limit}`),
+    userStats: (signal?: AbortSignal) =>
+      request<UserDashboardStatsDto>('/dashboard/user-stats', { signal }),
+    userActivity: (limit = 8, signal?: AbortSignal) =>
+      request<UserRecentActivityDto[]>(`/dashboard/user-activity?limit=${limit}`, { signal }),
     managerStats: () => request<ManagerDashboardStatsDto>('/dashboard/manager-stats'),
     adminStats: () => request<AdminDashboardStatsDto>('/dashboard/admin-stats'),
     workflowCounts: () => request<WorkflowCountsDto>('/dashboard/workflow-counts'),
@@ -159,7 +160,7 @@ export const api = {
       pageSize?: number
       sortBy?: string
       sortDirection?: 'asc' | 'desc'
-    }): Promise<PagedResultDto<RequisitionDto>> => {
+    }, signal?: AbortSignal): Promise<PagedResultDto<RequisitionDto>> => {
       const qs = new URLSearchParams()
       if (params?.search) qs.set('search', params.search)
       if (params?.clientId) qs.set('clientId', String(params.clientId))
@@ -179,7 +180,7 @@ export const api = {
       if (params?.sortBy) qs.set('sortBy', params.sortBy)
       if (params?.sortDirection) qs.set('sortDirection', params.sortDirection)
       const query = qs.toString()
-      return request<PagedResultDto<RequisitionDto>>(`/requisitions${query ? `?${query}` : ''}`)
+      return request<PagedResultDto<RequisitionDto>>(`/requisitions${query ? `?${query}` : ''}`, { signal })
     },
     stats: (params?: {
       search?: string
@@ -345,7 +346,8 @@ export const api = {
         method: 'PUT',
         body: JSON.stringify(body),
       }),
-    myPermissions: () => request<string[]>('/permissions/my-permissions'),
+    myPermissions: (signal?: AbortSignal) =>
+      request<string[]>('/permissions/my-permissions', { signal }),
   },
 
 }

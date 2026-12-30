@@ -28,7 +28,7 @@ const WorkflowPage = lazy(() => import('@/pages/WorkflowPage').then(m => ({ defa
 
 function PageSkeleton() {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40">
+    <div role="status" className="flex min-h-screen items-center justify-center bg-muted/40">
       <p className="text-sm font-bold text-muted-foreground">جاري التحميل...</p>
     </div>
   )
