@@ -10,6 +10,7 @@ import {
   SheetPanel,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useAttachmentPreview, isPreviewableAttachment } from '@/hooks/useAttachmentPreview'
 import { useToast } from '@/hooks/use-toast'
 import { api } from '@/lib/api'
 import {
@@ -28,6 +29,7 @@ export function RequisitionDrawer() {
   const close = useAppStore((s) => s.closeDrawer)
   const requisition = useAppStore((s) => s.activeRequisition)
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null)
+  const { isOpening: previewOpening, error: previewError, openPreview } = useAttachmentPreview()
 
   if (!requisition) return null
 
@@ -186,30 +188,49 @@ export function RequisitionDrawer() {
               >
                 المرفقات
               </h2>
+              {previewError && (
+                <p role="alert" className="text-xs text-muted-foreground">
+                  {previewError}
+                </p>
+              )}
               <div className="divide-y divide-border">
                 {requisition.attachments.map((attachment) => (
-                  <button
-                    key={attachment.id}
-                    type="button"
-                    onClick={() => void handleAttachmentDownload(attachment)}
-                    disabled={downloadingAttachmentId !== null}
-                    className="flex w-full items-center justify-between gap-3 rounded-md py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-64"
-                  >
-                    <div className="min-w-0">
-                      <p
-                        dir="ltr"
-                        className="truncate text-start text-sm font-medium text-foreground"
+                  <div key={attachment.id} className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => void handleAttachmentDownload(attachment)}
+                      disabled={downloadingAttachmentId !== null}
+                      className="flex min-w-0 flex-1 items-center justify-between gap-3 rounded-md py-3 text-start transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-wait disabled:opacity-64"
+                    >
+                      <div className="min-w-0">
+                        <p
+                          dir="ltr"
+                          className="truncate text-start text-sm font-medium text-foreground"
+                        >
+                          {attachment.fileName}
+                        </p>
+                        <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
+                          {formatBytes(attachment.sizeBytes)}
+                        </p>
+                      </div>
+                      <span className="shrink-0 text-sm font-medium text-primary">
+                        {downloadingAttachmentId === attachment.id ? 'جارٍ التحميل...' : 'تحميل'}
+                      </span>
+                    </button>
+                    {isPreviewableAttachment(attachment) && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-label={`معاينة ${attachment.fileName}`}
+                        onClick={() => void openPreview(attachment)}
+                        disabled={previewOpening}
+                        className="shrink-0 text-primary"
                       >
-                        {attachment.fileName}
-                      </p>
-                      <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">
-                        {formatBytes(attachment.sizeBytes)}
-                      </p>
-                    </div>
-                    <span className="shrink-0 text-sm font-medium text-primary">
-                      {downloadingAttachmentId === attachment.id ? 'جارٍ التحميل...' : 'تحميل'}
-                    </span>
-                  </button>
+                        معاينة
+                      </Button>
+                    )}
+                  </div>
                 ))}
               </div>
             </section>

@@ -278,6 +278,12 @@ export const api = {
     },
   },
   attachments: {
+    createPreviewToken: async (id: number) => {
+      const { token } = await request<{ token: string }>(`/attachments/${id}/preview-token`, {
+        method: 'POST',
+      })
+      return `${BASE_URL}/attachments/${id}/preview?token=${encodeURIComponent(token)}`
+    },
     download: async (id: number, fileName: string) => {
       const blob = await request<Blob>(`/attachments/${id}/download`, {
         responseType: 'blob',

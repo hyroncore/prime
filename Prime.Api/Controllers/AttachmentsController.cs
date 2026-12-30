@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using System.Security.Claims;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
@@ -23,18 +24,26 @@ public class AttachmentsController : ControllerBase
         ".zip", ".rar", ".7z", ".dwg", ".dxf", ".txt", ".csv",
     };
 
+    private static readonly string[] PreviewExtensions =
+    {
+        ".pdf", ".jpg", ".jpeg", ".png", ".gif", ".webp", ".txt", ".csv",
+    };
+
     private readonly PrimeDbContext _db;
     private readonly IFileStorage _storage;
     private readonly ILogger<AttachmentsController> _logger;
+    private readonly TokenService? _tokens;
 
     public AttachmentsController(
         PrimeDbContext db,
         IFileStorage storage,
-        ILogger<AttachmentsController> logger)
+        ILogger<AttachmentsController> logger,
+        TokenService? tokens = null)
     {
         _db = db;
         _storage = storage;
         _logger = logger;
+        _tokens = tokens;
     }
 
     [HttpPost("requisitions/{id:int}/attachments")]
@@ -239,6 +248,119 @@ public class AttachmentsController : ControllerBase
         return File(stream, attachment.ContentType, attachment.FileName);
     }
 
+    [HttpPost("attachments/{id:int}/preview-token")]
+    public async Task<ActionResult<AttachmentPreviewTokenDto>> CreatePreviewToken(int id)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var attachment = await _db.RequisitionAttachments
+            .Include(a => a.Requisition)!
+                .ThenInclude(r => r!.CreatedBy)
+            .FirstOrDefaultAsync(a => a.Id == id);
+
+        if (attachment is null)
+        {
+            return NotFound(new { message = "المرفق غير موجود." });
+        }
+
+        if (attachment.Requisition is null ||
+            !RequisitionAccess.CanAccess(attachment.Requisition, User))
+        {
+            return Forbid();
+        }
+
+        var extension = Path.GetExtension(attachment.FileName).ToLowerInvariant();
+        if (!PreviewExtensions.Contains(extension))
+        {
+            return BadRequest(new { message = "نوع الملف لا يدعم المعاينة." });
+        }
+
+        if (_tokens is null)
+        {
+            return StatusCode(
+                StatusCodes.Status500InternalServerError,
+                new { message = "خدمة المعاينة غير مهيأة." });
+        }
+
+        var token = _tokens.CreateAttachmentPreviewToken(attachment.Id, GetCurrentUserId());
+        return Ok(new AttachmentPreviewTokenDto(token));
+    }
+
+    [AllowAnonymous]
+    [HttpGet("attachments/{id:int}/preview")]
+    public async Task<IActionResult> Preview(int id, [FromQuery] string? token)
+    {
+        var claims = _tokens?.ValidateAttachmentPreviewToken(token);
+        if (claims is null)
+        {
+            return Unauthorized(new { message = "رمز المعاينة غير صالح أو منتهي الصلاحية." });
+        }
+
+        if (claims.AttachmentId != id)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = "رمز المعاينة لا يطابق المرفق." });
+        }
+
+        var attachment = await _db.RequisitionAttachments
+            .Include(a => a.Requisition)!
+                .ThenInclude(r => r!.CreatedBy)
+            .FirstOrDefaultAsync(a => a.Id == id);
+
+        if (attachment is null)
+        {
+            return NotFound(new { message = "المرفق غير موجود." });
+        }
+
+        var user = await _db.Users
+            .AsNoTracking()
+            .FirstOrDefaultAsync(u => u.Id == claims.UserId && u.IsActive);
+        if (user is null)
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = "لا تملك صلاحية الوصول إلى هذا المرفق." });
+        }
+
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
+            new Claim(ClaimTypes.Role, user.Role),
+        }, "preview"));
+
+        if (attachment.Requisition is null ||
+            !RequisitionAccess.CanAccess(attachment.Requisition, principal))
+        {
+            return StatusCode(
+                StatusCodes.Status403Forbidden,
+                new { message = "لا تملك صلاحية الوصول إلى هذا المرفق." });
+        }
+
+        var previewContentType = GetPreviewContentType(
+            attachment.FileName,
+            attachment.ContentType);
+        if (previewContentType is null)
+        {
+            return BadRequest(new { message = "نوع الملف لا يدعم المعاينة." });
+        }
+
+        var storageKey = AttachmentStorageKeys.For(
+            attachment.RequisitionId,
+            attachment.StoredFileName);
+        var stream = await _storage.OpenReadAsync(storageKey, HttpContext.RequestAborted);
+        if (stream is null)
+        {
+            return NotFound(new { message = "الملف غير موجود." });
+        }
+
+        var disposition = new ContentDispositionHeaderValue("inline");
+        disposition.SetHttpFileName(attachment.FileName);
+        Response.Headers["Content-Disposition"] = disposition.ToString();
+        Response.Headers["X-Content-Type-Options"] = "nosniff";
+
+        return File(stream, previewContentType, enableRangeProcessing: true);
+    }
+
     [Authorize(Policy = "req:edit")]
     [HttpDelete("attachments/{id:int}")]
     public async Task<IActionResult> Delete(int id)
@@ -305,6 +427,39 @@ public class AttachmentsController : ControllerBase
         a.UploadedAt,
         a.ClientResponseRoundId,
         a.PartType);
+
+    private static string? GetPreviewContentType(string fileName, string? storedContentType)
+    {
+        var extension = Path.GetExtension(fileName).ToLowerInvariant();
+        var expectedContentType = extension switch
+        {
+            ".pdf" => "application/pdf",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".png" => "image/png",
+            ".gif" => "image/gif",
+            ".webp" => "image/webp",
+            ".txt" or ".csv" => "text/plain; charset=utf-8",
+            _ => null,
+        };
+
+        if (expectedContentType is null)
+        {
+            return null;
+        }
+
+        if (extension is ".txt" or ".csv")
+        {
+            return expectedContentType;
+        }
+
+        var storedMediaType = storedContentType?
+            .Split(';', 2)[0]
+            .Trim()
+            .ToLowerInvariant();
+        return string.Equals(storedMediaType, expectedContentType, StringComparison.Ordinal)
+            ? storedContentType!
+            : expectedContentType;
+    }
 
     private int GetCurrentUserId()
     {

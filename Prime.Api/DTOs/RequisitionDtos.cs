@@ -26,6 +26,8 @@ public record AttachmentDto(
     int? ClientResponseRoundId = null,
     string? PartType = null);
 
+public record AttachmentPreviewTokenDto(string Token);
+
 public record ClientPartResponseDto(
     int Id,
     int ClientResponseRoundId,

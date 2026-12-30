@@ -42,6 +42,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog'
 import { useToast } from '@/hooks/use-toast'
+import { useAttachmentPreview, isPreviewableAttachment } from '@/hooks/useAttachmentPreview'
 import { useFileDropzone } from '@/hooks/useFileDropzone'
 import { api } from '@/lib/api'
 import {
@@ -272,6 +273,7 @@ export function RequisitionDetailPage() {
   const [attachmentsBusy, setAttachmentsBusy] = useState(false)
   const [attachmentFailures, setAttachmentFailures] = useState<FailedAttachment[]>([])
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState<number | null>(null)
+  const { isOpening: previewOpening, error: previewError, openPreview } = useAttachmentPreview()
   const [confirmAttachmentDelete, setConfirmAttachmentDelete] = useState<AttachmentDto | null>(null)
   const [attachmentDeleting, setAttachmentDeleting] = useState(false)
   const [attachmentDeleteError, setAttachmentDeleteError] = useState<string | null>(null)
@@ -989,6 +991,19 @@ export function RequisitionDetailPage() {
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                   {formatBytes(attachment.sizeBytes)}
                 </span>
+                {isPreviewableAttachment(attachment) && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`معاينة ${attachment.fileName}`}
+                    onClick={() => void openPreview(attachment)}
+                    disabled={previewOpening}
+                    className="shrink-0 text-primary"
+                  >
+                    معاينة
+                  </Button>
+                )}
               </li>
             ))}
           </ul>
@@ -1558,6 +1573,12 @@ export function RequisitionDetailPage() {
               </TabsTrigger>
             </TabsList>
 
+            {previewError && (
+              <p role="alert" className="text-xs text-muted-foreground">
+                {previewError}
+              </p>
+            )}
+
             <TabsContent value="request" className="min-w-0 space-y-8">
           <section aria-labelledby="details-heading" className="min-w-0 space-y-4">
             <h2 id="details-heading" className="text-base font-semibold text-foreground">
@@ -1667,6 +1688,19 @@ export function RequisitionDetailPage() {
                             {formatBytes(attachment.sizeBytes)}، {formatDate(attachment.uploadedAt)}
                           </span>
                         </button>
+                        {isPreviewableAttachment(attachment) && (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            aria-label={`معاينة ${attachment.fileName}`}
+                            onClick={() => void openPreview(attachment)}
+                            disabled={previewOpening}
+                            className="shrink-0 text-primary"
+                          >
+                            معاينة
+                          </Button>
+                        )}
                         <Button
                           type="button"
                           variant="ghost"
@@ -1987,6 +2021,19 @@ export function RequisitionDetailPage() {
                                     <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
                                       {formatBytes(attachment.sizeBytes)}
                                     </span>
+                                    {isPreviewableAttachment(attachment) && (
+                                      <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        aria-label={`معاينة ${attachment.fileName}`}
+                                        onClick={() => void openPreview(attachment)}
+                                        disabled={previewOpening}
+                                        className="shrink-0 text-primary"
+                                      >
+                                        معاينة
+                                      </Button>
+                                    )}
                                   </li>
                                 ))}
                               </ul>
