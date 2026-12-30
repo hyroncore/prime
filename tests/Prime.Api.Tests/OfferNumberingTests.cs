@@ -52,6 +52,14 @@ public sealed class OfferNumberingTests : IDisposable
     }
 
     [Fact]
+    public void FormatReferenceHidesSuffixForOriginalRevisionAndFormatsRevisedRevisions()
+    {
+        Assert.Equal("OT-2030-0001", OfferNumbering.FormatReference("OT-2030-0001", 0));
+        Assert.Equal("OT-2030-0001 rev. 01", OfferNumbering.FormatReference("OT-2030-0001", 1));
+        Assert.Equal("OF-2030-0002 rev. 12", OfferNumbering.FormatReference("OF-2030-0002", 12));
+    }
+
+    [Fact]
     public async Task ConcurrentFirstSendsReceiveDistinctSharedNumbers()
     {
         var year = DateTime.UtcNow.Year;
@@ -142,8 +150,8 @@ public sealed class OfferNumberingTests : IDisposable
             var parts = dto.ClientResponses!.Single().Responses!;
             var technical = parts.Single(part => part.PartType == nameof(OfferPartType.Technical));
             var financial = parts.Single(part => part.PartType == nameof(OfferPartType.Financial));
-            Assert.Equal(1, technical.OfferRevision);
-            Assert.Equal(1, financial.OfferRevision);
+            Assert.Equal(0, technical.OfferRevision);
+            Assert.Equal(0, financial.OfferRevision);
             Assert.Equal(
                 technical.OfferNumber![2..],
                 financial.OfferNumber![2..]);

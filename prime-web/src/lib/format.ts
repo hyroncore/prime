@@ -20,7 +20,7 @@ export function formatOfferReference(
   offerRevision?: number | null,
 ): string | null {
   if (!offerNumber) return null
-  if (offerRevision == null) return offerNumber
+  if (offerRevision == null || offerRevision <= 0) return offerNumber
   return `${offerNumber} rev. ${String(offerRevision).padStart(2, '0')}`
 }
 

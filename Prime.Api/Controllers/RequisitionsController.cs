@@ -981,9 +981,11 @@ public class RequisitionsController : ControllerBase
                 var priorCount = requisition.ClientResponses
                     .SelectMany(existingRound => existingRound.Responses)
                     .Count(response => response.PartType == partName);
-                var nextRevision = Math.Max(
-                    priorCount,
-                    priorRevisions.Count == 0 ? 0 : priorRevisions.Max()) + 1;
+                var nextRevision = priorCount == 0
+                    ? 0
+                    : Math.Max(
+                        priorCount,
+                        priorRevisions.Max() + 1);
 
                 var partResponse = new ClientPartResponse
                 {

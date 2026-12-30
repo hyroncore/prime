@@ -15,7 +15,9 @@ public static class OfferNumbering
     }
 
     public static string FormatReference(string offerNumber, int offerRevision)
-        => $"{offerNumber} rev. {offerRevision:D2}";
+        => offerRevision <= 0
+            ? offerNumber
+            : $"{offerNumber} rev. {offerRevision:D2}";
 
     public static string? BuildReferenceList(IEnumerable<ClientPartResponse> responses)
     {
