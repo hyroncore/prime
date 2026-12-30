@@ -92,7 +92,7 @@ public sealed class DashboardControllerTests : IDisposable
             Req("TP-03-0005", WorkflowStatus.SentToClient, RequestStatus.Completed, 2),
             Req("TP-03-0006", WorkflowStatus.SentToClient, RequestStatus.Completed, 3),
             Req("TP-03-0007", WorkflowStatus.InReview, RequestStatus.Cancelled, 2),
-            Req("TP-03-0008", WorkflowStatus.Archived, RequestStatus.Cancelled, 2),
+            Req("TP-03-0008", WorkflowStatus.SentToClient, RequestStatus.Archived, 2),
         };
         _db.PurchaseRequisitions.AddRange(requests);
         await _db.SaveChangesAsync();
@@ -143,7 +143,7 @@ public sealed class DashboardControllerTests : IDisposable
         Assert.Equal(1, response.ArchivedCount);
         Assert.Equal(1, response.WonCount);
         Assert.Equal(1, response.LostCount);
-        Assert.Equal(2, response.CancelledCount);
+        Assert.Equal(1, response.CancelledCount);
         Assert.Equal(50, response.WinRate);
     }
 
@@ -255,15 +255,25 @@ public sealed class DashboardControllerTests : IDisposable
             Assert.IsType<OkObjectResult>((await _controller.GetUserStats()).Result).Value);
 
         Assert.Equal(
-            new[] { draft.Id, revision.Id, approvedResponse.Id }.OrderBy(id => id),
+            new[] { draft.Id, revision.Id }.OrderBy(id => id),
             response.ActionRequired.Select(request => request.Id).OrderBy(id => id));
         Assert.DoesNotContain(response.ActionRequired, request => request.Id == 2);
         Assert.Contains(response.ActionRequired, request =>
             request.Id == revision.Id &&
             request.NextAction == "نفّذ ملاحظات المدير ثم أرسل العمل المعدّل للمراجعة");
-        Assert.Contains(response.ActionRequired, request =>
-            request.Id == approvedResponse.Id &&
-            request.NextAction == "استكمل الإغلاق وأكمل الطلب");
+        Assert.DoesNotContain(response.ActionRequired, request => request.Id == approvedResponse.Id);
+
+        var readyForSupply = Req("TP-03-0013", WorkflowStatus.ApprovedByClient, RequestStatus.Active, 2);
+        var underSupply = Req("TP-03-0014", WorkflowStatus.UnderSupply, RequestStatus.Active, 2);
+        _db.PurchaseRequisitions.AddRange(readyForSupply, underSupply);
+        await _db.SaveChangesAsync();
+
+        var updated = Assert.IsType<UserDashboardStatsDto>(
+            Assert.IsType<OkObjectResult>((await _controller.GetUserStats()).Result).Value);
+        Assert.Contains(updated.ActionRequired, request =>
+            request.Id == readyForSupply.Id && request.NextAction == "بدء التوريد");
+        Assert.Contains(updated.ActionRequired, request =>
+            request.Id == underSupply.Id && request.NextAction == "تأكيد التوريد");
     }
 
     [Fact]

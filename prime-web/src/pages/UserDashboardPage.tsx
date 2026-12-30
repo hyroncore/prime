@@ -38,10 +38,10 @@ function nextActionForRequest(
   actionRequired: UrgentRequisitionDto | undefined,
 ) {
   if (actionRequired?.nextAction) return actionRequired.nextAction
-  if (requisition.requestStatus === 'Completed' || requisition.workflowStatus === 'Archived') {
-    return 'اكتمل الطلب وتمت أرشفته'
-  }
+  if (requisition.requestStatus === 'Archived') return 'اكتمل الطلب وتمت أرشفته'
   if (requisition.requestStatus === 'Cancelled') return 'تم إلغاء الطلب'
+  if (requisition.workflowStatus === 'Supplied') return 'بانتظار الأرشفة التلقائية'
+  if (requisition.requestStatus === 'Completed') return 'اكتمل الطلب'
   switch (requisition.workflowStatus) {
     case 'Draft':
       return 'أكمل بيانات الطلب وأرسله للمراجعة'
@@ -51,6 +51,10 @@ function nextActionForRequest(
       return 'تابع تجهيز المستندات المطلوبة'
     case 'SentToClient':
       return 'بانتظار رد العميل'
+    case 'ApprovedByClient':
+      return 'بدء التوريد'
+    case 'UnderSupply':
+      return 'تأكيد التوريد'
   }
 }
 

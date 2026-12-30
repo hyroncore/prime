@@ -113,8 +113,8 @@ export function useWorkflow(): UseWorkflowReturn {
         sectorCode: filters.sectorCode ?? undefined,
         from: filters.from ?? undefined,
         to: filters.to ?? undefined,
-        status: activeTab === 'review' ? 'Active' : 'Completed,Cancelled',
-        workflowStatus: activeTab === 'review' ? 'InReview' : 'Archived',
+        status: activeTab === 'review' ? 'Active' : 'Archived',
+        workflowStatus: activeTab === 'review' ? 'InReview' : undefined,
         page,
         pageSize,
       })

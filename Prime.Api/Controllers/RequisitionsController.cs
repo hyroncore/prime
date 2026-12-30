@@ -119,18 +119,14 @@ public class RequisitionsController : ControllerBase
                 (
                     r.Status == nameof(WorkflowStatus.Draft) ||
                     r.Status == nameof(WorkflowStatus.InProgress) ||
+                    r.Status == nameof(WorkflowStatus.ApprovedByClient) ||
+                    r.Status == nameof(WorkflowStatus.UnderSupply) ||
                     (
                         r.Status == nameof(WorkflowStatus.SentToClient) &&
-                        (
-                            r.ClientResponses
-                                .OrderByDescending(response => response.SubmittedAt)
-                                .Select(response => response.Status)
-                                .FirstOrDefault() == nameof(ClientResponseStatus.Approved) ||
-                            r.ClientResponses
-                                .OrderByDescending(response => response.SubmittedAt)
-                                .Select(response => response.Status)
-                                .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
-                        )
+                        r.ClientResponses
+                            .OrderByDescending(response => response.SubmittedAt)
+                            .Select(response => response.Status)
+                            .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
                     )
                 ));
         }
@@ -577,6 +573,7 @@ public class RequisitionsController : ControllerBase
         var responseDateUtc = DateTime.SpecifyKind(request.ResponseDate, DateTimeKind.Utc);
         var comments = NormalizeNotes(request.Comments);
         var currentUserId = GetCurrentUserId();
+        var transitionedToApprovedByClient = false;
 
         if (round.Responses.Count > 0)
         {
@@ -614,6 +611,13 @@ public class RequisitionsController : ControllerBase
                     requisition.Status = nameof(WorkflowStatus.InProgress);
                     requisition.ReviewType = null;
                 }
+                else if (requisition.Status == nameof(WorkflowStatus.SentToClient) &&
+                         HasBothPartsApproved(requisition))
+                {
+                    requisition.Status = nameof(WorkflowStatus.ApprovedByClient);
+                    requisition.ReviewType = null;
+                    transitionedToApprovedByClient = true;
+                }
             }
 
             requisition.OutcomeRecordedAt = responseDateUtc;
@@ -632,7 +636,10 @@ public class RequisitionsController : ControllerBase
                 partNotes,
                 now,
                 requisition.ReviewType);
-            AddClientResponseNotification(requisition, responseType);
+            if (transitionedToApprovedByClient)
+                RecordApprovedByClientTransition(requisition, previousStatus, now);
+            else
+                AddClientResponseNotification(requisition, responseType);
             await _db.SaveChangesAsync();
 
             return Ok(ToDto(requisition, includeHistory: true));
@@ -650,6 +657,14 @@ public class RequisitionsController : ControllerBase
             requisition.Status = nameof(WorkflowStatus.InReview);
             requisition.ReviewType = nameof(RequisitionReviewType.ClientChangesReview);
         }
+        else if (responseType == ClientResponseStatus.Approved &&
+                 requisition.Status == nameof(WorkflowStatus.SentToClient) &&
+                 HasBothPartsApproved(requisition))
+        {
+            requisition.Status = nameof(WorkflowStatus.ApprovedByClient);
+            requisition.ReviewType = null;
+            transitionedToApprovedByClient = true;
+        }
         requisition.OutcomeRecordedAt = responseDateUtc;
         requisition.OutcomeRecordedById = currentUserId;
         requisition.UpdatedAt = now;
@@ -666,7 +681,10 @@ public class RequisitionsController : ControllerBase
             notes,
             now,
             requisition.ReviewType);
-        AddClientResponseNotification(requisition, responseType);
+        if (transitionedToApprovedByClient)
+            RecordApprovedByClientTransition(requisition, previousStatus, now);
+        else
+            AddClientResponseNotification(requisition, responseType);
         await _db.SaveChangesAsync();
 
         return Ok(ToDto(requisition, includeHistory: true));
@@ -720,14 +738,30 @@ public class RequisitionsController : ControllerBase
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (requisition.Status is nameof(WorkflowStatus.ApprovedByClient)
+            or nameof(WorkflowStatus.UnderSupply)
+            or nameof(WorkflowStatus.Supplied))
+            return Conflict(new { message = "This request has already moved past client approval. Use the supply workflow instead." });
         if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
             requisition.Status != nameof(WorkflowStatus.SentToClient))
             return BadRequest(new { message = "Only active requests sent to the client can be completed." });
-        if (!OfferWorkflowService.CanComplete(requisition, out _))
+        if (!OfferWorkflowService.CanComplete(requisition, out var dueToRejection))
             return BadRequest(new { message = "Both offer parts must be approved or at least one part must be rejected before completion." });
 
         var now = DateTime.UtcNow;
         var notes = NormalizeNotes(request.Notes);
+        if (!dueToRejection && HasBothPartResponsesApproved(requisition))
+        {
+            var previousStatus = requisition.Status;
+            requisition.Status = nameof(WorkflowStatus.ApprovedByClient);
+            requisition.ReviewType = null;
+            requisition.UpdatedAt = now;
+            RecordApprovedByClientTransition(requisition, previousStatus, now, notes);
+            await _db.SaveChangesAsync();
+
+            return Ok(ToDto(requisition, includeHistory: true));
+        }
+
         requisition.RequestStatus = nameof(RequestStatus.Completed);
         requisition.CompletedAt = now;
         requisition.UpdatedAt = now;
@@ -737,6 +771,72 @@ public class RequisitionsController : ControllerBase
             NotificationTypes.RequestCompleted,
             $"اكتملت معالجة الطلب: {requisition.Identifier}",
             notes ?? "Request completed.");
+        await _db.SaveChangesAsync();
+
+        return Ok(ToDto(requisition, includeHistory: true));
+    }
+
+    [HttpPost("{id:int}/start-supply")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<ActionResult<RequisitionDto>> StartSupply(
+        int id,
+        [FromBody] RequestSubmitRequest? request = null)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
+            requisition.Status != nameof(WorkflowStatus.ApprovedByClient))
+            return Conflict(new { message = "Supply can only be started for active requests approved by the client." });
+
+        var now = DateTime.UtcNow;
+        var notes = NormalizeNotes(request?.Notes);
+        var previousStatus = requisition.Status;
+        requisition.Status = nameof(WorkflowStatus.UnderSupply);
+        requisition.UpdatedAt = now;
+        AddAudit(requisition, "SupplyStarted", previousStatus, requisition.Status, notes, now);
+        AddWorkflowNotifications(
+            requisition,
+            NotificationTypes.UnderSupply,
+            $"بدأ توريد الطلب: {requisition.Identifier}",
+            notes ?? "Supply has started.",
+            deterministicDedup: true);
+        await _db.SaveChangesAsync();
+
+        return Ok(ToDto(requisition, includeHistory: true));
+    }
+
+    [HttpPost("{id:int}/confirm-supply")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<ActionResult<RequisitionDto>> ConfirmSupply(
+        int id,
+        [FromBody] RequestSubmitRequest? request = null)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (requisition.Status == nameof(WorkflowStatus.Supplied))
+            return Ok(ToDto(requisition, includeHistory: true));
+        if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
+            requisition.Status != nameof(WorkflowStatus.UnderSupply))
+            return Conflict(new { message = "Supply can only be confirmed while the request is under supply." });
+
+        var now = DateTime.UtcNow;
+        var notes = NormalizeNotes(request?.Notes);
+        var previousStatus = requisition.Status;
+        requisition.Status = nameof(WorkflowStatus.Supplied);
+        requisition.RequestStatus = nameof(RequestStatus.Completed);
+        requisition.CompletedAt = now;
+        requisition.UpdatedAt = now;
+        AddAudit(requisition, "SupplyConfirmed", previousStatus, requisition.Status, notes, now);
+        AddWorkflowNotifications(
+            requisition,
+            NotificationTypes.Supplied,
+            $"تم توريد الطلب: {requisition.Identifier}",
+            notes ?? "Supply has been confirmed.",
+            deterministicDedup: true);
         await _db.SaveChangesAsync();
 
         return Ok(ToDto(requisition, includeHistory: true));
@@ -915,6 +1015,49 @@ public class RequisitionsController : ControllerBase
     private static string? NormalizeNotes(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private static bool HasBothPartResponsesApproved(PurchaseRequisition requisition)
+    {
+        var latestParts = OfferWorkflowService.LatestPartResponses(requisition);
+        var technicalApproved = latestParts.Any(response =>
+            response.PartType == nameof(OfferPartType.Technical) &&
+            response.Status == nameof(ClientResponseStatus.Approved));
+        var financialApproved = latestParts.Any(response =>
+            response.PartType == nameof(OfferPartType.Financial) &&
+            response.Status == nameof(ClientResponseStatus.Approved));
+        return technicalApproved && financialApproved;
+    }
+
+    private static bool HasBothPartsApproved(PurchaseRequisition requisition)
+    {
+        var latestParts = OfferWorkflowService.LatestPartResponses(requisition);
+        if (latestParts.Count > 0)
+            return HasBothPartResponsesApproved(requisition);
+        return OfferWorkflowService.LatestRound(requisition)?.Status ==
+               nameof(ClientResponseStatus.Approved);
+    }
+
+    private void RecordApprovedByClientTransition(
+        PurchaseRequisition requisition,
+        string? previousStatus,
+        DateTime now,
+        string? notes = null)
+    {
+        AddAudit(
+            requisition,
+            "ApprovedByClient",
+            previousStatus,
+            requisition.Status,
+            notes ?? "Both offer parts were approved by the client.",
+            now,
+            requisition.ReviewType);
+        AddWorkflowNotifications(
+            requisition,
+            NotificationTypes.ApprovedByClient,
+            $"اعتمد العميل الطلب: {requisition.Identifier}",
+            "وافق العميل على العرض. يمكن الآن بدء التوريد.",
+            deterministicDedup: true);
+    }
+
     private void AddClientResponseNotification(
         PurchaseRequisition requisition,
         ClientResponseStatus responseType)
@@ -1034,7 +1177,8 @@ public class RequisitionsController : ControllerBase
         PurchaseRequisition requisition,
         string type,
         string title,
-        string message)
+        string message,
+        bool deterministicDedup = false)
     {
         if (!_notificationsEnabled) return;
 
@@ -1043,12 +1187,16 @@ public class RequisitionsController : ControllerBase
         if (requisition.CreatedBy?.ManagerId is > 0) recipientIds.Add(requisition.CreatedBy.ManagerId.Value);
         if (recipientIds.Count == 0)
         {
-            AddNotification(requisition, type, title, message, null);
+            var dedupKey = deterministicDedup ? $"{type}:{requisition.Id}:" : null;
+            AddNotification(requisition, type, title, message, null, dedupKey);
             return;
         }
 
         foreach (var recipientId in recipientIds)
-            AddNotification(requisition, type, title, message, recipientId);
+        {
+            var dedupKey = deterministicDedup ? $"{type}:{requisition.Id}:{recipientId}" : null;
+            AddNotification(requisition, type, title, message, recipientId, dedupKey);
+        }
     }
 
     private void AddNotification(
@@ -1056,8 +1204,15 @@ public class RequisitionsController : ControllerBase
         string type,
         string title,
         string message,
-        int? recipientUserId)
+        int? recipientUserId,
+        string? dedupKey = null)
     {
+        var key = dedupKey ?? $"{type}:{requisition.Id}:{recipientUserId}:{Guid.NewGuid():N}";
+        if (dedupKey is not null &&
+            (_db.Notifications.Local.Any(n => n.DedupKey == key) ||
+             _db.Notifications.Any(n => n.DedupKey == key)))
+            return;
+
         _db.Notifications.Add(new Notification
         {
             RequisitionId = requisition.Id,
@@ -1065,7 +1220,7 @@ public class RequisitionsController : ControllerBase
             Type = type,
             Title = title,
             Message = message,
-            DedupKey = $"{type}:{requisition.Id}:{recipientUserId}:{Guid.NewGuid():N}",
+            DedupKey = key,
             CreatedAt = DateTime.UtcNow,
         });
     }

@@ -22,6 +22,8 @@ public class AuthEnforcementTests
             [nameof(RequisitionsController.RecordClientResponse)] = "req:request_submit",
             [nameof(RequisitionsController.SubmitRevisedWork)] = "req:request_submit",
             [nameof(RequisitionsController.Complete)] = "req:request_submit",
+            [nameof(RequisitionsController.StartSupply)] = "req:request_submit",
+            [nameof(RequisitionsController.ConfirmSupply)] = "req:request_submit",
             [nameof(RequisitionsController.ReviewAction)] = "req:review_action",
         };
 

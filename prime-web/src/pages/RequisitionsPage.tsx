@@ -81,6 +81,15 @@ function getEmployeeAction(row: RequisitionDto): { label: string; href: string }
   if (row.workflowStatus === 'SentToClient') {
     return { label: 'تسجيل رد العميل', href: `/requisitions/${row.id}#client-response` }
   }
+  if (row.workflowStatus === 'ApprovedByClient') {
+    return { label: 'بدء التوريد', href: `/requisitions/${row.id}` }
+  }
+  if (row.workflowStatus === 'UnderSupply') {
+    return { label: 'تأكيد التوريد', href: `/requisitions/${row.id}` }
+  }
+  if (row.workflowStatus === 'Supplied') {
+    return { label: 'بانتظار الأرشفة التلقائية', href: `/requisitions/${row.id}` }
+  }
   return { label: 'متابعة المراجعة', href: `/requisitions/${row.id}` }
 }
 

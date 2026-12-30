@@ -559,9 +559,10 @@ public sealed class RequisitionsControllerTests : IDisposable
             Assert.IsType<OkObjectResult>(result.Result).Value);
 
         Assert.Equal(
-            new[] { draft.Id, approvedResponse.Id }.OrderBy(id => id),
-            page.Items.Select(item => item.Id).OrderBy(id => id));
+            new[] { draft.Id },
+            page.Items.Select(item => item.Id));
         Assert.DoesNotContain(page.Items, item => item.Id == waitingForClient.Id);
+        Assert.DoesNotContain(page.Items, item => item.Id == approvedResponse.Id);
     }
 
     [Fact]
@@ -766,12 +767,22 @@ public sealed class RequisitionsControllerTests : IDisposable
                 DateTime.UtcNow,
                 "Financial approved by client",
                 nameof(OfferPartType.Financial)));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), Dto(recordedFinancial).WorkflowStatus);
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), Dto(recordedFinancial).WorkflowStatus);
 
         var completed = await _controller.Complete(
             requisition.Id,
             new RequestSubmitRequest("Completed by manager"));
-        Assert.Equal(nameof(RequestStatus.Completed), Dto(completed).RequestStatus);
+        Assert.IsType<ConflictObjectResult>(completed.Result);
+
+        var started = await _controller.StartSupply(
+            requisition.Id,
+            new RequestSubmitRequest("Start supply"));
+        Assert.Equal(nameof(WorkflowStatus.UnderSupply), Dto(started).WorkflowStatus);
+        var supplied = await _controller.ConfirmSupply(
+            requisition.Id,
+            new RequestSubmitRequest("Supplied"));
+        Assert.Equal(nameof(WorkflowStatus.Supplied), Dto(supplied).WorkflowStatus);
+        Assert.Equal(nameof(RequestStatus.Completed), Dto(supplied).RequestStatus);
     }
 
     [Fact]
@@ -886,10 +897,14 @@ public sealed class RequisitionsControllerTests : IDisposable
                 DateTime.UtcNow,
                 null,
                 nameof(OfferPartType.Financial))));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), finalResponse.WorkflowStatus);
-        var completed = Dto(await _controller.Complete(
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), finalResponse.WorkflowStatus);
+        var started = Dto(await _controller.StartSupply(
             requisition.Id, new RequestSubmitRequest()));
-        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+        Assert.Equal(nameof(WorkflowStatus.UnderSupply), started.WorkflowStatus);
+        var supplied = Dto(await _controller.ConfirmSupply(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), supplied.RequestStatus);
+        Assert.Equal(nameof(WorkflowStatus.Supplied), supplied.WorkflowStatus);
     }
 
     [Fact]
@@ -1009,11 +1024,15 @@ public sealed class RequisitionsControllerTests : IDisposable
                 DateTime.UtcNow,
                 null,
                 nameof(OfferPartType.Financial))));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), financialApproved.WorkflowStatus);
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), financialApproved.WorkflowStatus);
 
-        var completed = Dto(await _controller.Complete(
+        var started = Dto(await _controller.StartSupply(
             requisition.Id, new RequestSubmitRequest()));
-        Assert.Equal(nameof(RequestStatus.Completed), completed.RequestStatus);
+        Assert.Equal(nameof(WorkflowStatus.UnderSupply), started.WorkflowStatus);
+        var supplied = Dto(await _controller.ConfirmSupply(
+            requisition.Id, new RequestSubmitRequest()));
+        Assert.Equal(nameof(RequestStatus.Completed), supplied.RequestStatus);
+        Assert.Equal(nameof(WorkflowStatus.Supplied), supplied.WorkflowStatus);
     }
 
     [Fact]
@@ -1342,6 +1361,161 @@ public sealed class RequisitionsControllerTests : IDisposable
         Assert.Equal(nameof(RequestStatus.Cancelled), Dto(result).RequestStatus);
         Assert.Equal(nameof(WorkflowStatus.InReview), Dto(result).WorkflowStatus);
         Assert.Equal("ReviewRejected", (await _db.RequisitionAuditLogs.SingleAsync()).Action);
+    }
+
+    private RequisitionsController CreateController(bool notificationsEnabled)
+    {
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Notifications:Enabled"] = notificationsEnabled ? "true" : "false",
+            })
+            .Build();
+        return new RequisitionsController(
+            _db,
+            CreateStorage(),
+            NullLogger<RequisitionsController>.Instance,
+            config);
+    }
+
+    [Fact]
+    public async Task SecondPartApprovalAutoTransitionsToApprovedByClientWithAuditAndDeterministicNotification()
+    {
+        var controller = CreateController(notificationsEnabled: true);
+        SetCurrentUser(controller, 1, UserRoles.User);
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+
+        await controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved), DateTime.UtcNow, null, nameof(OfferPartType.Technical)));
+        var result = await controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved), DateTime.UtcNow, null, nameof(OfferPartType.Financial)));
+
+        var dto = Assert.IsType<RequisitionDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), dto.WorkflowStatus);
+        Assert.Equal(nameof(RequestStatus.Active), dto.RequestStatus);
+        Assert.Contains(await _db.RequisitionAuditLogs.ToListAsync(), log => log.Action == "ApprovedByClient");
+
+        var notifications = await _db.Notifications
+            .Where(notification => notification.Type == NotificationTypes.ApprovedByClient)
+            .OrderBy(notification => notification.RecipientUserId)
+            .ToListAsync();
+        Assert.Equal(2, notifications.Count);
+        Assert.Equal($"ApprovedByClient:{requisition.Id}:1", notifications[0].DedupKey);
+        Assert.Equal($"ApprovedByClient:{requisition.Id}:2", notifications[1].DedupKey);
+    }
+
+    [Fact]
+    public async Task WholeRoundApprovalAutoTransitionsToApprovedByClient()
+    {
+        var controller = CreateController(notificationsEnabled: true);
+        SetCurrentUser(controller, 1, UserRoles.User);
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        _db.ClientResponseRounds.Add(new ClientResponseRound
+        {
+            RequisitionId = requisition.Id,
+            Status = nameof(ClientResponseStatus.Pending),
+            SubmittedAt = DateTime.UtcNow,
+            SubmittedById = 1,
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved), DateTime.UtcNow, "Legacy approval"));
+
+        var dto = Assert.IsType<RequisitionDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), dto.WorkflowStatus);
+        Assert.Contains(await _db.RequisitionAuditLogs.ToListAsync(), log => log.Action == "ApprovedByClient");
+        Assert.Contains(await _db.Notifications.ToListAsync(), notification =>
+            notification.Type == NotificationTypes.ApprovedByClient &&
+            notification.DedupKey == $"ApprovedByClient:{requisition.Id}:1");
+    }
+
+    [Fact]
+    public async Task CompleteCannotCloseBothApprovedRequestAndTransitionsToApprovedByClient()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        _db.ClientResponseRounds.Add(new ClientResponseRound
+        {
+            RequisitionId = requisition.Id,
+            Status = nameof(ClientResponseStatus.Approved),
+            SubmittedAt = DateTime.UtcNow,
+            Responses =
+            {
+                new ClientPartResponse
+                {
+                    PartType = nameof(OfferPartType.Technical),
+                    Status = nameof(ClientResponseStatus.Approved),
+                },
+                new ClientPartResponse
+                {
+                    PartType = nameof(OfferPartType.Financial),
+                    Status = nameof(ClientResponseStatus.Approved),
+                },
+            },
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.Complete(requisition.Id, new RequestSubmitRequest("Close"));
+
+        var dto = Assert.IsType<RequisitionDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal(nameof(WorkflowStatus.ApprovedByClient), dto.WorkflowStatus);
+        Assert.Equal(nameof(RequestStatus.Active), dto.RequestStatus);
+        Assert.Null(dto.CompletedAt);
+        Assert.IsType<ConflictObjectResult>(
+            (await _controller.Complete(requisition.Id, new RequestSubmitRequest("Close again"))).Result);
+    }
+
+    [Fact]
+    public async Task SupplyTransitionsValidateStageAndConfirmSupplyIsIdempotent()
+    {
+        var controller = CreateController(notificationsEnabled: true);
+        SetCurrentUser(controller, 1, UserRoles.User);
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.ApprovedByClient);
+        await SeedScopedAccessUsersAsync();
+        SetCurrentUser(controller, 10, UserRoles.User);
+        Assert.IsType<ForbidResult>((await controller.StartSupply(
+            requisition.Id, new RequestSubmitRequest())).Result);
+        SetCurrentUser(controller, 1, UserRoles.User);
+
+        Assert.IsType<ConflictObjectResult>((await controller.ConfirmSupply(
+            requisition.Id, new RequestSubmitRequest())).Result);
+        var started = await controller.StartSupply(
+            requisition.Id, new RequestSubmitRequest("Start supply"));
+        Assert.Equal(nameof(WorkflowStatus.UnderSupply), Dto(started).WorkflowStatus);
+        Assert.IsType<ConflictObjectResult>((await controller.StartSupply(
+            requisition.Id, new RequestSubmitRequest("Start again"))).Result);
+
+        var supplied = await controller.ConfirmSupply(
+            requisition.Id, new RequestSubmitRequest("Done"));
+        var dto = Dto(supplied);
+        Assert.Equal(nameof(WorkflowStatus.Supplied), dto.WorkflowStatus);
+        Assert.Equal(nameof(RequestStatus.Completed), dto.RequestStatus);
+        Assert.NotNull(dto.CompletedAt);
+        var auditCount = await _db.RequisitionAuditLogs.CountAsync(log => log.Action == "SupplyConfirmed");
+        var notificationCount = await _db.Notifications.CountAsync(
+            notification => notification.Type == NotificationTypes.Supplied);
+
+        var repeated = await controller.ConfirmSupply(
+            requisition.Id, new RequestSubmitRequest("Done again"));
+        Assert.IsType<OkObjectResult>(repeated.Result);
+        Assert.Equal(auditCount, await _db.RequisitionAuditLogs.CountAsync(log => log.Action == "SupplyConfirmed"));
+        Assert.Equal(notificationCount, await _db.Notifications.CountAsync(
+            notification => notification.Type == NotificationTypes.Supplied));
+        Assert.Contains(await _db.Notifications.ToListAsync(), notification =>
+            notification.Type == NotificationTypes.Supplied &&
+            notification.DedupKey == $"Supplied:{requisition.Id}:1");
     }
 
     private LocalFileStorage CreateStorage() =>

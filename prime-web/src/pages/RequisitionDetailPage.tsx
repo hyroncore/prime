@@ -71,7 +71,15 @@ import type {
 } from '@/lib/types'
 import { useAppStore } from '@/store'
 
-const WORKFLOW_STAGES: WorkflowStatus[] = ['Draft', 'InReview', 'InProgress', 'SentToClient', 'Archived']
+const WORKFLOW_STAGES: WorkflowStatus[] = [
+  'Draft',
+  'InReview',
+  'InProgress',
+  'SentToClient',
+  'ApprovedByClient',
+  'UnderSupply',
+  'Supplied',
+]
 const REVIEW_TYPE_LABELS = {
   InitialReview: 'المراجعة الأولية',
   ClientChangesReview: 'مراجعة تغييرات العميل',
@@ -166,10 +174,13 @@ function getNextRequiredAction(
     pendingParts: OfferPartType[]
     canComplete: boolean
     dueToRejection: boolean
+    bothPartsApproved: boolean
   },
 ) {
-  if (requisition.requestStatus === 'Completed') return 'اكتمل الطلب ولا توجد إجراءات أخرى.'
+  if (requisition.requestStatus === 'Archived') return 'اكتمل الطلب وتمت أرشفته.'
   if (requisition.requestStatus === 'Cancelled') return 'أُلغي الطلب ولا توجد إجراءات أخرى.'
+  if (requisition.workflowStatus === 'Supplied') return 'بانتظار الأرشفة التلقائية'
+  if (requisition.requestStatus === 'Completed') return 'اكتمل الطلب ولا توجد إجراءات أخرى.'
 
   switch (requisition.workflowStatus) {
     case 'Draft':
@@ -204,11 +215,11 @@ function getNextRequiredAction(
       if (offerContext.canComplete && offerContext.dueToRejection) {
         return 'رفض العميل جزءاً من العرض. يمكنك إكمال الطلب واستكمال إجراءات الإغلاق.'
       }
-      if (offerContext.canComplete) {
-        return 'وافق العميل على العرضين. يمكنك إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
+      if (offerContext.bothPartsApproved) {
+        return 'اعتمد العميل العرضين؛ سيبدأ التوريد من مرحلة معتمد من العميل.'
       }
       if (latestResponse?.status === 'Approved') {
-        return 'سجّل إكمال الطلب بعد استيفاء إجراءات الإغلاق.'
+        return 'اعتمد العميل العرض؛ سيبدأ التوريد من مرحلة معتمد من العميل.'
       }
       if (latestResponse?.status === 'Rejected') {
         return 'استكمل إجراء الإغلاق بعد تسجيل رفض العميل.'
@@ -220,8 +231,10 @@ function getNextRequiredAction(
         return 'طلب العميل تعديلات؛ بانتظار مراجعة المدير.'
       }
       return 'الطلب بانتظار رد العميل؛ سجّل الرد يدوياً عند استلامه.'
-    case 'Archived':
-      return 'اكتمل الطلب وتمت أرشفته.'
+    case 'ApprovedByClient':
+      return 'بدء التوريد'
+    case 'UnderSupply':
+      return 'تأكيد التوريد'
   }
 }
 
@@ -777,17 +790,22 @@ export function RequisitionDetailPage() {
   const hasRejectedPart = latestPartResponses.some((partResponse) => partResponse.status === 'Rejected')
   const bothPartsApproved =
     latestTechnical?.status === 'Approved' && latestFinancial?.status === 'Approved'
-  const hasLegacyOutcome =
-    latestPartResponses.length === 0 &&
-    (latestResponse?.status === 'Approved' || latestResponse?.status === 'Rejected')
+  const dueToRejection =
+    hasRejectedPart ||
+    (latestPartResponses.length === 0 && latestResponse?.status === 'Rejected')
   const canComplete =
     canSubmitAsOwner &&
     isActive &&
     detail.workflowStatus === 'SentToClient' &&
-    (hasRejectedPart || bothPartsApproved || hasLegacyOutcome)
-  const dueToRejection =
-    hasRejectedPart ||
-    (latestPartResponses.length === 0 && latestResponse?.status === 'Rejected')
+    dueToRejection
+  const canStartSupply =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'ApprovedByClient'
+  const canConfirmSupply =
+    canSubmitAsOwner &&
+    isActive &&
+    detail.workflowStatus === 'UnderSupply'
   const canCancel = role === 'Manager' && isResponsibleManager && isActive
   const canEdit =
     permissions.includes('req:edit') &&
@@ -801,13 +819,13 @@ export function RequisitionDetailPage() {
     detail.workflowStatus === 'Draft'
   const hasWorkflowAction =
     canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
-    canRecordResponse || canComplete || canCancel
+    canRecordResponse || canComplete || canStartSupply || canConfirmSupply || canCancel
   const hasActionAboveCancel =
     canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
-    canRecordResponse || canComplete
+    canRecordResponse || canComplete || canStartSupply || canConfirmSupply
   const hasNotesAction =
     canSubmitInitialReview || canReview || canSubmitRevisedWork ||
-    canComplete || canCancel
+    canComplete || canStartSupply || canConfirmSupply || canCancel
   const notesRequired = canSubmitInitialReview || canReview || canCancel
   const nextAction = getNextRequiredAction(detail, latestResponse, hasRequestedChanges, {
     offerType,
@@ -816,6 +834,7 @@ export function RequisitionDetailPage() {
     pendingParts,
     canComplete,
     dueToRejection,
+    bothPartsApproved,
   })
   const isTerminalRequest = !isActive
   const confirmIsReject = confirmWorkflowAction === 'reject'
@@ -1036,6 +1055,7 @@ export function RequisitionDetailPage() {
             <Button
               type="button"
               variant="ghost"
+              disabled={busy}
               onClick={() => navigate(`/requisitions/${detail.id}/print`)}
             >
               <PrinterIcon aria-hidden="true" />
@@ -1045,6 +1065,7 @@ export function RequisitionDetailPage() {
               <Button
                 type="button"
                 variant="ghost"
+                disabled={busy}
                 onClick={() => navigate(`/requisitions/${detail.id}/edit`)}
               >
                 <PencilSimpleIcon aria-hidden="true" />
@@ -1055,6 +1076,7 @@ export function RequisitionDetailPage() {
               <Button
                 type="button"
                 variant="ghost"
+                disabled={busy}
                 className="text-destructive hover:text-destructive"
                 aria-haspopup="dialog"
                 onClick={() => {
@@ -1529,6 +1551,42 @@ export function RequisitionDetailPage() {
                         loading={busyAction === 'complete'}
                       >
                         إكمال الطلب
+                      </Button>
+                    )}
+
+                    {canStartSupply && (
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => void handleWorkflowRequest(
+                          (message) => api.requisitions.startSupply(requisitionId, message || undefined),
+                          'تم بدء التوريد',
+                          'تعذر بدء التوريد',
+                          'start-supply',
+                          { notesRequired: false },
+                        )}
+                        disabled={busy}
+                        loading={busyAction === 'start-supply'}
+                      >
+                        بدء التوريد
+                      </Button>
+                    )}
+
+                    {canConfirmSupply && (
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => void handleWorkflowRequest(
+                          (message) => api.requisitions.confirmSupply(requisitionId, message || undefined),
+                          'تم تأكيد التوريد',
+                          'تعذر تأكيد التوريد',
+                          'confirm-supply',
+                          { notesRequired: false },
+                        )}
+                        disabled={busy}
+                        loading={busyAction === 'confirm-supply'}
+                      >
+                        تأكيد التوريد
                       </Button>
                     )}
 

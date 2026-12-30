@@ -31,6 +31,7 @@ public class DashboardController : ControllerBase
             var requisitions = RequisitionAccess.ApplyScope(
                 _db.PurchaseRequisitions.AsQueryable(), User);
             var workflowCounts = await requisitions
+                .Where(r => r.RequestStatus != nameof(RequestStatus.Archived))
                 .GroupBy(r => r.Status)
                 .Select(group => new { Status = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(group => group.Status, group => group.Count);
@@ -42,11 +43,13 @@ public class DashboardController : ControllerBase
             var reviewCount = CountWorkflow(nameof(WorkflowStatus.InReview));
             var processingCount = CountWorkflow(nameof(WorkflowStatus.InProgress));
             var submittedCount = CountWorkflow(nameof(WorkflowStatus.SentToClient));
-            var archivedCount = CountWorkflow(nameof(WorkflowStatus.Archived));
+            var archivedCount = await requisitions.CountAsync(r =>
+                r.RequestStatus == nameof(RequestStatus.Archived));
             var cancelledCount = await requisitions.CountAsync(r =>
                 r.RequestStatus == nameof(RequestStatus.Cancelled));
             var completedOutcomes = await requisitions
-                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed) ||
+                            r.RequestStatus == nameof(RequestStatus.Archived))
                 .Select(r => r.ClientResponses
                     .OrderByDescending(response => response.SubmittedAt)
                     .Select(response => response.Status)
@@ -113,7 +116,8 @@ public class DashboardController : ControllerBase
                 .OrderByDescending(group => group.Total)
                 .ToListAsync();
             var wonByClient = await requisitions
-                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed) ||
+                            r.RequestStatus == nameof(RequestStatus.Archived))
                 .Select(r => new
                 {
                     r.ClientId,
@@ -220,7 +224,8 @@ public class DashboardController : ControllerBase
                 r.Status == nameof(WorkflowStatus.InProgress) &&
                 r.RevisedAt != null);
             var completedOutcomes = await userQuery
-                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Completed) ||
+                            r.RequestStatus == nameof(RequestStatus.Archived))
                 .Select(r => r.ClientResponses
                     .OrderByDescending(response => response.SubmittedAt)
                     .Select(response => response.Status)
@@ -242,18 +247,14 @@ public class DashboardController : ControllerBase
                     (
                         r.Status == nameof(WorkflowStatus.Draft) ||
                         r.Status == nameof(WorkflowStatus.InProgress) ||
+                        r.Status == nameof(WorkflowStatus.ApprovedByClient) ||
+                        r.Status == nameof(WorkflowStatus.UnderSupply) ||
                         (
                             r.Status == nameof(WorkflowStatus.SentToClient) &&
-                            (
-                                r.ClientResponses
-                                    .OrderByDescending(response => response.SubmittedAt)
-                                    .Select(response => response.Status)
-                                    .FirstOrDefault() == nameof(ClientResponseStatus.Approved) ||
-                                r.ClientResponses
-                                    .OrderByDescending(response => response.SubmittedAt)
-                                    .Select(response => response.Status)
-                                    .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
-                            )
+                            r.ClientResponses
+                                .OrderByDescending(response => response.SubmittedAt)
+                                .Select(response => response.Status)
+                                .FirstOrDefault() == nameof(ClientResponseStatus.Rejected)
                         )
                     ))
                 .Select(r => new
@@ -297,7 +298,11 @@ public class DashboardController : ControllerBase
                     nameof(WorkflowStatus.InProgress) =>
                         "جهّز المستندات وأرسلها إلى العميل",
                     nameof(WorkflowStatus.SentToClient) =>
-                        "استكمل الإغلاق وأكمل الطلب",
+                        "استكمل إجراء الإغلاق بعد رفض العميل",
+                    nameof(WorkflowStatus.ApprovedByClient) =>
+                        "بدء التوريد",
+                    nameof(WorkflowStatus.UnderSupply) =>
+                        "تأكيد التوريد",
                     _ => null
                 })).ToList();
 
@@ -458,10 +463,12 @@ public class DashboardController : ControllerBase
                 r.RequestStatus == nameof(RequestStatus.Active) &&
                 r.Status == nameof(WorkflowStatus.InReview));
             var wonCount = teamRows.Count(r =>
-                r.RequestStatus == nameof(RequestStatus.Completed) &&
+                (r.RequestStatus == nameof(RequestStatus.Completed) ||
+                 r.RequestStatus == nameof(RequestStatus.Archived)) &&
                 r.LatestResponse == nameof(ClientResponseStatus.Approved));
             var lostCount = teamRows.Count(r =>
-                r.RequestStatus == nameof(RequestStatus.Completed) &&
+                (r.RequestStatus == nameof(RequestStatus.Completed) ||
+                 r.RequestStatus == nameof(RequestStatus.Archived)) &&
                 r.LatestResponse == nameof(ClientResponseStatus.Rejected));
             var decided = wonCount + lostCount;
             var winRate = decided == 0 ? 0 : Math.Round((double)wonCount / decided * 100, 1);
@@ -507,10 +514,12 @@ public class DashboardController : ControllerBase
                     row.RequestStatus == nameof(RequestStatus.Active) &&
                     row.Status == nameof(WorkflowStatus.SentToClient));
                 var userWon = userRows.Count(row =>
-                    row.RequestStatus == nameof(RequestStatus.Completed) &&
+                    (row.RequestStatus == nameof(RequestStatus.Completed) ||
+                     row.RequestStatus == nameof(RequestStatus.Archived)) &&
                     row.LatestResponse == nameof(ClientResponseStatus.Approved));
                 var userLost = userRows.Count(row =>
-                    row.RequestStatus == nameof(RequestStatus.Completed) &&
+                    (row.RequestStatus == nameof(RequestStatus.Completed) ||
+                     row.RequestStatus == nameof(RequestStatus.Archived)) &&
                     row.LatestResponse == nameof(ClientResponseStatus.Rejected));
                 var userDecided = userWon + userLost;
                 var userWinRate = userDecided == 0
@@ -563,7 +572,7 @@ public class DashboardController : ControllerBase
                 .CountAsync();
 
             var archiveCount = await query
-                .Where(r => r.Status == nameof(WorkflowStatus.Archived))
+                .Where(r => r.RequestStatus == nameof(RequestStatus.Archived))
                 .CountAsync();
 
             return Ok(new WorkflowCountsDto(reviewCount, archiveCount));

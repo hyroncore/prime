@@ -4,7 +4,8 @@ public enum RequestStatus
 {
     Active,
     Completed,
-    Cancelled
+    Cancelled,
+    Archived
 }
 
 public enum WorkflowStatus
@@ -13,7 +14,9 @@ public enum WorkflowStatus
     InReview,
     InProgress,
     SentToClient,
-    Archived
+    ApprovedByClient,
+    UnderSupply,
+    Supplied
 }
 
 public enum RequisitionReviewType

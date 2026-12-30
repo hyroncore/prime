@@ -103,6 +103,31 @@ public class NotificationRulesTests
         Assert.Equal($"REQ:{req.Id}:FOLLOWUP:1", candidate.DedupKey);
     }
 
+    [Theory]
+    [InlineData(WorkflowStatus.ApprovedByClient)]
+    [InlineData(WorkflowStatus.UnderSupply)]
+    public void PostApprovalActiveStages_KeepOverdueRemindersAndDoNotFollowUp(WorkflowStatus status)
+    {
+        var req = Req(status, Now.Date.AddDays(-3));
+        var submittedAt = Now.Date.AddDays(-40);
+
+        var result = NotificationRules.Evaluate(req, submittedAt, Now, 7, 30, 7);
+
+        var candidate = Assert.Single(result);
+        Assert.Equal(NotificationTypes.Overdue, candidate.Type);
+    }
+
+    [Fact]
+    public void SuppliedCompletedRequest_LeavesReminderScope()
+    {
+        var req = Req(WorkflowStatus.Supplied, Now.Date.AddDays(-3));
+        req.RequestStatus = nameof(RequestStatus.Completed);
+
+        var result = NotificationRules.Evaluate(req, Now.Date.AddDays(-40), Now, 7, 30, 7);
+
+        Assert.Empty(result);
+    }
+
     [Fact]
     public void SubmittedFollowUp_NotYetDue()
     {

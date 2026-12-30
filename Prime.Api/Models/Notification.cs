@@ -46,6 +46,9 @@ public static class NotificationTypes
     public const string ClientApprovalRecorded = "ClientApprovalRecorded";
     public const string ClientRejectionRecorded = "ClientRejectionRecorded";
     public const string ClientChangesRequested = "ClientChangesRequested";
+    public const string ApprovedByClient = "ApprovedByClient";
+    public const string UnderSupply = "UnderSupply";
+    public const string Supplied = "Supplied";
     public const string RequestCompleted = "RequestCompleted";
     public const string RequestCancelled = "RequestCancelled";
     public const string RequestArchived = "RequestArchived";

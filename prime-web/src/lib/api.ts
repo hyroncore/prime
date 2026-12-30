@@ -234,6 +234,16 @@ export const api = {
         method: 'POST',
         body: JSON.stringify({ notes }),
       }),
+    startSupply: (id: number, notes?: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/start-supply`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
+    confirmSupply: (id: number, notes?: string) =>
+      request<RequisitionDto>(`/requisitions/${id}/confirm-supply`, {
+        method: 'POST',
+        body: JSON.stringify({ notes }),
+      }),
     cancel: (id: number, notes: string) =>
       request<RequisitionDto>(`/requisitions/${id}/cancel`, {
         method: 'POST',

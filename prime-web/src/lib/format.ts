@@ -53,14 +53,20 @@ export const REQUEST_STATUS_META: Record<
     label: 'ملغي',
     badgeClass: 'border-muted bg-muted text-muted-foreground',
   },
+  Archived: {
+    label: 'مؤرشف',
+    badgeClass: 'border-muted bg-muted text-muted-foreground',
+  },
 }
 
 export const WORKFLOW_STATUS_META: Record<WorkflowStatus, { label: string }> = {
   Draft: { label: 'مسودة' },
-  InReview: { label: 'قيد المراجعة' },
-  InProgress: { label: 'قيد المعالجة' },
-  SentToClient: { label: 'مرسل إلى العميل' },
-  Archived: { label: 'مؤرشف' },
+  InReview: { label: 'بانتظار المراجعة' },
+  InProgress: { label: 'جارٍ العمل عليه' },
+  SentToClient: { label: 'مُحال إلى العميل' },
+  ApprovedByClient: { label: 'معتمد من العميل' },
+  UnderSupply: { label: 'قيد التوريد' },
+  Supplied: { label: 'تم التوريد' },
 }
 
 export const STATUS_META = WORKFLOW_STATUS_META
@@ -108,9 +114,13 @@ export const CLIENT_RESPONSE_STATUS_META: Record<
 }
 
 export function getWorkflowStatusLabel(status: string) {
-  return status in WORKFLOW_STATUS_META
-    ? WORKFLOW_STATUS_META[status as WorkflowStatus].label
-    : status
+  if (status in WORKFLOW_STATUS_META) {
+    return WORKFLOW_STATUS_META[status as WorkflowStatus].label
+  }
+  if (status in REQUEST_STATUS_META) {
+    return REQUEST_STATUS_META[status as RequestStatus].label
+  }
+  return status
 }
 
 export const STATUS_OPTIONS = Object.entries(REQUEST_STATUS_META).map(([value, meta]) => ({
@@ -132,6 +142,9 @@ export const AUDIT_ACTION_META: Record<string, { label: string; tone: string }> 
   ClientResponseRejected: { label: 'تسجيل رفض العميل', tone: 'bg-red-100 dark:bg-red-950/40 text-red-700 dark:text-red-400 border-red-200 dark:border-red-800' },
   ClientResponseChangesRequested: { label: 'تسجيل طلب تغييرات من العميل', tone: 'bg-amber-100 dark:bg-amber-950/40 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-800' },
   ClientResponseDiscountRequested: { label: 'تسجيل طلب خصم من العميل', tone: 'bg-violet-100 dark:bg-violet-950/40 text-violet-700 dark:text-violet-400 border-violet-200 dark:border-violet-800' },
+  ApprovedByClient: { label: 'اعتماد العميل للعرض', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
+  SupplyStarted: { label: 'بدء التوريد', tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800' },
+  SupplyConfirmed: { label: 'تأكيد التوريد', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
   RequestCompleted: { label: 'إكمال الطلب', tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800' },
   RequestCancelled: { label: 'إلغاء الطلب', tone: 'bg-muted text-muted-foreground border-border' },
   Archived: { label: 'أرشفة الطلب', tone: 'bg-muted text-muted-foreground border-border' },
@@ -240,6 +253,18 @@ export const NOTIFICATION_META: Record<string, { label: string; tone: string }> 
   SubmittedFollowUp: {
     label: 'متابعة',
     tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+  },
+  ApprovedByClient: {
+    label: 'معتمد من العميل',
+    tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800',
+  },
+  UnderSupply: {
+    label: 'قيد التوريد',
+    tone: 'bg-blue-100 dark:bg-blue-950/40 text-blue-700 dark:text-blue-400 border-blue-200 dark:border-blue-800',
+  },
+  Supplied: {
+    label: 'تم التوريد',
+    tone: 'bg-green-100 dark:bg-green-950/40 text-green-700 dark:text-green-400 border-green-200 dark:border-green-800',
   },
 }
 
