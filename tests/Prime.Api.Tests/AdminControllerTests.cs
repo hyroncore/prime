@@ -65,6 +65,33 @@ public sealed class AdminControllerTests : IDisposable
         Assert.Equal(0, health.TableCounts.RolePermissions);
         Assert.Equal(0, health.TableCounts.UserPermissions);
         Assert.Equal(0, health.TableCounts.BackupRecords);
+        Assert.Equal("PostgreSQL", health.DatabaseProvider);
+    }
+
+    [Fact]
+    public async Task GetSystemHealth_ReportsNeonProviderFromConnectionHost()
+    {
+        var loggerFactory = new LoggerFactory();
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["DATABASE_URL"] =
+                    "postgresql://user:secret@ep-cool.us-east-1.aws.neon.tech/neondb"
+            })
+            .Build();
+        var controller = new AdminController(
+            _db,
+            new DatabaseBackupService(
+                _db,
+                loggerFactory.CreateLogger<DatabaseBackupService>()),
+            loggerFactory.CreateLogger<AdminController>(),
+            configuration);
+
+        var result = await controller.GetSystemHealth();
+
+        var health = Assert.IsType<SystemHealthDto>(
+            Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.Equal("Neon PostgreSQL", health.DatabaseProvider);
     }
 
     [Fact]

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Npgsql;
 using Prime.Api.Data;
 using Prime.Api.DTOs;
 using Prime.Api.Models;
@@ -105,6 +106,7 @@ public class AdminController : ControllerBase
 
         var systemHealth = new SystemHealthDto(
             status,
+            GetDatabaseProvider(),
             latencyMs,
             dbError,
             GetUptimeArabic(),
@@ -184,5 +186,56 @@ public class AdminController : ControllerBase
         if (uptime.Hours > 0) parts.Add($"{uptime.Hours} ساعة");
         if (uptime.Minutes > 0) parts.Add($"{uptime.Minutes} دقيقة");
         return parts.Count > 0 ? string.Join("، ", parts) : "أقل من دقيقة";
+    }
+
+    private string GetDatabaseProvider()
+    {
+        var configuredProvider = _configuration["Database:Provider"];
+        if (!string.IsNullOrWhiteSpace(configuredProvider))
+        {
+            return configuredProvider.Trim();
+        }
+
+        var connectionString = _configuration["DATABASE_URL"]
+            ?? _configuration["POSTGRES_URL"]
+            ?? _configuration["POSTGRESQL_URL"]
+            ?? _configuration["PGDATABASE_URL"]
+            ?? _configuration.GetConnectionString("PrimeDb");
+
+        var host = string.IsNullOrWhiteSpace(connectionString)
+            ? null
+            : TryGetDatabaseHost(connectionString);
+
+        return host is not null
+            && (host.Equals("neon.tech", StringComparison.OrdinalIgnoreCase)
+                || host.EndsWith(".neon.tech", StringComparison.OrdinalIgnoreCase))
+            ? "Neon PostgreSQL"
+            : "PostgreSQL";
+    }
+
+    private static string? TryGetDatabaseHost(string connectionString)
+    {
+        try
+        {
+            if (connectionString.Contains("Host=", StringComparison.OrdinalIgnoreCase)
+                || connectionString.Contains("Server=", StringComparison.OrdinalIgnoreCase))
+            {
+                return new NpgsqlConnectionStringBuilder(connectionString).Host;
+            }
+
+            var url = connectionString.StartsWith("postgres://", StringComparison.OrdinalIgnoreCase)
+                ? $"postgresql://{connectionString["postgres://".Length..]}"
+                : connectionString;
+            if (!url.StartsWith("postgresql://", StringComparison.OrdinalIgnoreCase))
+            {
+                url = $"postgresql://{url}";
+            }
+
+            return Uri.TryCreate(url, UriKind.Absolute, out var uri) ? uri.Host : null;
+        }
+        catch
+        {
+            return null;
+        }
     }
 }

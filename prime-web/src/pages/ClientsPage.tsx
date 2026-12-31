@@ -73,16 +73,23 @@ export function ClientsPage() {
     [clients, search],
   )
 
-  const openRequisitions = clients.reduce(
-    (total, client) => total + client.openRequisitions,
-    0,
-  )
   const activeCount = clients.filter((client) => client.isActive).length
   const metrics = [
     { label: 'إجمالي العملاء', value: clients.length },
     { label: 'العملاء النشطون', value: activeCount },
-    { label: 'الطلبات المفتوحة', value: openRequisitions },
+    ...(isAdmin
+      ? []
+      : [
+          {
+            label: 'الطلبات المفتوحة',
+            value: clients.reduce(
+              (total, client) => total + client.openRequisitions,
+              0,
+            ),
+          },
+        ]),
   ]
+  const metricsGridClass = isAdmin ? 'sm:grid-cols-2' : 'sm:grid-cols-3'
 
   const handleDelete = async () => {
     if (!deleteTarget) return
@@ -113,7 +120,7 @@ export function ClientsPage() {
           </div>
           <Skeleton className="h-11 w-36 rounded-lg" />
         </header>
-        <div className="grid gap-4 sm:grid-cols-3">
+        <div className={`grid gap-4 ${metricsGridClass}`}>
           {metrics.map((metric) => (
             <Card key={metric.label} className="space-y-3 p-5">
               <Skeleton className="h-4 w-24 rounded" />
@@ -163,7 +170,7 @@ export function ClientsPage() {
         </div>
       )}
 
-      <section aria-label="ملخص العملاء" className="grid gap-4 sm:grid-cols-3">
+      <section aria-label="ملخص العملاء" className={`grid gap-4 ${metricsGridClass}`}>
         {metrics.map((metric) => (
           <Card key={metric.label} className="p-5">
             <p className="text-xs font-bold text-muted-foreground">{metric.label}</p>

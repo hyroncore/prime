@@ -156,6 +156,7 @@ public record TableCountsDto(
 
 public record SystemHealthDto(
     string Status,
+    string DatabaseProvider,
     long DatabaseLatencyMs,
     string? DatabaseError,
     string ServerUptime,

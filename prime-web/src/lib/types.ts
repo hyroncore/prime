@@ -374,6 +374,7 @@ export interface TableCountsDto {
 
 export interface SystemHealthDto {
   status: string
+  databaseProvider: string
   databaseLatencyMs: number
   databaseError: string | null
   serverUptime: string
