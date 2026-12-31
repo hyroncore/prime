@@ -16,6 +16,7 @@ import type {
   PermissionMatrixDto,
   OfferPartType,
   OfferType,
+  OfferWorkspaceDto,
   PagedResultDto,
   RecordClientResponseRequest,
   RequisitionDto,
@@ -213,6 +214,17 @@ export const api = {
       request<RequisitionDto>(`/requisitions/${id}/offer-type`, {
         method: 'PUT',
         body: JSON.stringify({ offerType }),
+      }),
+    offerWorkspace: (id: number) =>
+      request<OfferWorkspaceDto>(`/requisitions/${id}/offer-workspace`),
+    saveOfferDraft: (id: number, partType: OfferPartType, notes: string | null) =>
+      request<OfferWorkspaceDto>(`/requisitions/${id}/offer-drafts/${partType}`, {
+        method: 'PUT',
+        body: JSON.stringify({ notes }),
+      }),
+    deleteOfferDraft: (id: number, partType: OfferPartType) =>
+      request<void>(`/requisitions/${id}/offer-drafts/${partType}`, {
+        method: 'DELETE',
       }),
     submitRevisedWork: (id: number, notes?: string) =>
       request<RequisitionDto>(`/requisitions/${id}/submit-revised-work`, {

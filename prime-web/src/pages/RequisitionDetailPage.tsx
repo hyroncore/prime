@@ -65,6 +65,7 @@ import type {
   ClientResponseRoundDto,
   OfferPartType,
   OfferType,
+  OfferWorkspaceDto,
   RequisitionDto,
   SubmitToClientRequest,
   WorkflowStatus,
@@ -266,6 +267,11 @@ export function RequisitionDetailPage() {
   const [notes, setNotes] = useState('')
   const [technicalNotes, setTechnicalNotes] = useState('')
   const [financialNotes, setFinancialNotes] = useState('')
+  const [offerWorkspace, setOfferWorkspace] = useState<OfferWorkspaceDto | null>(null)
+  const [offerError, setOfferError] = useState<string | null>(null)
+  const [confirmDeleteDraft, setConfirmDeleteDraft] = useState<OfferPartType | null>(null)
+  const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null)
+  const seededWorkspaceRequisitionId = useRef<number | null>(null)
   const [responseType, setResponseType] = useState<ClientResponseDecision>('Approved')
   const [responsePartType, setResponsePartType] = useState<OfferPartType | null>(null)
   const [responseDate, setResponseDate] = useState<ResponseDateTimeParts>(() => getDefaultResponseDateTime())
@@ -318,6 +324,29 @@ export function RequisitionDetailPage() {
       setDetail(data)
       setLoadError(null)
       setRefreshError(null)
+      const canLoadOfferWorkspace =
+        data.requestStatus === 'Active' &&
+        data.createdById === currentUserId &&
+        (role === 'User' || role === 'Manager')
+      if (canLoadOfferWorkspace) {
+        try {
+          const workspace = await api.requisitions.offerWorkspace(requisitionId)
+          setOfferWorkspace(workspace)
+          if (seededWorkspaceRequisitionId.current !== requisitionId) {
+            seededWorkspaceRequisitionId.current = requisitionId
+            setTechnicalNotes(
+              workspace.drafts.find((draft) => draft.partType === 'Technical')?.notes ?? '',
+            )
+            setFinancialNotes(
+              workspace.drafts.find((draft) => draft.partType === 'Financial')?.notes ?? '',
+            )
+          }
+        } catch {
+          setOfferWorkspace(null)
+        }
+      } else {
+        setOfferWorkspace(null)
+      }
     } catch (e) {
       const message = e instanceof Error ? e.message : 'تعذر تحميل بيانات الطلب'
       if (silent) {
@@ -332,7 +361,7 @@ export function RequisitionDetailPage() {
         setLoading(false)
       }
     }
-  }, [requisitionId])
+  }, [requisitionId, role, currentUserId])
 
   useEffect(() => {
     void load()
@@ -758,6 +787,27 @@ export function RequisitionDetailPage() {
         ? ['Technical', 'Financial']
         : ['Technical']
       : []
+  const canEditOfferDraft = (partType: OfferPartType) => {
+    if (
+      !canSubmitAsOwner ||
+      !isActive ||
+      detail.workflowStatus !== 'InProgress' ||
+      hasOutstandingRevision
+    ) {
+      return false
+    }
+    if (clientResponseRounds.length === 0) return true
+    return partType === 'Financial' && canSendFinancialSeparately
+  }
+  const offerDraftParts: OfferPartType[] =
+    canEditOfferDraft('Technical') || canEditOfferDraft('Financial')
+      ? clientResponseRounds.length === 0
+        ? ['Technical', 'Financial']
+        : ['Financial']
+      : []
+  const showOfferPreparation =
+    isActive &&
+    (canSelectOfferType || Boolean(offerType) || offerDraftParts.length > 0 || canSubmitToClient)
   const canSubmitRevisedWork =
     canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
     hasRequestedChanges
@@ -818,10 +868,10 @@ export function RequisitionDetailPage() {
     isActive &&
     detail.workflowStatus === 'Draft'
   const hasWorkflowAction =
-    canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
+    canSubmitInitialReview || canReview || canSubmitRevisedWork ||
     canRecordResponse || canComplete || canStartSupply || canConfirmSupply || canCancel
   const hasActionAboveCancel =
-    canSubmitInitialReview || canReview || canSubmitToClient || canSubmitRevisedWork ||
+    canSubmitInitialReview || canReview || canSubmitRevisedWork ||
     canRecordResponse || canComplete || canStartSupply || canConfirmSupply
   const hasNotesAction =
     canSubmitInitialReview || canReview || canSubmitRevisedWork ||
@@ -845,13 +895,71 @@ export function RequisitionDetailPage() {
     if (busy || !value) return
     if (value !== 'Combined' && value !== 'Separate') return
     setBusyAction('offer-type')
-    setStatusError(null)
+    setOfferError(null)
     try {
       await api.requisitions.setOfferType(requisitionId, value)
       await load({ silent: true })
       successToast('تم حفظ نوع العرض')
     } catch (e) {
-      setStatusError(e instanceof Error ? e.message : 'تعذر حفظ نوع العرض')
+      setOfferError(e instanceof Error ? e.message : 'تعذر حفظ نوع العرض')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const handleSaveOfferDraft = async (partType: OfferPartType) => {
+    const notes = (partType === 'Technical' ? technicalNotes : financialNotes).trim()
+    setBusyAction(`save-draft-${partType}`)
+    setOfferError(null)
+    try {
+      const workspace = await api.requisitions.saveOfferDraft(
+        requisitionId,
+        partType,
+        notes || null,
+      )
+      setOfferWorkspace(workspace)
+      successToast(
+        partType === 'Technical'
+          ? 'تم حفظ مسودة العرض الفني'
+          : 'تم حفظ مسودة العرض المالي',
+      )
+    } catch (e) {
+      setOfferError(e instanceof Error ? e.message : 'تعذر حفظ مسودة العرض')
+    } finally {
+      setBusyAction(null)
+    }
+  }
+
+  const requestDeleteOfferDraft = (partType: OfferPartType) => {
+    setDraftDeleteError(null)
+    setConfirmDeleteDraft(partType)
+  }
+
+  const handleDeleteOfferDraft = async () => {
+    if (!confirmDeleteDraft) return
+    const partType = confirmDeleteDraft
+    setBusyAction(`delete-draft-${partType}`)
+    setDraftDeleteError(null)
+    try {
+      await api.requisitions.deleteOfferDraft(requisitionId, partType)
+      setOfferWorkspace((current) =>
+        current
+          ? {
+              ...current,
+              drafts: current.drafts.filter((draft) => draft.partType !== partType),
+            }
+          : current,
+      )
+      if (partType === 'Technical') setTechnicalNotes('')
+      else setFinancialNotes('')
+      setConfirmDeleteDraft(null)
+      successToast(
+        partType === 'Technical'
+          ? 'تم حذف مسودة العرض الفني'
+          : 'تم حذف مسودة العرض المالي',
+      )
+    } catch (e) {
+      setDraftDeleteError(e instanceof Error ? e.message : 'تعذر حذف مسودة العرض')
     } finally {
       setBusyAction(null)
     }
@@ -867,11 +975,19 @@ export function RequisitionDetailPage() {
       payload.financialNotes = financialNotes.trim() || null
     }
     setBusyAction('submit-client')
-    setStatusError(null)
+    setOfferError(null)
     try {
       await api.requisitions.submitToClient(requisitionId, payload)
-      setTechnicalNotes('')
-      setFinancialNotes('')
+      if (partsToSend.includes('Technical')) setTechnicalNotes('')
+      if (partsToSend.includes('Financial')) setFinancialNotes('')
+      setOfferWorkspace((current) =>
+        current
+          ? {
+              ...current,
+              drafts: current.drafts.filter((draft) => !partsToSend.includes(draft.partType)),
+            }
+          : current,
+      )
       await load({ silent: true })
       successToast(
         canSendFinancialSeparately
@@ -881,7 +997,7 @@ export function RequisitionDetailPage() {
             : 'تم تسجيل إرسال العرض الفني إلى العميل',
       )
     } catch (e) {
-      setStatusError(e instanceof Error ? e.message : 'تعذر إرسال الطلب إلى العميل')
+      setOfferError(e instanceof Error ? e.message : 'تعذر إرسال الطلب إلى العميل')
     } finally {
       setBusyAction(null)
     }
@@ -1144,56 +1260,6 @@ export function RequisitionDetailPage() {
                 </div>
               )}
 
-              {!isTerminalRequest && (canSelectOfferType || offerType) && (
-                <div className="min-w-0 space-y-2 border-t pt-4">
-                  <Label htmlFor="offer-type">نوع العرض</Label>
-                  {canSelectOfferType ? (
-                    <>
-                      <Select
-                        value={offerType ?? null}
-                        onValueChange={(value) => void handleOfferTypeChange(value)}
-                        disabled={busy}
-                        itemToStringLabel={(value) =>
-                          value === 'Combined' || value === 'Separate'
-                            ? OFFER_TYPE_META[value].label
-                            : String(value ?? '')
-                        }
-                      >
-                        <SelectTrigger id="offer-type" className="w-full min-w-0">
-                          <SelectValue placeholder="اختر نوع العرض" />
-                        </SelectTrigger>
-                        <SelectPopup>
-                          <SelectItem value="Combined">{OFFER_TYPE_META.Combined.label}</SelectItem>
-                          <SelectItem value="Separate">{OFFER_TYPE_META.Separate.label}</SelectItem>
-                        </SelectPopup>
-                      </Select>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {offerType
-                          ? OFFER_TYPE_META[offerType].description
-                          : 'اختر طريقة إرسال العرض إلى العميل.'}
-                      </p>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        يمكن تغيير النوع قبل أول إرسال إلى العميل.
-                      </p>
-                    </>
-                  ) : offerType ? (
-                    <>
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">{OFFER_TYPE_META[offerType].label}</Badge>
-                      </div>
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {OFFER_TYPE_META[offerType].description}
-                      </p>
-                      {clientResponseRounds.length > 0 && (
-                        <p className="text-xs leading-relaxed text-muted-foreground">
-                          لا يمكن تغيير نوع العرض بعد أول إرسال للعميل.
-                        </p>
-                      )}
-                    </>
-                  ) : null}
-                </div>
-              )}
-
               {statusError && (
                 <p
                   id="status-change-error"
@@ -1225,37 +1291,6 @@ export function RequisitionDetailPage() {
                         aria-describedby={statusError ? 'status-change-error' : undefined}
                         rows={4}
                       />
-                    </div>
-                  )}
-
-                  {canSubmitToClient && (
-                    <div className="min-w-0 space-y-3">
-                      {partsToSend.includes('Technical') && (
-                        <div className="min-w-0 space-y-1.5">
-                          <Label htmlFor="technical-offer-notes">ملاحظات العرض الفني (اختياري)</Label>
-                          <Textarea
-                            id="technical-offer-notes"
-                            value={technicalNotes}
-                            onChange={(event) => setTechnicalNotes(event.target.value)}
-                            placeholder="أضف ملاحظات العرض الفني"
-                            disabled={busy}
-                            rows={3}
-                          />
-                        </div>
-                      )}
-                      {partsToSend.includes('Financial') && (
-                        <div className="min-w-0 space-y-1.5">
-                          <Label htmlFor="financial-offer-notes">ملاحظات العرض المالي (اختياري)</Label>
-                          <Textarea
-                            id="financial-offer-notes"
-                            value={financialNotes}
-                            onChange={(event) => setFinancialNotes(event.target.value)}
-                            placeholder="أضف ملاحظات العرض المالي"
-                            disabled={busy}
-                            rows={3}
-                          />
-                        </div>
-                      )}
                     </div>
                   )}
 
@@ -1488,22 +1523,6 @@ export function RequisitionDetailPage() {
                           رفض الطلب
                         </Button>
                       </>
-                    )}
-
-                    {canSubmitToClient && (
-                      <Button
-                        type="button"
-                        className="w-full"
-                        onClick={() => void handleSubmitToClient()}
-                        disabled={busy}
-                        loading={busyAction === 'submit-client'}
-                      >
-                        {canSendFinancialSeparately
-                          ? 'تسجيل إرسال العرض المالي'
-                          : offerType === 'Combined'
-                            ? 'تسجيل إرسال العرضين للعميل'
-                            : 'تسجيل إرسال العرض الفني'}
-                      </Button>
                     )}
 
                     {canSubmitRevisedWork && (
@@ -1879,6 +1898,182 @@ export function RequisitionDetailPage() {
             </TabsContent>
 
             <TabsContent value="offers" className="min-w-0 space-y-6">
+              {showOfferPreparation && (
+                <section
+                  aria-labelledby="offer-preparation-heading"
+                  className="min-w-0 space-y-4 rounded-xl border border-border p-4"
+                >
+                  <div className="space-y-1">
+                    <h2 id="offer-preparation-heading" className="text-base font-semibold text-foreground">
+                      تجهيز العرض
+                    </h2>
+                    <p className="text-xs leading-relaxed text-muted-foreground">
+                      يمكنك حفظ مسودة لكل جزء قبل الإرسال. لا يُخصص رقم العرض إلا عند تسجيل الإرسال إلى العميل.
+                    </p>
+                  </div>
+
+                  {(!isTerminalRequest && (canSelectOfferType || offerType)) && (
+                    <div className="min-w-0 space-y-2">
+                      <Label htmlFor="offer-type">نوع العرض</Label>
+                      {canSelectOfferType ? (
+                        <>
+                          <Select
+                            value={offerType ?? null}
+                            onValueChange={(value) => void handleOfferTypeChange(value)}
+                            disabled={busy}
+                            itemToStringLabel={(value) =>
+                              value === 'Combined' || value === 'Separate'
+                                ? OFFER_TYPE_META[value].label
+                                : String(value ?? '')
+                            }
+                          >
+                            <SelectTrigger id="offer-type" className="w-full min-w-0">
+                              <SelectValue placeholder="اختر نوع العرض" />
+                            </SelectTrigger>
+                            <SelectPopup>
+                              <SelectItem value="Combined">{OFFER_TYPE_META.Combined.label}</SelectItem>
+                              <SelectItem value="Separate">{OFFER_TYPE_META.Separate.label}</SelectItem>
+                            </SelectPopup>
+                          </Select>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {offerType
+                              ? OFFER_TYPE_META[offerType].description
+                              : 'اختر طريقة إرسال العرض إلى العميل.'}
+                          </p>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            يمكن تغيير النوع قبل أول إرسال إلى العميل.
+                          </p>
+                        </>
+                      ) : offerType ? (
+                        <>
+                          <div className="flex items-center gap-2">
+                            <Badge variant="secondary">{OFFER_TYPE_META[offerType].label}</Badge>
+                          </div>
+                          <p className="text-xs leading-relaxed text-muted-foreground">
+                            {OFFER_TYPE_META[offerType].description}
+                          </p>
+                          {clientResponseRounds.length > 0 && (
+                            <p className="text-xs leading-relaxed text-muted-foreground">
+                              لا يمكن تغيير نوع العرض بعد أول إرسال للعميل.
+                            </p>
+                          )}
+                        </>
+                      ) : null}
+                    </div>
+                  )}
+
+                  {offerError && (
+                    <p
+                      role="alert"
+                      className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive"
+                    >
+                      {offerError}
+                    </p>
+                  )}
+
+                  {offerDraftParts.length > 0 && (
+                    <div className="min-w-0 space-y-3">
+                      {offerDraftParts.map((partType) => {
+                        const draft = offerWorkspace?.drafts.find(
+                          (item) => item.partType === partType,
+                        )
+                        const notesValue =
+                          partType === 'Technical' ? technicalNotes : financialNotes
+                        const expectedNumber =
+                          partType === 'Technical'
+                            ? offerWorkspace?.expectedTechnicalNumber
+                            : offerWorkspace?.expectedFinancialNumber
+                        const inputId =
+                          partType === 'Technical'
+                            ? 'technical-offer-notes'
+                            : 'financial-offer-notes'
+                        return (
+                          <div
+                            key={partType}
+                            className="min-w-0 space-y-2 rounded-lg border border-border bg-muted/10 p-3"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <h3 className="text-sm font-semibold text-foreground">
+                                {OFFER_PART_META[partType].label}
+                              </h3>
+                              <div className="flex flex-wrap items-center gap-2">
+                                {draft && <Badge variant="secondary">مسودة محفوظة</Badge>}
+                                {expectedNumber && (
+                                  <span className="text-xs text-muted-foreground">
+                                    الرقم المتوقع:{' '}
+                                    <span dir="ltr" className="font-medium tabular-nums text-foreground">
+                                      {expectedNumber}
+                                    </span>
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="min-w-0 space-y-1.5">
+                              <Label htmlFor={inputId}>
+                                ملاحظات {OFFER_PART_META[partType].label} (اختياري)
+                              </Label>
+                              <Textarea
+                                id={inputId}
+                                value={notesValue}
+                                onChange={(event) => {
+                                  if (partType === 'Technical') setTechnicalNotes(event.target.value)
+                                  else setFinancialNotes(event.target.value)
+                                }}
+                                placeholder={`أضف ملاحظات ${OFFER_PART_META[partType].label}`}
+                                disabled={busy}
+                                rows={3}
+                              />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => void handleSaveOfferDraft(partType)}
+                                disabled={busy}
+                                loading={busyAction === `save-draft-${partType}`}
+                              >
+                                حفظ المسودة
+                              </Button>
+                              {draft && (
+                                <Button
+                                  type="button"
+                                  variant="destructive-outline"
+                                  size="sm"
+                                  aria-haspopup="dialog"
+                                  onClick={() => requestDeleteOfferDraft(partType)}
+                                  disabled={busy}
+                                >
+                                  حذف المسودة
+                                </Button>
+                              )}
+                            </div>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  )}
+
+                  {canSubmitToClient && (
+                    <div className="min-w-0 space-y-2 border-t pt-4">
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => void handleSubmitToClient()}
+                        disabled={busy}
+                        loading={busyAction === 'submit-client'}
+                      >
+                        {canSendFinancialSeparately
+                          ? 'تسجيل إرسال العرض المالي'
+                          : offerType === 'Combined'
+                            ? 'تسجيل إرسال العرضين للعميل'
+                            : 'تسجيل إرسال العرض الفني'}
+                      </Button>
+                    </div>
+                  )}
+                </section>
+              )}
+
               <section aria-labelledby="offer-summary-heading" className="min-w-0 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id="offer-summary-heading" className="text-base font-semibold text-foreground">
@@ -2232,6 +2427,57 @@ export function RequisitionDetailPage() {
               variant="outline"
               onClick={() => setConfirmAttachmentDelete(null)}
               disabled={attachmentDeleting}
+            >
+              تراجع
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={confirmDeleteDraft !== null}
+        onOpenChange={(open) => {
+          if (!open && busyAction === null) {
+            setConfirmDeleteDraft(null)
+            setDraftDeleteError(null)
+          }
+        }}
+      >
+        <AlertDialogContent className="max-w-sm">
+          <AlertDialogHeader>
+            <AlertDialogTitle>تأكيد حذف المسودة</AlertDialogTitle>
+            <AlertDialogDescription>
+              هل أنت متأكد من حذف مسودة{' '}
+              {confirmDeleteDraft ? OFFER_PART_META[confirmDeleteDraft].label : ''}؟ سيتم حذف
+              المحتوى المحفوظ فقط دون تغيير أرقام العروض أو حالة الطلب.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          {draftDeleteError && (
+            <p role="alert" className="mx-6 mb-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {draftDeleteError}
+            </p>
+          )}
+          <AlertDialogFooter>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={() => void handleDeleteOfferDraft()}
+              loading={
+                confirmDeleteDraft !== null &&
+                busyAction === `delete-draft-${confirmDeleteDraft}`
+              }
+              disabled={busy}
+            >
+              حذف
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                setConfirmDeleteDraft(null)
+                setDraftDeleteError(null)
+              }}
+              disabled={busy}
             >
               تراجع
             </Button>

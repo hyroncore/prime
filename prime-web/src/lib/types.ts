@@ -106,6 +106,19 @@ export interface SubmitToClientRequest {
   financialNotes?: string | null
 }
 
+export interface OfferDraftDto {
+  id: number
+  requisitionId: number
+  partType: OfferPartType
+  notes: string | null
+}
+
+export interface OfferWorkspaceDto {
+  drafts: OfferDraftDto[]
+  expectedTechnicalNumber: string | null
+  expectedFinancialNumber: string | null
+}
+
 export interface RecordClientResponseRequest {
   responseType: ClientResponseDecision
   responseDate: string

@@ -18,6 +18,8 @@ public class AuthEnforcementTests
             [nameof(RequisitionsController.Update)] = "req:edit",
             [nameof(RequisitionsController.Delete)] = "req:delete",
             [nameof(RequisitionsController.SetOfferType)] = "req:request_submit",
+            [nameof(RequisitionsController.SaveOfferDraft)] = "req:request_submit",
+            [nameof(RequisitionsController.DeleteOfferDraft)] = "req:request_submit",
             [nameof(RequisitionsController.SubmitToClient)] = "req:request_submit",
             [nameof(RequisitionsController.RecordClientResponse)] = "req:request_submit",
             [nameof(RequisitionsController.SubmitRevisedWork)] = "req:request_submit",

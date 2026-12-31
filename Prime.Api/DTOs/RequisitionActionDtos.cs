@@ -11,6 +11,8 @@ public record RequestSubmitRequest(
 
 public record SetOfferTypeRequest(string OfferType);
 
+public record SaveOfferDraftRequest(string? Notes);
+
 public record RecordClientResponseRequest(
     string ResponseType,
     DateTime ResponseDate,

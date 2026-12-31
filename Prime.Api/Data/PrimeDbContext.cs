@@ -12,6 +12,7 @@ public class PrimeDbContext : DbContext
     public DbSet<Client> Clients => Set<Client>();
     public DbSet<RequisitionSequence> RequisitionSequences => Set<RequisitionSequence>();
     public DbSet<OfferSequence> OfferSequences => Set<OfferSequence>();
+    public DbSet<OfferDraft> OfferDrafts => Set<OfferDraft>();
     public DbSet<PurchaseRequisition> PurchaseRequisitions => Set<PurchaseRequisition>();
     public DbSet<RequisitionAuditLog> RequisitionAuditLogs => Set<RequisitionAuditLog>();
     public DbSet<RequisitionAttachment> RequisitionAttachments => Set<RequisitionAttachment>();
@@ -50,6 +51,16 @@ public class PrimeDbContext : DbContext
         {
             entity.Property(s => s.Year).IsRequired();
             entity.HasIndex(s => s.Year).IsUnique();
+        });
+
+        modelBuilder.Entity<OfferDraft>(entity =>
+        {
+            entity.Property(draft => draft.PartType).IsRequired().HasMaxLength(20);
+            entity.HasIndex(draft => new { draft.RequisitionId, draft.PartType }).IsUnique();
+            entity.HasOne(draft => draft.Requisition)
+                  .WithMany()
+                  .HasForeignKey(draft => draft.RequisitionId)
+                  .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<PurchaseRequisition>(entity =>

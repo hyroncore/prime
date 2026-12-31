@@ -28,6 +28,17 @@ public record AttachmentDto(
 
 public record AttachmentPreviewTokenDto(string Token);
 
+public record OfferDraftDto(
+    int Id,
+    int RequisitionId,
+    string PartType,
+    string? Notes);
+
+public record OfferWorkspaceDto(
+    List<OfferDraftDto> Drafts,
+    string? ExpectedTechnicalNumber,
+    string? ExpectedFinancialNumber);
+
 public record ClientPartResponseDto(
     int Id,
     int ClientResponseRoundId,

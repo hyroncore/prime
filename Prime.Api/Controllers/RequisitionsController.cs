@@ -470,6 +470,80 @@ public class RequisitionsController : ControllerBase
         return Ok(ToDto(requisition, includeHistory: true));
     }
 
+    [HttpGet("{id:int}/offer-workspace")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<ActionResult<OfferWorkspaceDto>> GetOfferWorkspace(int id)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+
+        return Ok(await BuildOfferWorkspaceAsync(requisition));
+    }
+
+    [HttpPut("{id:int}/offer-drafts/{partType}")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<ActionResult<OfferWorkspaceDto>> SaveOfferDraft(
+        int id,
+        string partType,
+        [FromBody] SaveOfferDraftRequest request)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (!OfferWorkflowService.TryParsePartType(partType, out var parsedPartType))
+            return BadRequest(new { message = "PartType must be Technical or Financial." });
+        if (!CanEditOfferDraft(requisition, parsedPartType))
+            return BadRequest(new { message = "Offer drafts can only be edited while preparing an offer in progress." });
+
+        var partName = parsedPartType.ToString();
+        var draft = await _db.OfferDrafts.FirstOrDefaultAsync(item =>
+            item.RequisitionId == requisition.Id && item.PartType == partName);
+        if (draft is null)
+        {
+            _db.OfferDrafts.Add(new OfferDraft
+            {
+                RequisitionId = requisition.Id,
+                PartType = partName,
+                Notes = request.Notes,
+            });
+        }
+        else
+        {
+            draft.Notes = request.Notes;
+        }
+
+        await _db.SaveChangesAsync();
+        return Ok(await BuildOfferWorkspaceAsync(requisition));
+    }
+
+    [HttpDelete("{id:int}/offer-drafts/{partType}")]
+    [Authorize(Policy = "req:request_submit")]
+    public async Task<IActionResult> DeleteOfferDraft(int id, string partType)
+    {
+        if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var requisition = await GetFullRequisitionAsync(id);
+        if (requisition is null) return NotFound();
+        if (!IsAssignedEmployee(requisition)) return Forbid();
+        if (!OfferWorkflowService.TryParsePartType(partType, out var parsedPartType))
+            return BadRequest(new { message = "PartType must be Technical or Financial." });
+        if (!CanEditOfferDraft(requisition, parsedPartType))
+            return BadRequest(new { message = "Offer drafts can only be edited while preparing an offer in progress." });
+
+        var partName = parsedPartType.ToString();
+        var draft = await _db.OfferDrafts.FirstOrDefaultAsync(item =>
+            item.RequisitionId == requisition.Id && item.PartType == partName);
+        if (draft is not null)
+        {
+            _db.OfferDrafts.Remove(draft);
+            await _db.SaveChangesAsync();
+        }
+
+        return NoContent();
+    }
+
     [HttpPost("{id:int}/submit-to-client")]
     [Authorize(Policy = "req:request_submit")]
     public async Task<ActionResult<RequisitionDto>> SubmitToClient(
@@ -516,6 +590,21 @@ public class RequisitionsController : ControllerBase
 
         var now = DateTime.UtcNow;
         var previousStatus = requisition.Status;
+        if (!requisition.OfferSequenceYear.HasValue || !requisition.OfferSequenceValue.HasValue)
+        {
+            var offerYear = now.Year;
+            var offerSequence = await OfferNumbering.NextSequenceAsync(_db, offerYear);
+            requisition.OfferSequenceYear = offerYear;
+            requisition.OfferSequenceValue = offerSequence;
+        }
+
+        var sentPartTypes = parts.Select(part => part.PartType.ToString()).ToList();
+        var sentDrafts = await _db.OfferDrafts
+            .Where(draft => draft.RequisitionId == requisition.Id && sentPartTypes.Contains(draft.PartType))
+            .ToListAsync();
+        if (sentDrafts.Count > 0)
+            _db.OfferDrafts.RemoveRange(sentDrafts);
+
         requisition.Status = nameof(WorkflowStatus.SentToClient);
         var sentResponses = await CreatePendingResponseRoundAsync(requisition, now, parts);
         requisition.UpdatedAt = now;
@@ -1015,6 +1104,64 @@ public class RequisitionsController : ControllerBase
     private static string? NormalizeNotes(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
+    private static bool CanEditOfferDraft(PurchaseRequisition requisition, OfferPartType partType)
+    {
+        if (requisition.RequestStatus != nameof(RequestStatus.Active) ||
+            requisition.Status != nameof(WorkflowStatus.InProgress))
+            return false;
+        if (requisition.RevisedAt is not null || OfferWorkflowService.HasOutstandingRevision(requisition))
+            return false;
+        if (requisition.ClientResponses.Count == 0)
+            return requisition.SubmittedAt is null;
+
+        return partType == OfferPartType.Financial &&
+               OfferWorkflowService.IsSeparate(requisition) &&
+               OfferWorkflowService.CanSendFinancialSeparately(requisition);
+    }
+
+    private async Task<OfferWorkspaceDto> BuildOfferWorkspaceAsync(PurchaseRequisition requisition)
+    {
+        var draftEntities = await _db.OfferDrafts
+            .AsNoTracking()
+            .Where(draft => draft.RequisitionId == requisition.Id)
+            .ToListAsync();
+        var drafts = draftEntities
+            .OrderBy(draft => draft.PartType == nameof(OfferPartType.Technical) ? 0 : 1)
+            .ThenBy(draft => draft.Id)
+            .Select(draft => new OfferDraftDto(draft.Id, draft.RequisitionId, draft.PartType, draft.Notes))
+            .ToList();
+
+        var offerYear = requisition.OfferSequenceYear;
+        var offerSequence = requisition.OfferSequenceValue;
+        if (!offerYear.HasValue || !offerSequence.HasValue)
+        {
+            offerYear = DateTime.UtcNow.Year;
+            var currentValue = await _db.OfferSequences
+                .AsNoTracking()
+                .Where(sequence => sequence.Year == offerYear.Value)
+                .Select(sequence => (int?)sequence.CurrentValue)
+                .FirstOrDefaultAsync();
+            var nextValue = (currentValue ?? 0) + 1;
+            offerSequence = nextValue <= OfferNumbering.MaxSequence ? nextValue : (int?)null;
+        }
+
+        string? expectedTechnicalNumber = null;
+        string? expectedFinancialNumber = null;
+        if (offerYear.HasValue && offerSequence.HasValue)
+        {
+            expectedTechnicalNumber = OfferNumbering.BuildNumber(
+                OfferPartType.Technical,
+                offerYear.Value,
+                offerSequence.Value);
+            expectedFinancialNumber = OfferNumbering.BuildNumber(
+                OfferPartType.Financial,
+                offerYear.Value,
+                offerSequence.Value);
+        }
+
+        return new OfferWorkspaceDto(drafts, expectedTechnicalNumber, expectedFinancialNumber);
+    }
+
     private static bool HasBothPartResponsesApproved(PurchaseRequisition requisition)
     {
         var latestParts = OfferWorkflowService.LatestPartResponses(requisition);
@@ -1105,13 +1252,7 @@ public class RequisitionsController : ControllerBase
         {
             var offerYear = requisition.OfferSequenceYear;
             var offerSequence = requisition.OfferSequenceValue;
-            if (!offerYear.HasValue || !offerSequence.HasValue)
-            {
-                offerYear = now.Year;
-                offerSequence = await OfferNumbering.NextSequenceAsync(_db, offerYear.Value);
-                requisition.OfferSequenceYear = offerYear;
-                requisition.OfferSequenceValue = offerSequence;
-            }
+            var hasOfferNumber = offerYear.HasValue && offerSequence.HasValue;
 
             foreach (var (partType, notes) in partList)
             {
@@ -1135,7 +1276,9 @@ public class RequisitionsController : ControllerBase
                     PartType = partName,
                     Status = nameof(ClientResponseStatus.Pending),
                     SubmissionNotes = notes,
-                    OfferNumber = OfferNumbering.BuildNumber(partType, offerYear.Value, offerSequence.Value),
+                    OfferNumber = hasOfferNumber
+                        ? OfferNumbering.BuildNumber(partType, offerYear!.Value, offerSequence!.Value)
+                        : null,
                     OfferRevision = nextRevision,
                 };
                 round.Responses.Add(partResponse);

@@ -1518,6 +1518,243 @@ public sealed class RequisitionsControllerTests : IDisposable
             notification.DedupKey == $"Supplied:{requisition.Id}:1");
     }
 
+    [Fact]
+    public async Task OfferWorkspacePreviewAndDraftSaveDeleteDoNotAllocateOrChangeWorkflow()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var year = DateTime.UtcNow.Year;
+        _db.OfferSequences.Add(new OfferSequence { Year = year, CurrentValue = 4 });
+        await _db.SaveChangesAsync();
+
+        var workspaceResult = await _controller.GetOfferWorkspace(requisition.Id);
+        var workspace = Assert.IsType<OfferWorkspaceDto>(
+            Assert.IsType<OkObjectResult>(workspaceResult.Result).Value);
+        Assert.Empty(workspace.Drafts);
+        Assert.Equal($"OT-{year:D4}-0005", workspace.ExpectedTechnicalNumber);
+        Assert.Equal($"OF-{year:D4}-0005", workspace.ExpectedFinancialNumber);
+
+        Assert.IsType<BadRequestObjectResult>(
+            (await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest())).Result);
+
+        var savedResult = await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical), new SaveOfferDraftRequest("ملاحظات فنية"));
+        var saved = Assert.IsType<OfferWorkspaceDto>(
+            Assert.IsType<OkObjectResult>(savedResult.Result).Value);
+        var technicalDraft = Assert.Single(saved.Drafts);
+        Assert.Equal(nameof(OfferPartType.Technical), technicalDraft.PartType);
+        Assert.Equal("ملاحظات فنية", technicalDraft.Notes);
+
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical), new SaveOfferDraftRequest("محدثة"));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Financial), new SaveOfferDraftRequest(null));
+        Assert.Equal(2, await _db.OfferDrafts.CountAsync());
+        Assert.Equal(
+            "محدثة",
+            (await _db.OfferDrafts.AsNoTracking().SingleAsync(draft =>
+                draft.RequisitionId == requisition.Id &&
+                draft.PartType == nameof(OfferPartType.Technical))).Notes);
+
+        var persisted = await _db.PurchaseRequisitions.AsNoTracking()
+            .SingleAsync(item => item.Id == requisition.Id);
+        Assert.Null(persisted.OfferSequenceYear);
+        Assert.Null(persisted.OfferSequenceValue);
+        Assert.Null(persisted.OfferType);
+        Assert.Equal(nameof(WorkflowStatus.InProgress), persisted.Status);
+        Assert.Equal(nameof(RequestStatus.Active), persisted.RequestStatus);
+        Assert.Equal(
+            4,
+            (await _db.OfferSequences.AsNoTracking().SingleAsync(sequence => sequence.Year == year)).CurrentValue);
+        Assert.Empty(await _db.ClientResponseRounds.AsNoTracking()
+            .Where(round => round.RequisitionId == requisition.Id)
+            .ToListAsync());
+        Assert.Empty(await _db.RequisitionAuditLogs.AsNoTracking()
+            .Where(log => log.RequisitionId == requisition.Id)
+            .ToListAsync());
+
+        Assert.IsType<NoContentResult>(await _controller.DeleteOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical)));
+        Assert.Equal(1, await _db.OfferDrafts.CountAsync());
+        Assert.Equal(
+            4,
+            (await _db.OfferSequences.AsNoTracking().SingleAsync(sequence => sequence.Year == year)).CurrentValue);
+        var afterDelete = await _db.PurchaseRequisitions.AsNoTracking()
+            .SingleAsync(item => item.Id == requisition.Id);
+        Assert.Equal(nameof(WorkflowStatus.InProgress), afterDelete.Status);
+        Assert.Null(afterDelete.OfferSequenceValue);
+    }
+
+    [Fact]
+    public async Task CombinedSubmitAllocatesOnceAndRemovesSentDrafts()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var year = DateTime.UtcNow.Year;
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical), new SaveOfferDraftRequest("فني"));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Financial), new SaveOfferDraftRequest("مالي"));
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+
+        var sent = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var parts = Assert.Single(sent.ClientResponses!).Responses!;
+        Assert.Equal(
+            $"OT-{year:D4}-0001",
+            parts.Single(part => part.PartType == nameof(OfferPartType.Technical)).OfferNumber);
+        Assert.Equal(
+            $"OF-{year:D4}-0001",
+            parts.Single(part => part.PartType == nameof(OfferPartType.Financial)).OfferNumber);
+        Assert.Equal(
+            1,
+            await _db.OfferSequences.AsNoTracking()
+                .Where(sequence => sequence.Year == year)
+                .Select(sequence => sequence.CurrentValue)
+                .SingleAsync());
+        Assert.Equal(0, await _db.OfferDrafts.CountAsync());
+        var persisted = await _db.PurchaseRequisitions.AsNoTracking()
+            .SingleAsync(item => item.Id == requisition.Id);
+        Assert.Equal(year, persisted.OfferSequenceYear);
+        Assert.Equal(1, persisted.OfferSequenceValue);
+    }
+
+    [Fact]
+    public async Task SeparateTechnicalSendKeepsFinancialDraftAndDeferredSendReusesStoredSequence()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var year = DateTime.UtcNow.Year;
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Separate)));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical), new SaveOfferDraftRequest("فني"));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Financial), new SaveOfferDraftRequest("مالي"));
+
+        var sentTechnical = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var technicalPart = Assert.Single(Assert.Single(sentTechnical.ClientResponses!).Responses!);
+        Assert.Equal($"OT-{year:D4}-0001", technicalPart.OfferNumber);
+        Assert.Equal(0, technicalPart.OfferRevision);
+        Assert.Equal(
+            1,
+            await _db.OfferSequences.AsNoTracking()
+                .Where(sequence => sequence.Year == year)
+                .Select(sequence => sequence.CurrentValue)
+                .SingleAsync());
+        var remainingDraft = await _db.OfferDrafts.AsNoTracking()
+            .SingleAsync(draft => draft.RequisitionId == requisition.Id);
+        Assert.Equal(nameof(OfferPartType.Financial), remainingDraft.PartType);
+        Assert.Equal("مالي", remainingDraft.Notes);
+
+        await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.Approved),
+                DateTime.UtcNow,
+                null,
+                nameof(OfferPartType.Technical)));
+        var inProgress = await _db.PurchaseRequisitions.AsNoTracking()
+            .SingleAsync(item => item.Id == requisition.Id);
+        Assert.Equal(nameof(WorkflowStatus.InProgress), inProgress.Status);
+
+        var workspaceResult = await _controller.GetOfferWorkspace(requisition.Id);
+        var workspace = Assert.IsType<OfferWorkspaceDto>(
+            Assert.IsType<OkObjectResult>(workspaceResult.Result).Value);
+        Assert.Equal($"OF-{year:D4}-0001", workspace.ExpectedFinancialNumber);
+        Assert.Equal("مالي", Assert.Single(workspace.Drafts).Notes);
+
+        var sentFinancial = Dto(await _controller.SubmitToClient(
+            requisition.Id, new RequestSubmitRequest()));
+        var latestRound = sentFinancial.ClientResponses!
+            .OrderBy(round => round.SubmittedAt)
+            .ThenBy(round => round.Id)
+            .Last();
+        var financialPart = Assert.Single(latestRound.Responses!);
+        Assert.Equal($"OF-{year:D4}-0001", financialPart.OfferNumber);
+        Assert.Equal(0, financialPart.OfferRevision);
+        Assert.Equal(
+            1,
+            await _db.OfferSequences.AsNoTracking()
+                .Where(sequence => sequence.Year == year)
+                .Select(sequence => sequence.CurrentValue)
+                .SingleAsync());
+        Assert.Equal(0, await _db.OfferDrafts.CountAsync());
+    }
+
+    [Fact]
+    public async Task OfferDraftEndpointsAreOwnerOnlyAndBlockedOutsidePreparation()
+    {
+        await SeedScopedAccessUsersAsync();
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+
+        SetCurrentUser(2, UserRoles.Manager);
+        Assert.IsType<ForbidResult>((await _controller.GetOfferWorkspace(requisition.Id)).Result);
+        Assert.IsType<ForbidResult>((await _controller.SaveOfferDraft(
+            requisition.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+        Assert.IsType<ForbidResult>(await _controller.DeleteOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical)));
+
+        SetCurrentUser(11, UserRoles.Manager);
+        Assert.IsType<ForbidResult>((await _controller.SaveOfferDraft(
+            requisition.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+        SetCurrentUser(10, UserRoles.User);
+        Assert.IsType<ForbidResult>((await _controller.SaveOfferDraft(
+            requisition.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+        SetCurrentUser(12, UserRoles.Admin);
+        Assert.IsType<ForbidResult>((await _controller.SaveOfferDraft(
+            requisition.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+        Assert.IsType<ForbidResult>((await _controller.GetOfferWorkspace(requisition.Id)).Result);
+
+        SetCurrentUser(1, UserRoles.User);
+        Assert.IsType<OkObjectResult>((await _controller.SaveOfferDraft(
+            requisition.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SaveOfferDraft(
+            requisition.Id, "Unknown", new SaveOfferDraftRequest("x"))).Result);
+
+        var draftStatus = await SeedRequisitionAsync(WorkflowStatus.Draft);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SaveOfferDraft(
+            draftStatus.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+
+        var sentToClient = await SeedRequisitionAsync(WorkflowStatus.SentToClient);
+        Assert.IsType<BadRequestObjectResult>((await _controller.SaveOfferDraft(
+            sentToClient.Id,
+            nameof(OfferPartType.Technical),
+            new SaveOfferDraftRequest("x"))).Result);
+
+        var revision = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        _db.ClientResponseRounds.Add(new ClientResponseRound
+        {
+            RequisitionId = revision.Id,
+            Status = nameof(ClientResponseStatus.ChangesRequested),
+            SubmittedAt = DateTime.UtcNow.AddDays(-1),
+            Responses =
+            {
+                new ClientPartResponse
+                {
+                    PartType = nameof(OfferPartType.Technical),
+                    Status = nameof(ClientResponseStatus.ChangesRequested),
+                },
+            },
+        });
+        await _db.SaveChangesAsync();
+        Assert.IsType<BadRequestObjectResult>((await _controller.SaveOfferDraft(
+            revision.Id,
+            nameof(OfferPartType.Financial),
+            new SaveOfferDraftRequest("x"))).Result);
+    }
+
     private LocalFileStorage CreateStorage() =>
         new(Path.Combine(_contentRoot, "uploads"));
 

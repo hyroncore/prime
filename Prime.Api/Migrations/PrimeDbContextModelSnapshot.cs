@@ -319,6 +319,33 @@ namespace Prime.Api.Migrations
                     b.ToTable("Notifications");
                 });
 
+            modelBuilder.Entity("Prime.Api.Models.OfferDraft", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("text");
+
+                    b.Property<string>("PartType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("RequisitionId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RequisitionId", "PartType")
+                        .IsUnique();
+
+                    b.ToTable("OfferDrafts");
+                });
+
             modelBuilder.Entity("Prime.Api.Models.OfferSequence", b =>
                 {
                     b.Property<int>("Id")
@@ -790,6 +817,17 @@ namespace Prime.Api.Migrations
                         .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("RecipientUser");
+
+                    b.Navigation("Requisition");
+                });
+
+            modelBuilder.Entity("Prime.Api.Models.OfferDraft", b =>
+                {
+                    b.HasOne("Prime.Api.Models.PurchaseRequisition", "Requisition")
+                        .WithMany()
+                        .HasForeignKey("RequisitionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Requisition");
                 });
