@@ -214,8 +214,7 @@ static string BuildConnectionString(IConfiguration config)
             Database = uri.AbsolutePath.TrimStart('/'),
             Username = uri.UserInfo.Split(':')[0],
             Password = uri.UserInfo.Split(':').Length > 1 ? uri.UserInfo.Split(':')[1] : "",
-            SslMode = SslMode.Require,
-            TrustServerCertificate = true
+            SslMode = SslMode.VerifyFull
         };
         return builder.ConnectionString;
     }
