@@ -87,30 +87,21 @@ const REVIEW_TYPE_LABELS = {
   RevisedWorkReview: 'مراجعة العمل المعدل',
 } as const
 
-type OfferTypeChoice = 'Technical' | 'Financial' | 'Combined'
+type OfferTypeChoice = OfferType
 const OFFER_TYPE_CHOICES: {
-  key: OfferTypeChoice
   value: OfferType
   label: string
   description: string
 }[] = [
   {
-    key: 'Technical',
     value: 'Separate',
-    label: 'الفني',
-    description: 'يُجهّز العرض الفني أولاً، ثم يتاح المالي بعد اعتماد العميل.',
+    label: 'منفصل',
+    description: 'الفني أولاً، ثم المالي بعد اعتماد العميل.',
   },
   {
-    key: 'Financial',
-    value: 'Separate',
-    label: 'المالي',
-    description: 'يُجهّز العرض المالي بعد اعتماد العرض الفني.',
-  },
-  {
-    key: 'Combined',
     value: 'Combined',
-    label: 'المدمج',
-    description: 'يُجهّزان معاً: العرض الفني والعرض المالي.',
+    label: 'موحد',
+    description: 'الفني والمالي معاً.',
   },
 ]
 
@@ -222,7 +213,7 @@ function getNextRequiredAction(
         return 'نفّذ التعديلات المطلوبة، ثم أرسل العمل المعدّل لمراجعة المدير.'
       }
       if (!offerContext.offerType) {
-        return 'اختر نوع العرض (مدمج أو منفصل)، ثم سجّل الإرسال إلى العميل.'
+        return 'اختر نوع العرض (منفصل أو موحد)، ثم سجّل الإرسال إلى العميل.'
       }
       if (offerContext.canSendFinancialSeparately) {
         return 'وافق العميل على العرض الفني. جهّز العرض المالي ثم سجّل إرساله إلى العميل.'
@@ -298,6 +289,9 @@ export function RequisitionDetailPage() {
   const [offerError, setOfferError] = useState<string | null>(null)
   const [offerTypeDialogOpen, setOfferTypeDialogOpen] = useState(false)
   const [offerTypeChoice, setOfferTypeChoice] = useState<OfferTypeChoice | null>(null)
+  const [openNoteEditors, setOpenNoteEditors] = useState<
+    Partial<Record<OfferPartType, boolean>>
+  >({})
   const [confirmDeleteDraft, setConfirmDeleteDraft] = useState<OfferPartType | null>(null)
   const [draftDeleteError, setDraftDeleteError] = useState<string | null>(null)
   const seededWorkspaceRequisitionId = useRef<number | null>(null)
@@ -821,22 +815,16 @@ export function RequisitionDetailPage() {
       !canSubmitAsOwner ||
       !isActive ||
       detail.workflowStatus !== 'InProgress' ||
-      hasOutstandingRevision
+      !offerType ||
+      hasRequestedChanges
     ) {
       return false
     }
-    if (clientResponseRounds.length === 0) return true
+    if (clientResponseRounds.length === 0) {
+      return offerType === 'Combined' || partType === 'Technical'
+    }
     return partType === 'Financial' && canSendFinancialSeparately
   }
-  const offerDraftParts: OfferPartType[] =
-    canEditOfferDraft('Technical') || canEditOfferDraft('Financial')
-      ? clientResponseRounds.length === 0
-        ? ['Technical', 'Financial']
-        : ['Financial']
-      : []
-  const showOfferPreparation =
-    isActive &&
-    (canSelectOfferType || Boolean(offerType) || offerDraftParts.length > 0 || canSubmitToClient)
   const canSubmitRevisedWork =
     canSubmitAsOwner && isActive && detail.workflowStatus === 'InProgress' &&
     hasRequestedChanges
@@ -897,10 +885,10 @@ export function RequisitionDetailPage() {
     isActive &&
     detail.workflowStatus === 'Draft'
   const hasWorkflowAction =
-    canSubmitInitialReview || canReview || canSubmitRevisedWork ||
+    canSubmitInitialReview || canReview || canSubmitRevisedWork || canSubmitToClient ||
     canRecordResponse || canComplete || canStartSupply || canConfirmSupply || canCancel
   const hasActionAboveCancel =
-    canSubmitInitialReview || canReview || canSubmitRevisedWork ||
+    canSubmitInitialReview || canReview || canSubmitRevisedWork || canSubmitToClient ||
     canRecordResponse || canComplete || canStartSupply || canConfirmSupply
   const hasNotesAction =
     canSubmitInitialReview || canReview || canSubmitRevisedWork ||
@@ -919,6 +907,22 @@ export function RequisitionDetailPage() {
   const confirmIsReject = confirmWorkflowAction === 'reject'
   const confirmLabel = confirmIsReject ? 'رفض الطلب' : 'إلغاء الطلب'
   const confirmTitle = confirmIsReject ? 'تأكيد رفض الطلب' : 'تأكيد إلغاء الطلب'
+
+  const getPartNotes = (partType: OfferPartType) =>
+    partType === 'Technical' ? technicalNotes : financialNotes
+  const setPartNotes = (partType: OfferPartType, value: string) => {
+    if (partType === 'Technical') setTechnicalNotes(value)
+    else setFinancialNotes(value)
+  }
+  const getSavedDraftNotes = (partType: OfferPartType) =>
+    offerWorkspace?.drafts.find((draft) => draft.partType === partType)?.notes ?? ''
+  const openNoteEditor = (partType: OfferPartType) => {
+    setOpenNoteEditors((current) => ({ ...current, [partType]: true }))
+  }
+  const cancelNoteEditor = (partType: OfferPartType) => {
+    setPartNotes(partType, getSavedDraftNotes(partType))
+    setOpenNoteEditors((current) => ({ ...current, [partType]: false }))
+  }
 
   const openOfferTypeDialog = () => {
     if (!canSelectOfferType || busy) return
@@ -953,10 +957,7 @@ export function RequisitionDetailPage() {
 
   const handleConfirmOfferType = async () => {
     if (!offerTypeChoice || !canSelectOfferType) return
-    if (offerTypeChoice === 'Financial' && !canSendFinancialSeparately) return
-    const choice = OFFER_TYPE_CHOICES.find((option) => option.key === offerTypeChoice)
-    if (!choice) return
-    const saved = await handleOfferTypeChange(choice.value)
+    const saved = await handleOfferTypeChange(offerTypeChoice)
     if (saved) {
       setOfferTypeDialogOpen(false)
       setOfferTypeChoice(null)
@@ -964,7 +965,7 @@ export function RequisitionDetailPage() {
   }
 
   const handleSaveOfferDraft = async (partType: OfferPartType) => {
-    const notes = (partType === 'Technical' ? technicalNotes : financialNotes).trim()
+    const notes = getPartNotes(partType).trim()
     setBusyAction(`save-draft-${partType}`)
     setOfferError(null)
     try {
@@ -974,6 +975,8 @@ export function RequisitionDetailPage() {
         notes || null,
       )
       setOfferWorkspace(workspace)
+      setPartNotes(partType, workspace.drafts.find((draft) => draft.partType === partType)?.notes ?? '')
+      setOpenNoteEditors((current) => ({ ...current, [partType]: false }))
       successToast(
         partType === 'Technical'
           ? 'تم حفظ مسودة العرض الفني'
@@ -1006,8 +1009,8 @@ export function RequisitionDetailPage() {
             }
           : current,
       )
-      if (partType === 'Technical') setTechnicalNotes('')
-      else setFinancialNotes('')
+      setPartNotes(partType, '')
+      setOpenNoteEditors((current) => ({ ...current, [partType]: false }))
       setConfirmDeleteDraft(null)
       successToast(
         partType === 'Technical'
@@ -1031,11 +1034,12 @@ export function RequisitionDetailPage() {
       payload.financialNotes = financialNotes.trim() || null
     }
     setBusyAction('submit-client')
-    setOfferError(null)
+    setStatusError(null)
     try {
       await api.requisitions.submitToClient(requisitionId, payload)
       if (partsToSend.includes('Technical')) setTechnicalNotes('')
       if (partsToSend.includes('Financial')) setFinancialNotes('')
+      setOpenNoteEditors({})
       setOfferWorkspace((current) =>
         current
           ? {
@@ -1053,7 +1057,7 @@ export function RequisitionDetailPage() {
             : 'تم تسجيل إرسال العرض الفني إلى العميل',
       )
     } catch (e) {
-      setOfferError(e instanceof Error ? e.message : 'تعذر إرسال الطلب إلى العميل')
+      setStatusError(e instanceof Error ? e.message : 'تعذر إرسال الطلب إلى العميل')
     } finally {
       setBusyAction(null)
     }
@@ -1114,24 +1118,28 @@ export function RequisitionDetailPage() {
     return (
       <article
         key={`${round.id}-${response.partType}`}
-        className="min-w-0 space-y-2 rounded-xl border border-border p-4"
+        className={
+          isEarlier
+            ? 'min-w-0 space-y-2 rounded-xl border border-border p-4'
+            : 'min-w-0 space-y-2'
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            {offerReference && (
-              <span
-                dir="ltr"
-                className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-foreground"
-              >
-                {offerReference}
-              </span>
-            )}
-            {isEarlier && (
+        {isEarlier && (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {offerReference && (
+                <span
+                  dir="ltr"
+                  className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium tabular-nums text-foreground"
+                >
+                  {offerReference}
+                </span>
+              )}
               <span className="text-xs text-muted-foreground">إرسال سابق</span>
-            )}
+            </div>
+            <StatusBadge status={response.status} />
           </div>
-          <StatusBadge status={response.status} />
-        </div>
+        )}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <time className="tabular-nums" dateTime={round.submittedAt}>
             أُرسل {formatDateTime(round.submittedAt)}
@@ -1142,7 +1150,7 @@ export function RequisitionDetailPage() {
         </div>
         {response.submissionNotes && (
           <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">ملاحظات الإرسال</p>
+            <p className="text-xs font-medium text-muted-foreground">ملاحظة الإرسال</p>
             <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
               {response.submissionNotes}
             </p>
@@ -1164,42 +1172,239 @@ export function RequisitionDetailPage() {
           </p>
         )}
         {partAttachments.length > 0 && (
-          <ul className="min-w-0 space-y-2 border-t pt-2">
-            {partAttachments.map((attachment) => (
-              <li
-                key={attachment.id}
-                className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
-              >
-                <button
-                  type="button"
-                  dir="ltr"
-                  onClick={() => void handleAttachmentDownload(attachment)}
-                  disabled={downloadingAttachmentId !== null}
-                  className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
+          <div className="min-w-0 space-y-2 border-t pt-2">
+            <p className="text-xs font-medium text-muted-foreground">المرفقات</p>
+            <ul className="min-w-0 space-y-2">
+              {partAttachments.map((attachment) => (
+                <li
+                  key={attachment.id}
+                  className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
                 >
-                  {attachment.fileName}
-                </button>
-                <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                  {formatBytes(attachment.sizeBytes)}
-                </span>
-                {isPreviewableAttachment(attachment) && (
-                  <Button
+                  <button
                     type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label={`معاينة ${attachment.fileName}`}
-                    onClick={() => void openPreview(attachment)}
-                    disabled={previewOpening}
-                    className="shrink-0 text-primary"
+                    dir="ltr"
+                    onClick={() => void handleAttachmentDownload(attachment)}
+                    disabled={downloadingAttachmentId !== null}
+                    className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
                   >
-                    معاينة
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                    {attachment.fileName}
+                  </button>
+                  <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                    {formatBytes(attachment.sizeBytes)}
+                  </span>
+                  {isPreviewableAttachment(attachment) && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`معاينة ${attachment.fileName}`}
+                      onClick={() => void openPreview(attachment)}
+                      disabled={previewOpening}
+                      className="shrink-0 text-primary"
+                    >
+                      معاينة
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </article>
+    )
+  }
+
+  const renderOfferPart = (partType: OfferPartType) => {
+    const sends = partSends[partType]
+    const latestSend = sends[0]
+    const earlierSends = sends.slice(1)
+    const editable = canEditOfferDraft(partType)
+    const locked =
+      offerType === 'Separate' &&
+      partType === 'Financial' &&
+      sends.length === 0 &&
+      latestTechnical?.status !== 'Approved'
+    const draft = offerWorkspace?.drafts.find((item) => item.partType === partType)
+    const savedNote = draft?.notes ?? ''
+    const hasSavedNote = savedNote.trim().length > 0
+    const notesValue = getPartNotes(partType)
+    const draftChanged = notesValue.trim() !== savedNote.trim()
+    const editorOpen = Boolean(openNoteEditors[partType])
+    const expectedNumber =
+      partType === 'Technical'
+        ? offerWorkspace?.expectedTechnicalNumber
+        : offerWorkspace?.expectedFinancialNumber
+    const latestReference = latestSend
+      ? formatOfferReference(latestSend.response.offerNumber, latestSend.response.offerRevision)
+      : null
+    const headingId = `offer-part-${partType}-heading`
+    const notePanelId = `offer-part-${partType}-note-panel`
+    const noteInputId = `offer-part-${partType}-note`
+
+    return (
+      <section
+        key={partType}
+        aria-labelledby={headingId}
+        className="min-w-0 space-y-3 py-6 first:pt-0 last:pb-0"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 id={headingId} className="text-sm font-semibold text-foreground">
+            {OFFER_PART_META[partType].label}
+          </h3>
+          {latestSend ? (
+            <StatusBadge status={latestSend.response.status} />
+          ) : locked ? (
+            <Badge variant="outline" className="rounded-full">مقفل</Badge>
+          ) : (
+            <Badge variant="secondary" className="rounded-full">قيد التجهيز</Badge>
+          )}
+        </div>
+
+        {latestSend ? (
+          <div className="min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              {latestReference && (
+                <>
+                  <span className="text-muted-foreground">الرقم</span>
+                  <span dir="ltr" className="font-medium tabular-nums text-foreground">
+                    {latestReference}
+                  </span>
+                </>
+              )}
+              <span className="text-xs text-muted-foreground">للقراءة فقط</span>
+            </div>
+            {renderPartSend(latestSend)}
+            {earlierSends.length > 0 && (
+              <details className="group rounded-xl border border-border bg-muted/10">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground outline-none marker:hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
+                  <span>الإرسالات السابقة ({earlierSends.length})</span>
+                  <CaretDownIcon
+                    aria-hidden="true"
+                    className="size-4 shrink-0 transition-transform group-open:rotate-180"
+                  />
+                </summary>
+                <div className="min-w-0 space-y-3 border-t p-4">
+                  {earlierSends.map((entry) => renderPartSend(entry, true))}
+                </div>
+              </details>
+            )}
+          </div>
+        ) : locked ? (
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            يُتاح بعد اعتماد العميل للعرض الفني.
+          </p>
+        ) : (
+          <div className="min-w-0 space-y-4">
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted-foreground">الرقم</span>
+              <span dir="ltr" className="font-medium tabular-nums text-foreground">
+                {expectedNumber ?? '—'}
+              </span>
+              {expectedNumber && (
+                <Badge variant="outline" size="sm">متوقع</Badge>
+              )}
+            </div>
+
+            {editable ? (
+              <div className="min-w-0 space-y-2">
+                {!editorOpen ? (
+                  hasSavedNote ? (
+                    <div className="min-w-0 space-y-2 rounded-lg border border-border bg-muted/20 px-3 py-2.5">
+                      <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-foreground">
+                        {savedNote}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ms-2 h-7 px-2 text-xs"
+                        onClick={() => openNoteEditor(partType)}
+                        disabled={busy}
+                        aria-expanded={false}
+                        aria-controls={notePanelId}
+                      >
+                        <PencilSimpleIcon aria-hidden="true" />
+                        تعديل الملاحظة
+                      </Button>
+                    </div>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openNoteEditor(partType)}
+                      disabled={busy}
+                      aria-expanded={false}
+                      aria-controls={notePanelId}
+                    >
+                      <PlusIcon aria-hidden="true" />
+                      إضافة ملاحظة
+                    </Button>
+                  )
+                ) : (
+                  <div id={notePanelId} className="min-w-0 space-y-2">
+                    <Label htmlFor={noteInputId}>
+                      ملاحظة {OFFER_PART_META[partType].label} (اختياري)
+                    </Label>
+                    <Textarea
+                      id={noteInputId}
+                      value={notesValue}
+                      onChange={(event) => setPartNotes(partType, event.target.value)}
+                      placeholder={`أضف ملاحظة ${OFFER_PART_META[partType].label}`}
+                      disabled={busy}
+                      rows={3}
+                      autoFocus
+                    />
+                    <div className="flex flex-wrap items-center gap-2">
+                      {draftChanged && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => void handleSaveOfferDraft(partType)}
+                          disabled={busy}
+                          loading={busyAction === `save-draft-${partType}`}
+                        >
+                          حفظ المسودة
+                        </Button>
+                      )}
+                      {draft && (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="text-destructive hover:bg-destructive/5"
+                          aria-haspopup="dialog"
+                          onClick={() => requestDeleteOfferDraft(partType)}
+                          disabled={busy}
+                        >
+                          حذف المسودة
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => cancelNoteEditor(partType)}
+                        disabled={busy}
+                      >
+                        إلغاء
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            ) : hasSavedNote ? (
+              <div className="min-w-0 space-y-1">
+                <p className="text-xs font-medium text-muted-foreground">ملاحظة العرض</p>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                  {savedNote}
+                </p>
+              </div>
+            ) : null}
+          </div>
+        )}
+      </section>
     )
   }
 
@@ -1599,6 +1804,18 @@ export function RequisitionDetailPage() {
                       </Button>
                     )}
 
+                    {canSubmitToClient && (
+                      <Button
+                        type="button"
+                        className="w-full"
+                        onClick={() => void handleSubmitToClient()}
+                        disabled={busy}
+                        loading={busyAction === 'submit-client'}
+                      >
+                        تسجيل الإرسال
+                      </Button>
+                    )}
+
                     {canRecordResponse && (
                       <Button
                         type="button"
@@ -1954,50 +2171,6 @@ export function RequisitionDetailPage() {
             </TabsContent>
 
             <TabsContent value="offers" className="min-w-0 space-y-6">
-              <section aria-labelledby="offer-summary-heading" className="min-w-0 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 id="offer-summary-heading" className="text-base font-semibold text-foreground">
-                    ملخص العرض
-                  </h2>
-                  {offerType && canSelectOfferType && !isTerminalRequest && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      onClick={openOfferTypeDialog}
-                      disabled={busy}
-                    >
-                      تغيير النوع
-                    </Button>
-                  )}
-                </div>
-
-                {offerType ? (
-                  <div className="min-w-0 space-y-1.5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-sm text-muted-foreground">نوع العرض</span>
-                      <span className="text-sm font-semibold text-foreground">
-                        {OFFER_TYPE_META[offerType].label}
-                      </span>
-                    </div>
-                    <p className="text-sm leading-relaxed text-muted-foreground">
-                      {OFFER_TYPE_META[offerType].description}
-                    </p>
-                  </div>
-                ) : (
-                  <div className="min-w-0 space-y-3">
-                    <p className="text-sm text-muted-foreground">لا يوجد عرض بعد.</p>
-                    {showOfferPreparation && canSelectOfferType && !isTerminalRequest && (
-                      <Button type="button" onClick={openOfferTypeDialog} disabled={busy}>
-                        <PlusIcon aria-hidden="true" />
-                        إضافة عرض
-                      </Button>
-                    )}
-                  </div>
-                )}
-              </section>
-
               {offerError && !offerTypeDialogOpen && (
                 <p
                   role="alert"
@@ -2007,292 +2180,167 @@ export function RequisitionDetailPage() {
                 </p>
               )}
 
-              {offerDraftParts.length > 0 && (
-                <div className="min-w-0 space-y-5 border-t pt-5">
-                  {offerDraftParts.map((partType, index) => {
-                    const draft = offerWorkspace?.drafts.find(
-                      (item) => item.partType === partType,
-                    )
-                    const notesValue =
-                      partType === 'Technical' ? technicalNotes : financialNotes
-                    const expectedNumber =
-                      partType === 'Technical'
-                        ? offerWorkspace?.expectedTechnicalNumber
-                        : offerWorkspace?.expectedFinancialNumber
-                    const inputId =
-                      partType === 'Technical'
-                        ? 'technical-offer-notes'
-                        : 'financial-offer-notes'
-                    return (
-                      <section
-                        key={partType}
-                        aria-labelledby={`offer-draft-${partType}-heading`}
-                        className={
-                          index > 0
-                            ? 'min-w-0 space-y-3 border-t pt-5'
-                            : 'min-w-0 space-y-3'
-                        }
+              {canSubmitAsOwner && responseFiles.length > 0 && responseAttachmentError && (
+                <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                  <p className="text-sm text-destructive">
+                    تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
+                  </p>
+                  <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
+                  <ul className="space-y-0.5 text-xs text-destructive">
+                    {responseFiles.map((file, index) => (
+                      <li key={`${file.name}-${file.size}-${index}`} dir="ltr" className="truncate text-start">
+                        {file.name}
+                      </li>
+                    ))}
+                  </ul>
+                  {responseAttachmentRoundId !== null && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void retryResponseAttachments(responseAttachmentRoundId)}
+                      disabled={busy}
+                      loading={busyAction === 'retry-response-attachments'}
+                    >
+                      إعادة رفع المرفقات ({responseFiles.length})
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {offerType ? (
+                <>
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+                    <p className="text-sm text-muted-foreground">
+                      نوع العرض:{' '}
+                      <span className="font-semibold text-foreground">
+                        {OFFER_TYPE_META[offerType].label}
+                      </span>
+                    </p>
+                    {canSelectOfferType && !isTerminalRequest && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-7 px-2 text-xs"
+                        onClick={openOfferTypeDialog}
+                        disabled={busy}
+                      >
+                        تغيير النوع
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="min-w-0 divide-y divide-border">
+                    {(['Technical', 'Financial'] as OfferPartType[]).map((partType) =>
+                      renderOfferPart(partType),
+                    )}
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm text-muted-foreground">لا يوجد عرض بعد.</p>
+                  {canSelectOfferType && !isTerminalRequest && (
+                    <Button type="button" onClick={openOfferTypeDialog} disabled={busy}>
+                      <PlusIcon aria-hidden="true" />
+                      إضافة عرض
+                    </Button>
+                  )}
+                </div>
+              )}
+
+              {legacyResponseRounds.length > 0 && (
+                <section aria-labelledby="legacy-responses-heading" className="min-w-0 space-y-3 border-t pt-6">
+                  <h3 id="legacy-responses-heading" className="text-sm font-semibold text-foreground">
+                    سجل الإرسال السابق
+                  </h3>
+                  <div className="min-w-0 space-y-3">
+                    {legacyResponseRounds.map((response) => (
+                      <article
+                        key={response.id}
+                        className="min-w-0 space-y-2 rounded-xl border border-border p-4"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
-                          <h3
-                            id={`offer-draft-${partType}-heading`}
-                            className="text-sm font-semibold text-foreground"
+                          <time
+                            className="text-xs text-muted-foreground tabular-nums"
+                            dateTime={response.submittedAt}
                           >
-                            {OFFER_PART_META[partType].label}
-                          </h3>
-                          <div className="flex flex-wrap items-center gap-2">
-                            {draft && <Badge variant="secondary">مسودة محفوظة</Badge>}
-                            {expectedNumber && (
-                              <span className="text-xs text-muted-foreground">
-                                الرقم المتوقع:{' '}
-                                <span dir="ltr" className="font-medium tabular-nums text-foreground">
-                                  {expectedNumber}
-                                </span>
-                              </span>
-                            )}
-                          </div>
+                            أُرسل {formatDateTime(response.submittedAt)}
+                          </time>
+                          <StatusBadge status={response.status} />
                         </div>
-                        <div className="min-w-0 space-y-1.5">
-                          <Label htmlFor={inputId}>
-                            ملاحظات {OFFER_PART_META[partType].label} (اختياري)
-                          </Label>
-                          <Textarea
-                            id={inputId}
-                            value={notesValue}
-                            onChange={(event) => {
-                              if (partType === 'Technical') setTechnicalNotes(event.target.value)
-                              else setFinancialNotes(event.target.value)
-                            }}
-                            placeholder={`أضف ملاحظات ${OFFER_PART_META[partType].label}`}
-                            disabled={busy}
-                            rows={3}
-                          />
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => void handleSaveOfferDraft(partType)}
-                            disabled={busy}
-                            loading={busyAction === `save-draft-${partType}`}
-                          >
-                            حفظ المسودة
-                          </Button>
-                          {draft && (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="text-destructive hover:bg-destructive/5"
-                              aria-haspopup="dialog"
-                              onClick={() => requestDeleteOfferDraft(partType)}
-                              disabled={busy}
-                            >
-                              حذف المسودة
-                            </Button>
-                          )}
-                        </div>
-                      </section>
-                    )
-                  })}
-                </div>
-              )}
-
-              {canSubmitToClient && (
-                <div className="min-w-0 border-t pt-5">
-                  <Button
-                    type="button"
-                    className="w-full"
-                    onClick={() => void handleSubmitToClient()}
-                    disabled={busy}
-                    loading={busyAction === 'submit-client'}
-                  >
-                    {canSendFinancialSeparately
-                      ? 'تسجيل إرسال العرض المالي'
-                      : offerType === 'Combined'
-                        ? 'تسجيل إرسال العرضين للعميل'
-                        : 'تسجيل إرسال العرض الفني'}
-                  </Button>
-                </div>
-              )}
-
-              {clientResponseRounds.length === 0 && offerType && (
-                <section className="min-w-0 border-t pt-5">
-                  <p className="text-sm text-muted-foreground">لم يتم إرسال العرض بعد.</p>
+                        {response.submittedByName && (
+                          <p className="text-xs text-muted-foreground">
+                            سُجّل الإرسال بواسطة {response.submittedByName}
+                          </p>
+                        )}
+                        {response.responseDate && (
+                          <p className="text-xs text-muted-foreground tabular-nums">
+                            تاريخ الرد: {formatDateTime(response.responseDate)}
+                          </p>
+                        )}
+                        {response.comments && (
+                          <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
+                            {response.comments}
+                          </p>
+                        )}
+                        {response.recordedByName && response.responseDate && (
+                          <p className="text-xs text-muted-foreground">
+                            سُجل يدوياً بواسطة {response.recordedByName}
+                          </p>
+                        )}
+                      </article>
+                    ))}
+                  </div>
                 </section>
               )}
 
-              {clientResponseRounds.length > 0 && (
-                <section
-                  id="client-response-history"
-                  aria-labelledby="responses-heading"
-                  className="min-w-0 space-y-4 border-t pt-6"
-                >
-                  <h2 id="responses-heading" className="text-base font-semibold text-foreground">
-                    سجل العروض وردود العميل
-                  </h2>
-
-                  {canSubmitAsOwner && responseFiles.length > 0 && responseAttachmentError && (
-                    <div role="alert" className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                      <p className="text-sm text-destructive">
-                        تم تسجيل الرد، لكن تعذر رفع بعض المرفقات. يمكنك إعادة المحاولة دون تسجيل الرد مرة أخرى.
-                      </p>
-                      <p className="break-words text-xs text-muted-foreground">{responseAttachmentError}</p>
-                      <ul className="space-y-0.5 text-xs text-destructive">
-                        {responseFiles.map((file, index) => (
-                          <li key={`${file.name}-${file.size}-${index}`} dir="ltr" className="truncate text-start">
-                            {file.name}
-                          </li>
-                        ))}
-                      </ul>
-                      {responseAttachmentRoundId !== null && (
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => void retryResponseAttachments(responseAttachmentRoundId)}
-                          disabled={busy}
-                          loading={busyAction === 'retry-response-attachments'}
-                        >
-                          إعادة رفع المرفقات ({responseFiles.length})
-                        </Button>
-                      )}
-                    </div>
-                  )}
-
-                  <div className="min-w-0 space-y-6">
-                    {(['Technical', 'Financial'] as OfferPartType[]).map((partType) => {
-                      const sends = partSends[partType]
-                      if (sends.length === 0) return null
-                      const current = sends[0]
-                      const earlier = sends.slice(1)
-                      return (
-                        <section
-                          key={partType}
-                          aria-labelledby={`${partType}-offers-heading`}
-                          className="min-w-0 space-y-3"
-                        >
-                          <h3
-                            id={`${partType}-offers-heading`}
-                            className="text-sm font-semibold text-foreground"
-                          >
-                            {OFFER_PART_META[partType].label}
-                          </h3>
-                          {renderPartSend(current)}
-                          {earlier.length > 0 && (
-                            <details className="group rounded-xl border border-border bg-muted/10">
-                              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm font-medium text-muted-foreground outline-none marker:hidden hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background [&::-webkit-details-marker]:hidden">
-                                <span>الإرسالات السابقة ({earlier.length})</span>
-                                <CaretDownIcon
-                                  aria-hidden="true"
-                                  className="size-4 shrink-0 transition-transform group-open:rotate-180"
-                                />
-                              </summary>
-                              <div className="min-w-0 space-y-3 border-t p-4">
-                                {earlier.map((entry) => renderPartSend(entry, true))}
-                              </div>
-                            </details>
-                          )}
-                        </section>
-                      )
-                    })}
-
-                    {legacyResponseRounds.length > 0 && (
-                      <section aria-labelledby="legacy-responses-heading" className="min-w-0 space-y-3">
-                        <h3 id="legacy-responses-heading" className="text-sm font-semibold text-foreground">
-                          سجل الإرسال السابق
-                        </h3>
-                        <div className="min-w-0 space-y-3">
-                          {legacyResponseRounds.map((response) => (
-                            <article
-                              key={response.id}
-                              className="min-w-0 space-y-2 rounded-xl border border-border p-4"
+              {roundLevelAttachmentRounds.length > 0 && (
+                <section aria-labelledby="round-attachments-heading" className="min-w-0 space-y-3 border-t pt-6">
+                  <h3 id="round-attachments-heading" className="text-sm font-semibold text-foreground">
+                    مرفقات الإرسال
+                  </h3>
+                  <div className="min-w-0 space-y-3">
+                    {roundLevelAttachmentRounds.map(({ round, attachments }) => (
+                      <div key={round.id} className="min-w-0 space-y-2 rounded-xl border border-border p-4">
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {formatDateTime(round.submittedAt)}
+                        </p>
+                        <ul className="min-w-0 space-y-2">
+                          {attachments.map((attachment) => (
+                            <li
+                              key={attachment.id}
+                              className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
                             >
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <time
-                                  className="text-xs text-muted-foreground tabular-nums"
-                                  dateTime={response.submittedAt}
+                              <button
+                                type="button"
+                                dir="ltr"
+                                onClick={() => void handleAttachmentDownload(attachment)}
+                                disabled={downloadingAttachmentId !== null}
+                                className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
+                              >
+                                {attachment.fileName}
+                              </button>
+                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                                {formatBytes(attachment.sizeBytes)}
+                              </span>
+                              {isPreviewableAttachment(attachment) && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  aria-label={`معاينة ${attachment.fileName}`}
+                                  onClick={() => void openPreview(attachment)}
+                                  disabled={previewOpening}
+                                  className="shrink-0 text-primary"
                                 >
-                                  أُرسل {formatDateTime(response.submittedAt)}
-                                </time>
-                                <StatusBadge status={response.status} />
-                              </div>
-                              {response.submittedByName && (
-                                <p className="text-xs text-muted-foreground">
-                                  سُجّل الإرسال بواسطة {response.submittedByName}
-                                </p>
+                                  معاينة
+                                </Button>
                               )}
-                              {response.responseDate && (
-                                <p className="text-xs text-muted-foreground tabular-nums">
-                                  تاريخ الرد: {formatDateTime(response.responseDate)}
-                                </p>
-                              )}
-                              {response.comments && (
-                                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed text-muted-foreground">
-                                  {response.comments}
-                                </p>
-                              )}
-                              {response.recordedByName && response.responseDate && (
-                                <p className="text-xs text-muted-foreground">
-                                  سُجل يدوياً بواسطة {response.recordedByName}
-                                </p>
-                              )}
-                            </article>
+                            </li>
                           ))}
-                        </div>
-                      </section>
-                    )}
-
-                    {roundLevelAttachmentRounds.length > 0 && (
-                      <section aria-labelledby="round-attachments-heading" className="min-w-0 space-y-3">
-                        <h3 id="round-attachments-heading" className="text-sm font-semibold text-foreground">
-                          مرفقات الإرسال
-                        </h3>
-                        <div className="min-w-0 space-y-3">
-                          {roundLevelAttachmentRounds.map(({ round, attachments }) => (
-                            <div key={round.id} className="min-w-0 space-y-2 rounded-xl border border-border p-4">
-                              <p className="text-xs text-muted-foreground tabular-nums">
-                                {formatDateTime(round.submittedAt)}
-                              </p>
-                              <ul className="min-w-0 space-y-2">
-                                {attachments.map((attachment) => (
-                                  <li
-                                    key={attachment.id}
-                                    className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
-                                  >
-                                    <button
-                                      type="button"
-                                      dir="ltr"
-                                      onClick={() => void handleAttachmentDownload(attachment)}
-                                      disabled={downloadingAttachmentId !== null}
-                                      className="min-w-0 break-all rounded-sm text-start text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-wait disabled:opacity-64"
-                                    >
-                                      {attachment.fileName}
-                                    </button>
-                                    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                      {formatBytes(attachment.sizeBytes)}
-                                    </span>
-                                    {isPreviewableAttachment(attachment) && (
-                                      <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        aria-label={`معاينة ${attachment.fileName}`}
-                                        onClick={() => void openPreview(attachment)}
-                                        disabled={previewOpening}
-                                        className="shrink-0 text-primary"
-                                      >
-                                        معاينة
-                                      </Button>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          ))}
-                        </div>
-                      </section>
-                    )}
+                        </ul>
+                      </div>
+                    ))}
                   </div>
                 </section>
               )}
@@ -2507,14 +2555,12 @@ export function RequisitionDetailPage() {
             )}
             <div role="radiogroup" aria-label="نوع العرض" className="space-y-2">
               {OFFER_TYPE_CHOICES.map((option) => {
-                const disabled =
-                  busy || (option.key === 'Financial' && !canSendFinancialSeparately)
-                const selected = offerTypeChoice === option.key
+                const selected = offerTypeChoice === option.value
                 return (
                   <label
-                    key={option.key}
+                    key={option.value}
                     className={`flex items-start gap-3 rounded-lg border px-4 py-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring ${
-                      disabled
+                      busy
                         ? 'cursor-not-allowed opacity-60'
                         : selected
                           ? 'cursor-pointer border-primary bg-muted/30'
@@ -2524,10 +2570,10 @@ export function RequisitionDetailPage() {
                     <input
                       type="radio"
                       name="offer-type-choice"
-                      value={option.key}
+                      value={option.value}
                       checked={selected}
-                      onChange={() => setOfferTypeChoice(option.key)}
-                      disabled={disabled}
+                      onChange={() => setOfferTypeChoice(option.value)}
+                      disabled={busy}
                       className="mt-1 size-4 shrink-0"
                     />
                     <span className="min-w-0 space-y-0.5">
@@ -2535,9 +2581,7 @@ export function RequisitionDetailPage() {
                         {option.label}
                       </span>
                       <span className="block text-xs leading-relaxed text-muted-foreground">
-                        {option.key === 'Financial' && !canSendFinancialSeparately
-                          ? 'يتاح بعد اعتماد العرض الفني.'
-                          : option.description}
+                        {option.description}
                       </span>
                     </span>
                   </label>
@@ -2557,11 +2601,7 @@ export function RequisitionDetailPage() {
             <Button
               type="button"
               onClick={() => void handleConfirmOfferType()}
-              disabled={
-                !offerTypeChoice ||
-                busy ||
-                (offerTypeChoice === 'Financial' && !canSendFinancialSeparately)
-              }
+              disabled={!offerTypeChoice || busy}
               loading={busyAction === 'offer-type'}
             >
               اعتماد النوع

@@ -73,7 +73,7 @@ export const STATUS_META = WORKFLOW_STATUS_META
 
 export const OFFER_TYPE_META: Record<OfferType, { label: string; description: string }> = {
   Combined: {
-    label: 'مدمج',
+    label: 'موحد',
     description: 'يُرسل العرض الفني والمالي معاً إلى العميل.',
   },
   Separate: {
