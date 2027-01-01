@@ -29,6 +29,39 @@ jobs:
       - name: Test
         run: dotnet test ../tests/Prime.Api.Tests/Prime.Api.Tests.csproj -c Release --no-build --verbosity normal
 
+  migrations-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: prime_migrations
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Install EF Core tools
+        run: dotnet tool install --global dotnet-ef --version 8.0.11
+      - name: Restore
+        run: dotnet restore Prime.Api/Prime.Api.csproj
+      - name: Apply all migrations to empty PostgreSQL
+        env:
+          CONNECTION_STRING: Host=localhost;Port=5432;Database=prime_migrations;Username=postgres;Password=postgres;SSL Mode=Disable
+        run: dotnet ef database update --project Prime.Api/Prime.Api.csproj --startup-project Prime.Api/Prime.Api.csproj --configuration Release --connection "$CONNECTION_STRING"
+
   frontend-build:
     runs-on: ubuntu-latest
     defaults:
