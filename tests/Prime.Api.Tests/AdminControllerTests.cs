@@ -231,6 +231,46 @@ public sealed class AdminControllerTests : IDisposable
         Assert.Equal("نسخة احتياطية لبيانات النظام بصيغة JSON", record.Notes);
     }
 
+    [Fact]
+    public async Task ExportBackup_IncludesOfferDrafts()
+    {
+        var client = new Client { Name = "Plant", CompanyName = "Company" };
+        _db.Clients.Add(client);
+        await _db.SaveChangesAsync();
+        var requisition = new PurchaseRequisition
+        {
+            Identifier = "PL-03-00001",
+            ExternalRef = "REF-1",
+            ClientId = client.Id,
+            SectorCode = "03",
+            Title = "Requisition",
+            DueDate = DateTime.UtcNow.AddDays(5),
+        };
+        _db.PurchaseRequisitions.Add(requisition);
+        await _db.SaveChangesAsync();
+        _db.OfferDrafts.Add(new OfferDraft
+        {
+            RequisitionId = requisition.Id,
+            PartType = nameof(OfferPartType.Technical),
+            Notes = "Draft technical notes",
+        });
+        await _db.SaveChangesAsync();
+
+        var result = await _controller.ExportBackup();
+
+        var file = Assert.IsType<FileStreamResult>(result);
+        using var document = await JsonDocument.ParseAsync(file.FileStream);
+        Assert.Equal(
+            1,
+            document.RootElement.GetProperty("tableCounts").GetProperty("OfferDrafts").GetInt32());
+        var drafts = document.RootElement.GetProperty("tables").GetProperty("OfferDrafts");
+        Assert.Equal(1, drafts.GetArrayLength());
+        var draft = drafts[0];
+        Assert.Equal(requisition.Id, draft.GetProperty("RequisitionId").GetInt32());
+        Assert.Equal(nameof(OfferPartType.Technical), draft.GetProperty("PartType").GetString());
+        Assert.Equal("Draft technical notes", draft.GetProperty("Notes").GetString());
+    }
+
     public void Dispose()
     {
         _db.Dispose();

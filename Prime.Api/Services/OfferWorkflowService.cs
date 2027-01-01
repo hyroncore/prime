@@ -134,12 +134,12 @@ public static class OfferWorkflowService
         if (responses.Count == 0) return nameof(ClientResponseStatus.Pending);
         if (responses.Any(response => response.Status == nameof(ClientResponseStatus.Rejected)))
             return nameof(ClientResponseStatus.Rejected);
-        if (responses.Any(response => response.Status == nameof(ClientResponseStatus.Pending)))
-            return nameof(ClientResponseStatus.Pending);
         if (responses.Any(response => response.Status == nameof(ClientResponseStatus.ChangesRequested)))
             return nameof(ClientResponseStatus.ChangesRequested);
         if (responses.Any(response => response.Status == nameof(ClientResponseStatus.DiscountRequested)))
             return nameof(ClientResponseStatus.DiscountRequested);
+        if (responses.Any(response => response.Status == nameof(ClientResponseStatus.Pending)))
+            return nameof(ClientResponseStatus.Pending);
         return nameof(ClientResponseStatus.Approved);
     }
 
@@ -147,8 +147,6 @@ public static class OfferWorkflowService
     {
         if (round.Responses.Count == 0)
             return round.Status == nameof(ClientResponseStatus.ChangesRequested);
-        if (round.Responses.Any(response => response.Status == nameof(ClientResponseStatus.Pending)))
-            return false;
         if (round.Responses.Any(response => response.Status == nameof(ClientResponseStatus.Rejected)))
             return false;
         return round.Responses.Any(response =>

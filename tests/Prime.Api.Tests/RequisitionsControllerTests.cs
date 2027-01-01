@@ -936,19 +936,16 @@ public sealed class RequisitionsControllerTests : IDisposable
                 DateTime.UtcNow,
                 "Discount requested",
                 nameof(OfferPartType.Financial))));
-        Assert.Equal(nameof(WorkflowStatus.SentToClient), financialDiscount.WorkflowStatus);
-
-        var technicalApproved = Dto(await _controller.RecordClientResponse(
-            requisition.Id,
-            new RecordClientResponseRequest(
-                nameof(ClientResponseStatus.Approved),
-                DateTime.UtcNow,
-                null,
-                nameof(OfferPartType.Technical))));
-        Assert.Equal(nameof(WorkflowStatus.InReview), technicalApproved.WorkflowStatus);
-        Assert.Equal(
-            nameof(ClientResponseStatus.DiscountRequested),
-            Assert.Single(technicalApproved.ClientResponses!).Status);
+        Assert.Equal(nameof(WorkflowStatus.InReview), financialDiscount.WorkflowStatus);
+        Assert.Equal(nameof(RequisitionReviewType.ClientChangesReview), financialDiscount.ReviewType);
+        var discountRound = Assert.Single(financialDiscount.ClientResponses!);
+        Assert.Equal(nameof(ClientResponseStatus.DiscountRequested), discountRound.Status);
+        Assert.Contains(discountRound.Responses!, response =>
+            response.PartType == nameof(OfferPartType.Financial) &&
+            response.Status == nameof(ClientResponseStatus.DiscountRequested));
+        Assert.Contains(discountRound.Responses!, response =>
+            response.PartType == nameof(OfferPartType.Technical) &&
+            response.Status == nameof(ClientResponseStatus.Pending));
 
         SetCurrentUser(2, UserRoles.Manager);
         var changesApproved = await _controller.ReviewAction(
@@ -968,6 +965,53 @@ public sealed class RequisitionsControllerTests : IDisposable
             .Last()
             .Responses!);
         Assert.Equal(nameof(OfferPartType.Financial), resentPart.PartType);
+    }
+
+    [Fact]
+    public async Task CombinedChangesRequestedOnOnePartStartsReviewWhileOtherPartIsPending()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest());
+
+        var response = Dto(await _controller.RecordClientResponse(
+            requisition.Id,
+            new RecordClientResponseRequest(
+                nameof(ClientResponseStatus.ChangesRequested),
+                DateTime.UtcNow,
+                "Revise the technical scope",
+                nameof(OfferPartType.Technical))));
+
+        Assert.Equal(nameof(WorkflowStatus.InReview), response.WorkflowStatus);
+        Assert.Equal(nameof(RequisitionReviewType.ClientChangesReview), response.ReviewType);
+        var round = Assert.Single(response.ClientResponses!);
+        Assert.Equal(nameof(ClientResponseStatus.ChangesRequested), round.Status);
+        Assert.Contains(round.Responses!, part =>
+            part.PartType == nameof(OfferPartType.Technical) &&
+            part.Status == nameof(ClientResponseStatus.ChangesRequested));
+        Assert.Contains(round.Responses!, part =>
+            part.PartType == nameof(OfferPartType.Financial) &&
+            part.Status == nameof(ClientResponseStatus.Pending));
+
+        SetCurrentUser(2, UserRoles.Manager);
+        var changesApproved = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Changes approved")));
+        Assert.Equal(nameof(WorkflowStatus.InProgress), changesApproved.WorkflowStatus);
+
+        SetCurrentUser(1, UserRoles.User);
+        await _controller.SubmitRevisedWork(requisition.Id, new RequestSubmitRequest());
+        SetCurrentUser(2, UserRoles.Manager);
+        var revisedApproved = Dto(await _controller.ReviewAction(
+            requisition.Id, new ReviewActionRequest("approve", "Revised work approved")));
+        Assert.Equal(nameof(WorkflowStatus.SentToClient), revisedApproved.WorkflowStatus);
+        var resentRound = revisedApproved.ClientResponses!
+            .OrderBy(item => item.SubmittedAt)
+            .ThenBy(item => item.Id)
+            .Last();
+        var resentPart = Assert.Single(resentRound.Responses!);
+        Assert.Equal(nameof(OfferPartType.Technical), resentPart.PartType);
+        Assert.Equal(nameof(ClientResponseStatus.Pending), resentPart.Status);
     }
 
     [Fact]
@@ -1616,6 +1660,58 @@ public sealed class RequisitionsControllerTests : IDisposable
             .SingleAsync(item => item.Id == requisition.Id);
         Assert.Equal(year, persisted.OfferSequenceYear);
         Assert.Equal(1, persisted.OfferSequenceValue);
+    }
+
+    [Fact]
+    public async Task FailedSubmitRollsBackOfferSequenceSendAndDraftRemoval()
+    {
+        var requisition = await SeedRequisitionAsync(WorkflowStatus.InProgress);
+        var year = DateTime.UtcNow.Year;
+        _db.OfferSequences.Add(new OfferSequence { Year = year, CurrentValue = 7 });
+        await _db.SaveChangesAsync();
+        await _controller.SetOfferType(
+            requisition.Id, new SetOfferTypeRequest(nameof(OfferType.Combined)));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Technical), new SaveOfferDraftRequest("فني"));
+        await _controller.SaveOfferDraft(
+            requisition.Id, nameof(OfferPartType.Financial), new SaveOfferDraftRequest("مالي"));
+
+        await _db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER fail_client_response_round_insert " +
+            "BEFORE INSERT ON \"ClientResponseRounds\" " +
+            "BEGIN SELECT RAISE(ABORT, 'simulated send failure'); END;");
+
+        await Assert.ThrowsAsync<DbUpdateException>(() =>
+            _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest()));
+
+        Assert.Equal(
+            7,
+            await _db.OfferSequences.AsNoTracking()
+                .Where(sequence => sequence.Year == year)
+                .Select(sequence => sequence.CurrentValue)
+                .SingleAsync());
+        var persisted = await _db.PurchaseRequisitions.AsNoTracking()
+            .SingleAsync(item => item.Id == requisition.Id);
+        Assert.Null(persisted.OfferSequenceYear);
+        Assert.Null(persisted.OfferSequenceValue);
+        Assert.Equal(nameof(WorkflowStatus.InProgress), persisted.Status);
+        Assert.Equal(nameof(RequestStatus.Active), persisted.RequestStatus);
+        Assert.Equal(0, await _db.ClientResponseRounds.AsNoTracking()
+            .CountAsync(round => round.RequisitionId == requisition.Id));
+        Assert.Equal(0, await _db.RequisitionAuditLogs.AsNoTracking()
+            .CountAsync(log => log.RequisitionId == requisition.Id && log.Action == "SubmittedToClient"));
+        Assert.Equal(2, await _db.OfferDrafts.AsNoTracking()
+            .CountAsync(draft => draft.RequisitionId == requisition.Id));
+
+        await _db.Database.ExecuteSqlRawAsync("DROP TRIGGER fail_client_response_round_insert;");
+        var sent = Dto(await _controller.SubmitToClient(requisition.Id, new RequestSubmitRequest()));
+        var parts = Assert.Single(sent.ClientResponses!).Responses!;
+        Assert.All(parts, part =>
+            Assert.EndsWith($"-{year:D4}-0008", part.OfferNumber));
+        Assert.Equal(8, await _db.OfferSequences.AsNoTracking()
+            .Where(sequence => sequence.Year == year)
+            .Select(sequence => sequence.CurrentValue)
+            .SingleAsync());
     }
 
     [Fact]

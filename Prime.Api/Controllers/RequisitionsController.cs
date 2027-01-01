@@ -551,6 +551,16 @@ public class RequisitionsController : ControllerBase
         [FromBody] RequestSubmitRequest request)
     {
         if (User.IsInRole(UserRoles.Admin)) return Forbid();
+        var strategy = _db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(() => SubmitToClientInTransactionAsync(id, request));
+    }
+
+    private async Task<ActionResult<RequisitionDto>> SubmitToClientInTransactionAsync(
+        int id,
+        RequestSubmitRequest request)
+    {
+        _db.ChangeTracker.Clear();
+        await using var transaction = await _db.Database.BeginTransactionAsync();
         var requisition = await GetFullRequisitionAsync(id);
         if (requisition is null) return NotFound();
         if (!IsAssignedEmployee(requisition)) return Forbid();
@@ -593,7 +603,7 @@ public class RequisitionsController : ControllerBase
         if (!requisition.OfferSequenceYear.HasValue || !requisition.OfferSequenceValue.HasValue)
         {
             var offerYear = now.Year;
-            var offerSequence = await OfferNumbering.NextSequenceAsync(_db, offerYear);
+            var offerSequence = await OfferNumbering.NextSequenceInTransactionAsync(_db, offerYear);
             requisition.OfferSequenceYear = offerYear;
             requisition.OfferSequenceValue = offerSequence;
         }
@@ -627,6 +637,7 @@ public class RequisitionsController : ControllerBase
             $"تم إرسال الطلب إلى العميل: {requisition.Identifier}",
             $"سُجل إرسال الطلب يدوياً بواسطة الموظف {GetActorDisplayName()}.");
         await _db.SaveChangesAsync();
+        await transaction.CommitAsync();
 
         return Ok(ToDto(requisition, includeHistory: true));
     }
@@ -687,15 +698,15 @@ public class RequisitionsController : ControllerBase
             round.Comments = comments;
             round.RecordedById = currentUserId;
 
-            if (round.Responses.All(response =>
-                    response.Status != nameof(ClientResponseStatus.Pending)))
+            if (OfferWorkflowService.ShouldStartClientChangesReview(round))
             {
-                if (OfferWorkflowService.ShouldStartClientChangesReview(round))
-                {
-                    requisition.Status = nameof(WorkflowStatus.InReview);
-                    requisition.ReviewType = nameof(RequisitionReviewType.ClientChangesReview);
-                }
-                else if (OfferWorkflowService.ShouldReturnSeparateToInProgress(requisition, round))
+                requisition.Status = nameof(WorkflowStatus.InReview);
+                requisition.ReviewType = nameof(RequisitionReviewType.ClientChangesReview);
+            }
+            else if (round.Responses.All(response =>
+                         response.Status != nameof(ClientResponseStatus.Pending)))
+            {
+                if (OfferWorkflowService.ShouldReturnSeparateToInProgress(requisition, round))
                 {
                     requisition.Status = nameof(WorkflowStatus.InProgress);
                     requisition.ReviewType = null;

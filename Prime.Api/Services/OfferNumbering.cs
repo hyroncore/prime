@@ -29,24 +29,47 @@ public static class OfferNumbering
     }
 
     /// <summary>
-    /// Atomically retrieves the next offer sequence for a year using a single
-    /// INSERT ... ON CONFLICT DO UPDATE ... RETURNING statement.
+    /// Atomically retrieves the next offer sequence for a year in its own
+    /// execution strategy and transaction.
     /// </summary>
     public static async Task<int> NextSequenceAsync(PrimeDbContext db, int year)
     {
-        var next = await db.Database.CreateExecutionStrategy().ExecuteAsync(async () =>
+        var strategy = db.Database.CreateExecutionStrategy();
+        return await strategy.ExecuteAsync(async () =>
         {
-            var result = await db.Database.SqlQueryRaw<int>(
-                @"INSERT INTO ""OfferSequences"" (""Year"", ""CurrentValue"")
-                  VALUES ({0}, 1)
-                  ON CONFLICT (""Year"")
-                  DO UPDATE SET ""CurrentValue"" = ""OfferSequences"".""CurrentValue"" + 1
-                  RETURNING ""CurrentValue"" AS ""Value""",
-                year)
-                .ToListAsync();
-
-            return result[0];
+            await using var transaction = await db.Database.BeginTransactionAsync();
+            var next = await NextSequenceInTransactionAsync(db, year);
+            await transaction.CommitAsync();
+            return next;
         });
+    }
+
+    /// <summary>
+    /// Retrieves the next offer sequence using the caller's execution strategy and
+    /// transaction so the increment commits or rolls back with the offer send.
+    /// </summary>
+    public static async Task<int> NextSequenceInTransactionAsync(PrimeDbContext db, int year)
+    {
+        var current = await db.OfferSequences
+            .AsNoTracking()
+            .Where(sequence => sequence.Year == year)
+            .Select(sequence => (int?)sequence.CurrentValue)
+            .FirstOrDefaultAsync() ?? 0;
+        if (current >= MaxSequence)
+        {
+            throw new InvalidOperationException(
+                $"تجاوز حد تسلسل العروض ({MaxSequence:D4}) للسنة {year}");
+        }
+
+        var result = await db.Database.SqlQueryRaw<int>(
+            @"INSERT INTO ""OfferSequences"" (""Year"", ""CurrentValue"")
+              VALUES ({0}, 1)
+              ON CONFLICT (""Year"")
+              DO UPDATE SET ""CurrentValue"" = ""OfferSequences"".""CurrentValue"" + 1
+              RETURNING ""CurrentValue"" AS ""Value""",
+            year)
+            .ToListAsync();
+        var next = result[0];
 
         if (next > MaxSequence)
         {

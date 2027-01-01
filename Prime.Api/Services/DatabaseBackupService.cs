@@ -184,6 +184,16 @@ public class DatabaseBackupService
                 })
                 .ToListAsync(ct), ct);
 
+            tableCounts["OfferDrafts"] = await BackupTableAsync(writer, "OfferDrafts", () => _db.OfferDrafts
+                .Select(draft => new
+                {
+                    draft.Id,
+                    draft.RequisitionId,
+                    draft.PartType,
+                    draft.Notes
+                })
+                .ToListAsync(ct), ct);
+
             tableCounts["Notifications"] = await BackupTableAsync(writer, "Notifications", () => _db.Notifications
                 .Select(n => new
                 {

@@ -52,6 +52,29 @@ public sealed class OfferNumberingTests : IDisposable
     }
 
     [Fact]
+    public async Task CapIsCheckedBeforeIncrementingSequence()
+    {
+        await using var db = CreateDb();
+        await db.Database.EnsureCreatedAsync();
+        db.OfferSequences.Add(new OfferSequence
+        {
+            Year = 2030,
+            CurrentValue = OfferNumbering.MaxSequence,
+        });
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => OfferNumbering.NextSequenceAsync(db, 2030));
+
+        Assert.Equal(
+            OfferNumbering.MaxSequence,
+            await db.OfferSequences.AsNoTracking()
+                .Where(sequence => sequence.Year == 2030)
+                .Select(sequence => sequence.CurrentValue)
+                .SingleAsync());
+    }
+
+    [Fact]
     public void FormatReferenceHidesSuffixForOriginalRevisionAndFormatsRevisedRevisions()
     {
         Assert.Equal("OT-2030-0001", OfferNumbering.FormatReference("OT-2030-0001", 0));
